@@ -2023,9 +2023,50 @@ function showPuterProblem(title, msg) {
   $('#authModal [data-pp="retry"]').onclick = () => { closeAuthPopup(); puterSignIn(); };
   $('#authScrim').classList.add('show');
 }
+/* Connection check. "AI unavailable" means Puter's code didn't load. School filters often allow puter.com but not
+   Puter's other addresses, so this tests each address the AI needs and says which one the network blocks. */
+const withTimeout = (p, ms) => Promise.race([Promise.resolve(p).catch(() => false), new Promise(r => setTimeout(() => r(false), ms))]);
+function loadPuterScript() {             // (re)load Puter's code; true once it's running
+  if (window.puter && puter.auth) return Promise.resolve(true);
+  return withTimeout(new Promise(res => {
+    const s = document.createElement('script'); s.src = 'https://js.puter.com/v2/';
+    s.onload = () => res(!!(window.puter && puter.auth)); s.onerror = () => res(false);   // a filter's block page "loads" but isn't Puter
+    document.head.appendChild(s);
+  }), 12000);
+}
+const PUTER_HOSTS = [
+  { host: 'js.puter.com', what: 'loads the AI', test: loadPuterScript },
+  // a filter's block page has no permission headers, so this only succeeds if the real Puter server answered
+  { host: 'api.puter.com', what: 'writes the quizzes', test: () => withTimeout(fetch('https://api.puter.com/version', { cache: 'no-store' }).then(r => r.ok), 8000) },
+  { host: 'puter.com', what: 'sign-in window', test: () => withTimeout(fetch('https://puter.com/', { mode: 'no-cors', cache: 'no-store' }).then(() => true), 8000) }
+];
+async function showAICheck() {
+  const m = $('#authModal');
+  m.innerHTML = `<div class="pt"><div class="pt-icon warn"><i class='bx bx-wifi'></i></div><h3>AI connection check</h3><p>Testing each address the AI needs on this network.</p>
+    <ul class="ai-check">${PUTER_HOSTS.map((h, i) => `<li data-i="${i}"><i class='bx bx-loader-alt spin'></i><b>${h.host}</b><small>${h.what}</small></li>`).join('')}</ul>
+    <div class="ai-advice"></div>
+    <div class="foot"><button class="btn ghost" data-ac="close">Close</button><button class="btn" data-ac="again">Check again</button></div></div>`;
+  m.querySelector('[data-ac="close"]').onclick = closeAuthPopup;
+  m.querySelector('[data-ac="again"]').onclick = showAICheck;
+  $('#authScrim').classList.add('show');
+  const ok = await Promise.all(PUTER_HOSTS.map((h, i) => h.test().then(r => {
+    const li = m.querySelector(`li[data-i="${i}"]`);
+    if (li) { li.className = r ? 'ok' : 'bad'; li.firstElementChild.className = r ? 'bx bx-check-circle' : 'bx bx-x-circle'; }
+    return !!r;
+  })));
+  const adv = m.querySelector('.ai-advice'); if (!adv) return;            // closed or re-run meanwhile
+  const blocked = PUTER_HOSTS.filter((h, i) => !ok[i]).map(h => h.host);
+  if (!navigator.onLine) adv.innerHTML = '<b>This device is offline.</b> Connect to the internet, then check again.';
+  else if (blocked.length) adv.innerHTML = `<b>This network is blocking ${blocked.map(esc).join(' and ')}.</b> Allowing puter.com alone isn't enough. Ask your school's IT to allow <b>puter.com, js.puter.com and api.puter.com</b>, or try a different network.`;
+  else { adv.innerHTML = '<b>Everything connects now.</b> You can make quizzes.'; checkPuter(); }
+}
 function openAITab() {                   // AI Quiz page: show the Puter steps only if there's no Puter account yet
   renderChat();
-  checkPuter().then(ok => { if (!ok && nav === 'ai' && authState === 'none' && !tour) showPuterTutorial(); });
+  checkPuter().then(ok => {
+    if (ok || nav !== 'ai' || tour) return;
+    if (authState === 'none') showPuterTutorial();
+    else if (authState === 'failed') showAICheck();            // the AI didn't load: show which address is blocked
+  });
 }
 async function puterLogout() {
   if (authState !== 'signed') { toast('Logout only works for a full Puter account.'); return; }
@@ -2043,7 +2084,7 @@ function updateAuthBadge() {
   if (authState === 'signed') { badge.classList.add('signed'); icon.className = 'bx bx-check-circle'; text.textContent = 'Signed in to Puter'; }
   else if (authState === 'none') { badge.classList.add('temp', 'clickable'); icon.className = 'bx bx-log-in'; text.textContent = 'Sign in to use AI'; badge.onclick = () => showPuterTutorial(); }
   else if (authState === 'exhausted') { badge.classList.add('exhausted', 'clickable'); icon.className = 'bx bx-error'; text.textContent = 'Out of AI credits'; badge.onclick = () => window.open('https://puter.com/', '_blank'); }
-  else if (authState === 'failed') { badge.classList.add('failed', 'clickable'); icon.className = 'bx bx-error-circle'; text.textContent = 'AI unavailable'; badge.onclick = () => checkPuter(); }
+  else if (authState === 'failed') { badge.classList.add('failed', 'clickable'); icon.className = 'bx bx-error-circle'; text.textContent = 'AI unavailable'; badge.onclick = () => showAICheck(); }
   else { icon.className = 'bx bx-loader-alt spin'; text.textContent = 'Checking…'; }
 }
 
