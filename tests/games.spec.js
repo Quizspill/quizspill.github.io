@@ -104,3 +104,16 @@ test('asteroids: a wrong level-up answer asks another question, a right one open
   await expect(page.locator('.lvl-card')).toHaveCount(3);
   expect(errors).toEqual([]);
 });
+
+test('asteroids: alien ships shoot at you and can be shot down for points and XP', async ({ page }) => {
+  const errors = await openGame(page, 'asteroids');
+  await page.evaluate(() => { const p = window.__galaxy.player(); window.__galaxy.alien(p.x, innerHeight * 0.2, 0); });  // parked right above the ship
+  await expect.poll(() => page.evaluate(() => window.__galaxy.info().shots), { timeout: 5000 }).toBeGreaterThan(0);   // it fires back
+  await page.keyboard.down(' ');
+  await expect.poll(() => page.evaluate(() => window.__galaxy.info().aliens), { timeout: 8000 }).toBe(0);
+  await page.keyboard.up(' ');
+  const info = await page.evaluate(() => window.__galaxy.info());
+  expect(info.score).toBeGreaterThanOrEqual(250);
+  expect(info.xp + (info.level - 1) * 10).toBeGreaterThanOrEqual(5);
+  expect(errors).toEqual([]);
+});
