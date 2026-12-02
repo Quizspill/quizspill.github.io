@@ -14,7 +14,7 @@ body{font-family:"Outfit",system-ui,sans-serif;background:var(--bg);color:var(--
 canvas#game{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .hidden{display:none!important}
 
-.hud-top{position:absolute;top:0;left:0;right:0;z-index:30;display:flex;align-items:center;gap:8px;padding:10px 14px;pointer-events:none;flex-wrap:wrap}
+.hud-top{position:absolute;top:0;left:0;right:0;z-index:30;display:flex;align-items:center;gap:8px;padding:10px 190px 10px 14px;pointer-events:none;flex-wrap:wrap}
 @media(max-width:700px){.hud-top{padding-right:190px;gap:6px}.hud-chip{padding:4px 8px;font-size:.75rem;border-width:2.5px}.btn-top button{padding:6px 10px;font-size:.78rem}}
 .hud-chip{background:var(--card);border:3px solid var(--ink);border-radius:12px;padding:5px 11px;font-weight:800;font-size:.82rem;display:flex;align-items:center;gap:6px;white-space:nowrap;box-shadow:3px 3px 0 var(--ink)}
 .hud-chip .ic{width:16px;height:16px}
@@ -113,6 +113,21 @@ canvas#game{image-rendering:pixelated;image-rendering:crisp-edges}
 .modal p{color:#fff;font-weight:400;font-size:11px}.modal p b{color:#fff;font-family:inherit;font-weight:400;font-size:14px}
 .modal .stage-info{color:#aaa;font-weight:400;font-size:9px}
 .btn-primary{font-weight:400;font-size:12px;border-color:var(--yellow)}
+.xp-bar{position:absolute;top:0;left:0;right:0;height:5px;background:#222;z-index:31;pointer-events:none}
+.xp-fill{height:100%;width:0;background:var(--green);transition:width .15s}
+.hud-chip.lvl{background:var(--green);color:#000;border-color:var(--green)}.hud-chip.lvl .v{color:#000}
+.pwr-tag.upg{background:#000;color:#fff;animation:none}
+.lvl-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:9998;padding:16px}
+.lvl-box{background:#000;border:3px solid #fff;padding:20px;max-width:640px;width:100%;text-align:center;color:#fff;max-height:92vh;overflow-y:auto}
+.lvl-box h3{margin:0 0 8px;font-size:16px;font-weight:400;color:var(--green)}
+.lvl-box p{margin:0 0 16px;font-size:9px}
+.lvl-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.lvl-card{background:#000;border:3px solid #fff;color:#fff;font-family:inherit;padding:14px 8px;cursor:pointer;display:flex;flex-direction:column;gap:10px;align-items:center;min-height:130px}
+.lvl-card:hover,.lvl-card:focus-visible{border-color:var(--yellow);outline:none}
+.lvl-card .nm{font-size:10px;color:var(--yellow);line-height:1.4}
+.lvl-card .lv,.lvl-card .k{font-size:8px;color:#aaa}
+.lvl-card .ds{font-size:8px;line-height:1.7}
+@media(max-width:560px){.lvl-cards{grid-template-columns:1fr}.lvl-card{min-height:0}}
 .quiz-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px}
 .quiz-box{background:#1a1a2e;border:3px solid #fff;border-radius:16px;padding:24px;max-width:640px;width:100%;color:#fff;font-family:"Outfit",sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6);max-height:92vh;overflow-y:auto}
 .quiz-box h3{margin:0 0 6px;font-size:1.3rem;text-align:center;font-weight:800}
@@ -140,11 +155,13 @@ canvas#game{image-rendering:pixelated;image-rendering:crisp-edges}
 <body class="px">
 <div class="app">
   <canvas id="game"></canvas>
+  <div class="xp-bar"><div class="xp-fill" id="xpFill"></div></div>
 
   <div class="hud-top">
     <span class="hud-chip"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/></svg><span class="v" id="scoreVal">0</span></span>
     <span class="hud-chip"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg><span class="v" id="stageVal">1</span></span>
     <span class="hud-chip goal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span class="v" id="goalVal">0/9</span></span>
+    <span class="hud-chip lvl"><span class="v" id="lvlVal">LV 1</span></span>
     <span class="hud-chip"><div class="lives" id="livesVal"></div></span>
     <span class="hud-chip best"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M17 4h3v3a5 5 0 0 1-5 5M7 4H4v3a5 5 0 0 0 5 5M17 4H7v6a5 5 0 0 0 10 0V4z"/></svg><span class="v" id="bestVal">0</span></span>
     <span class="hud-chip ammo" id="ammoChip"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 7l3 3"/><path d="M5 19l9-9 3 3-9 9-3 0z"/></svg><span class="v" id="ammoVal">10</span></span>
@@ -196,7 +213,7 @@ canvas#game{image-rendering:pixelated;image-rendering:crisp-edges}
   </div>
 </div>
 
-<script src="quiz-modal.js?v=3"></script>
+<script src="quiz-modal.js?v=4"></script>
 <script src="pixel.js?v=3"></script>
 
 <script>
@@ -373,6 +390,67 @@ var openQuiz=makeQuizModal({
   onUpdate:updateAmmoUI,
   onAnswer:function(q,c){quizAnswers.push({qIdx:q,correct:c});if(c)sfx.correct();else sfx.wrong();}
 });
+
+/* ============ LEVELS + UPGRADES (last for this game only) ============ */
+/* Kills give XP. A full XP bar = level up: the game pauses for a question; wrong = another question,
+   right = pick 1 of 3 upgrades. Upgrades reset with every new game. */
+var XP_KILL={small:1,medium:2,large:3};
+var xp=0,level=1,levelOpen=false,pendingLevels=0,lvlQuizOpen=false,pickKeys=null;
+function xpNeed(l){return 6+l*4;}
+var UPG={
+  rate:{name:"Fire Rate",max:5,desc:"Shoot 15% faster"},
+  dmg:{name:"Damage",max:3,desc:"+1 damage per shot"},
+  bspeed:{name:"Bullet Speed",max:3,desc:"Shots fly 20% faster"},
+  move:{name:"Engines",max:4,desc:"Fly 12% faster"},
+  armor:{name:"Armor",max:3,desc:"A shield that recharges by itself"},
+  guns:{name:"Extra Gun",max:2,desc:"+1 shot every time you fire"},
+  pierce:{name:"Piercing",max:2,desc:"Shots go through 1 more rock"},
+  magnet:{name:"Magnet",max:3,desc:"Grab pickups from farther away"}
+};
+var ARMOR_CD=[0,24,17,11];
+var upg={},armorT=0;
+function resetLevels(){xp=0;level=1;pendingLevels=0;upg={};for(var k in UPG)upg[k]=0;armorT=0;player.armor=false;updateXpBar();}
+function updateXpBar(){
+  document.getElementById("xpFill").style.width=Math.min(100,xp/xpNeed(level)*100)+"%";
+  document.getElementById("lvlVal").textContent="LV "+level;
+}
+function gainXp(n){
+  xp+=n;
+  while(xp>=xpNeed(level)){xp-=xpNeed(level);level++;pendingLevels++;}
+  updateXpBar();
+  if(pendingLevels>0&&!levelOpen&&state.running){levelOpen=true;sfx.life();askLevelQuestion();}
+}
+var openLevelQuiz=makeQuizModal({
+  isOpen:function(){return lvlQuizOpen;},setOpen:function(v){lvlQuizOpen=v;},
+  getAmmo:function(){return ammo;},setAmmo:function(){},
+  getIdx:function(){return quizIdx;},setIdx:function(v){quizIdx=v;},
+  gainCorrect:0,gainWrong:0,onUpdate:function(){},
+  title:"Level up!",sub:"Right = choose an upgrade &nbsp;·&nbsp; Wrong = try another question",
+  feedback:function(ok){return ok?"Pick your upgrade next.":"Try another one.";},
+  onAnswer:function(q,c){quizAnswers.push({qIdx:q,correct:c});if(c)sfx.correct();else sfx.wrong();}
+});
+function askLevelQuestion(){openLevelQuiz(function(ok){if(ok)showUpgradePicker();else askLevelQuestion();});}
+function showUpgradePicker(){
+  var open=[];for(var k in UPG)if(upg[k]<UPG[k].max)open.push(k);
+  for(var i=open.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=open[i];open[i]=open[j];open[j]=t;}
+  var choices=open.slice(0,3);
+  if(!choices.length){score+=1000;addText(player.x,player.y-30,"MAXED +1000","#ffd23f",14);updateHud();finishLevel();return;}
+  var ov=document.createElement("div");ov.className="lvl-overlay";ov.id="lvlOverlay";
+  var cards="";
+  for(var c=0;c<choices.length;c++){var u=UPG[choices[c]];
+    cards+='<button type="button" class="lvl-card" data-upg="'+choices[c]+'"><span class="nm">'+u.name+'</span><span class="lv">LV '+upg[choices[c]]+' &gt; '+(upg[choices[c]]+1)+'</span><span class="ds">'+u.desc+'</span>'+(pcMode?'<span class="k">['+(c+1)+']</span>':'')+'</button>';}
+  ov.innerHTML='<div class="lvl-box"><h3>LEVEL '+level+'</h3><p>Pick an upgrade</p><div class="lvl-cards">'+cards+'</div></div>';
+  function pick(k){if(!ov.parentNode)return;upg[k]++;ov.remove();pickKeys=null;sfx.power();
+    if(k==="armor"){player.armor=true;armorT=0;}
+    addRing(player.x,player.y,6,44,"#5cc96b",2.5);finishLevel();}
+  Array.prototype.forEach.call(ov.querySelectorAll(".lvl-card"),function(b){b.addEventListener("click",function(){pick(b.getAttribute("data-upg"));});});
+  pickKeys=function(n){if(choices[n])pick(choices[n]);};
+  document.body.appendChild(ov);
+}
+function finishLevel(){
+  pendingLevels--;updatePwrBar();
+  if(pendingLevels>0)askLevelQuestion();else levelOpen=false;
+}
 
 /* ============ RESIZE ============ */
 /* Retro pixels: the game works in screen units (W x H) but draws on a canvas S times smaller, enlarged without
@@ -554,10 +632,11 @@ function updatePwrBar(){
   if(player.rapid>0)tags.push({cls:"rapid",label:"Rapid",t:player.rapid});
   if(player.spread>0)tags.push({cls:"spread",label:"Spread",t:player.spread});
   if(player.speed>0)tags.push({cls:"speed",label:"Speed",t:player.speed});
+  for(var uk in UPG)if(upg[uk])tags.push({cls:"upg",label:UPG[uk].name+" "+upg[uk]});
   for(var i=0;i<tags.length;i++){
     var d=document.createElement("div");
     d.className="pwr-tag "+tags[i].cls;
-    d.textContent=tags[i].label+" "+Math.ceil(tags[i].t)+"s";
+    d.textContent=tags[i].label+(tags[i].t?" "+Math.ceil(tags[i].t)+"s":"");
     bar.appendChild(d);
   }
 }
@@ -598,6 +677,9 @@ function resetGame(){
   ammo=AMMO_START;quizAnswers=[];particles=[];powerups=[];shake=0;gameTime=0;
   hitStop=0;dmgFlash=0;warpT=1;
   state={asteroids:[],bullets:[],running:true,gameOver:false,won:false,stageCleared:false};
+  var lo=document.getElementById("lvlOverlay");if(lo)lo.remove();
+  var qo=document.getElementById("quizOverlay");if(qo){qo.remove();quizOpen=false;lvlQuizOpen=false;}
+  levelOpen=false;pickKeys=null;resetLevels();
   stageTimer=0;stageDestroyed=0;spawnTimer=1.5;
   stageGoal=6+stage*3;
   setPaused(false);
@@ -628,13 +710,18 @@ function endGame(won){
   t.textContent=won?"You Win!":"Game Over";
   t.className=won?"win":"lose";
   document.getElementById("resultScore").textContent=score.toLocaleString();
-  document.getElementById("resultStage").textContent=won?"All "+STAGES_TO_WIN+" stages cleared!":"Reached stage "+stage;
+  document.getElementById("resultStage").textContent=(won?"All "+STAGES_TO_WIN+" stages cleared!":"Reached stage "+stage)+" · Level "+level;
   document.getElementById("resultOverlay").classList.remove("hidden");
   if(won)sfx.win();else sfx.lose();
   try{window.parent.postMessage({type:'gameEnd',game:'asteroids',quizId:QUIZ_ID,won:won,score:score,answers:quizAnswers},'*');}catch(e){}
 }
 function killPlayer(){
   var now=performance.now();
+  if(player.armor&&now>=player.invulnUntil&&player.shield<=0){
+    player.armor=false;armorT=0;player.invulnUntil=now+800;
+    sfx.shieldBreak();addRing(player.x,player.y,20,60,"#3cc0d6",2.5);addSparks(player.x,player.y,"#3cc0d6",16,1.6);
+    addText(player.x,player.y-30,"ARMOR","#3cc0d6",13);shake=Math.min(shake+6,20);return;
+  }
   if(now<player.invulnUntil||player.shield>0){
     if(player.shield>0){
       player.shield=0;updatePwrBar();
@@ -668,26 +755,20 @@ function killPlayer(){
 
 /* ============ FIRE ============ */
 function fireBullet(){
-  if(!state.running||!player.alive)return;
+  if(!state.running||!player.alive||levelOpen)return;
   if(player.fireCd>0)return;
   if(ammo<=0){if(!quizOpen)sfx.empty();openQuiz(function(){updateAmmoUI();});return;}
   ammo--;updateAmmoUI();
   var rapid=player.rapid>0;
   var tint=rapid?"#ef5b4c":"#ffd23f";
-  if(player.spread>0){
-    state.bullets.push({x:player.x,y:player.y-26,vx:0,vy:-BULLET_SPEED,life:BULLET_LIFE,tint:tint});
-    state.bullets.push({x:player.x-12,y:player.y-2,vx:-140,vy:-BULLET_SPEED*0.9,life:BULLET_LIFE,tint:tint});
-    state.bullets.push({x:player.x+12,y:player.y-2,vx:140,vy:-BULLET_SPEED*0.9,life:BULLET_LIFE,tint:tint});
-    muzzleFlash(player.x,player.y-26,tint);
-  }else{
-    /* alternating wing cannons */
-    gunSide*=-1;
-    var gx=player.x+gunSide*9,gy=player.y-4;
-    state.bullets.push({x:gx,y:gy,vx:0,vy:-BULLET_SPEED,life:BULLET_LIFE,tint:tint});
-    muzzleFlash(gx,gy,tint);
-  }
+  var bs=BULLET_SPEED*(1+0.2*upg.bspeed),dmg=1+upg.dmg,n=1+upg.guns;
+  function shot(x,y,vx,vy){state.bullets.push({x:x,y:y,vx:vx,vy:vy,life:BULLET_LIFE,tint:tint,dmg:dmg,pierce:upg.pierce,hits:[]});muzzleFlash(x,y,tint);}
+  /* forward guns: one alternating wing cannon, or 2-3 side by side with Extra Gun */
+  var offs=n===2?[-9,9]:n===3?[-12,0,12]:player.spread>0?[0]:[(gunSide*=-1)*9];
+  for(var g=0;g<offs.length;g++)shot(player.x+offs[g],offs[g]===0?player.y-26:player.y-4,0,-bs);
+  if(player.spread>0){shot(player.x-12,player.y-2,-140,-bs*0.9);shot(player.x+12,player.y-2,140,-bs*0.9);}
   sfx.shoot();
-  player.fireCd=rapid?FIRE_CD_RAPID:FIRE_CD_NORMAL;
+  player.fireCd=(rapid?FIRE_CD_RAPID:FIRE_CD_NORMAL)*Math.pow(0.85,upg.rate);
 }
 
 /* ============ JOYSTICK ============ */
@@ -762,6 +843,7 @@ function realMouse(e){return e.pointerType==="mouse"&&performance.now()-lastTouc
 
 window.addEventListener("keydown",function(e){
   initAudio();resumeAudio();
+  if(pickKeys&&/^[1-3]$/.test(e.key)){pickKeys(+e.key-1);return;}
   if(e.key==="ArrowLeft"||e.key==="a")keys.left=true;
   if(e.key==="ArrowRight"||e.key==="d")keys.right=true;
   if(e.key==="ArrowUp"||e.key==="w"){e.preventDefault();keys.up=true;}
@@ -810,10 +892,11 @@ function update(dt){
   if(player.spread>0){player.spread-=dt;if(player.spread<=0){player.spread=0;pwrChanged=true;}}
   if(player.speed>0){player.speed-=dt;if(player.speed<=0){player.speed=0;pwrChanged=true;}}
   if(pwrChanged)updatePwrBar();
+  if(upg.armor>0&&!player.armor){armorT+=dt;if(armorT>=ARMOR_CD[upg.armor]){player.armor=true;armorT=0;addRing(player.x,player.y,10,40,"#3cc0d6",2);sfx.power();}}
 
   /* player movement */
   if(player.alive){
-    var spd=SHIP_SPEED*(player.speed>0?1.5:1);
+    var spd=SHIP_SPEED*(player.speed>0?1.5:1)*(1+0.12*upg.move);
     var jx=joyDX/50,jy=joyDY/50;
     var jmag=Math.sqrt(jx*jx+jy*jy);
     var mx=0,my=0;
@@ -883,9 +966,10 @@ function update(dt){
     var b2=state.bullets[bi];
     for(var ei=state.asteroids.length-1;ei>=0;ei--){
       var en=state.asteroids[ei];
-      if(dist(b2.x,b2.y,en.x,en.y)<en.r){
-        en.hp--;en.flashing=0.09;
-        state.bullets.splice(bi,1);
+      if(b2.hits.indexOf(en)<0&&dist(b2.x,b2.y,en.x,en.y)<en.r){
+        en.hp-=b2.dmg;en.flashing=0.09;
+        b2.hits.push(en);
+        if(b2.pierce>0)b2.pierce--;else state.bullets.splice(bi,1);
         if(en.hp<=0){
           var cfg=AST_CFG[en.size];
           score+=cfg.score;stageDestroyed++;
@@ -902,6 +986,7 @@ function update(dt){
           splitAsteroid(en);
           state.asteroids.splice(ei,1);
           updateHud();
+          gainXp(XP_KILL[en.size]);
         }else{
           addSparks(b2.x,b2.y,"#ffd23f",5,0.9);
           addFlash(b2.x,b2.y,9,"#ffd23f");
@@ -931,7 +1016,7 @@ function update(dt){
     var p=powerups[pi];
     p.y+=p.vy*dt;p.rot+=dt*2.2;p.life-=dt;
     if(p.life<=0||p.y>H+24){powerups.splice(pi,1);continue;}
-    if(dist(p.x,p.y,player.x,player.y)<32){
+    if(dist(p.x,p.y,player.x,player.y)<32+40*upg.magnet){
       applyPowerup(p.type);
       addSparks(p.x,p.y,PWR_COLORS[p.type]||"#ffd23f",14,1.6);
       powerups.splice(pi,1);
@@ -1037,7 +1122,7 @@ function drawShip(){
   var hot=player.speed>0,fl=1+Math.floor(Math.random()*3)+(hot?1:0);    /* flickering square flames */
   sq(x+4,y+15,3,fl,hot?"#5cc96b":"#ffd23f");sq(x+8,y+15,3,fl,hot?"#5cc96b":"#ffd23f");
   ctx.drawImage(SHIP_SPR,x,y);
-  if(player.shield>0)ctx.drawImage(SHIELD_SPR,x-6,y-6);
+  if(player.shield>0||player.armor)ctx.drawImage(SHIELD_SPR,x-6,y-6);
 }
 
 /* ============ DRAW: ASTEROID ============ */
@@ -1104,7 +1189,7 @@ function loop(ts){
   if(!lastTime)lastTime=ts;
   var dt=(ts-lastTime)/1000;lastTime=ts;
   if(dt>0.05)dt=0.05;
-  if(!paused&&!quizOpen){            /* everything freezes while a quiz question is open */
+  if(!paused&&!quizOpen&&!levelOpen){            /* everything freezes while a quiz question is open */
     if(hitStop>0){hitStop-=dt;dt*=0.12;} /* dramatic slow-mo on death */
     update(dt);
   }
@@ -1119,6 +1204,9 @@ document.getElementById("muteBtn").addEventListener("click",toggleMute);
 document.getElementById("pauseOverlay").addEventListener("click",function(){setPaused(false);});
 document.addEventListener("pointerdown",function(){initAudio();resumeAudio();},{once:true});
 updateMuteIcon();
+
+/* test hook: lets the automatic tests fill the XP bar and read the level state */
+window.__galaxy={xp:function(n){gainXp(n);},info:function(){return{level:level,xp:xp,upg:upg,open:levelOpen};}};
 
 /* ============ INIT ============ */
 resetGame();

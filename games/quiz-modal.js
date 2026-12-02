@@ -1,4 +1,5 @@
 /* quiz-modal.js — the question popup shared by every game (Hangman uses only the question loading).
+   makeQuizModal options title / sub / feedback(ok) change the popup's wording; onDone gets ok (true = right answer).
    1) Receives the questions from the app (postMessage {type:'loadQuiz', questions, quizId}).
    2) Injects the popup's CSS.
    3) Provides makeQuizModal(): the "out of ammo — answer a question" popup. */
@@ -25,14 +26,14 @@ function makeQuizModal(opts) {
   var SHAPES=['<svg viewBox="0 0 24 24"><polygon points="12,2 22,20 2,20" fill="#fff"/></svg>','<svg viewBox="0 0 24 24"><polygon points="12,2 22,12 12,22 2,12" fill="#fff"/></svg>','<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#fff"/></svg>','<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" fill="#fff"/></svg>'];
   return function openQuiz(onDone) {
     if (opts.isOpen()) return;
-    if (!QUESTIONS || !QUESTIONS.length) { opts.setAmmo(opts.getAmmo() + opts.gainCorrect); opts.onUpdate(); if (typeof onDone === 'function') onDone(); return; }
+    if (!QUESTIONS || !QUESTIONS.length) { opts.setAmmo(opts.getAmmo() + opts.gainCorrect); opts.onUpdate(); if (typeof onDone === 'function') onDone(true); return; }
     opts.setOpen(true);
     var idx = opts.getIdx(); var q = QUESTIONS[idx % QUESTIONS.length]; var qIdx = idx % QUESTIONS.length; opts.setIdx(idx + 1);
     var ov = document.createElement('div'); ov.className = 'quiz-overlay'; ov.id = 'quizOverlay';
     var box = document.createElement('div'); box.className = 'quiz-box';
     var letters = ['A','B','C','D']; var optHtml = '';
     for (var i = 0; i < 4; i++) optHtml += '<button type="button" class="opt" data-opt="' + i + '"><span class="shape">' + SHAPES[i] + '</span><span class="opttext">' + letters[i] + '. ' + escHtml(q.options[i] || '') + '</span></button>';
-    box.innerHTML = '<h3>Out of ammo — reload!</h3><p class="sub">Correct = <b>+' + opts.gainCorrect + '</b> ammo &nbsp;·&nbsp; Wrong = +' + opts.gainWrong + '</p><div class="qtext">' + escHtml(q.question) + '</div><div class="opts">' + optHtml + '</div><div class="quiz-foot"><span id="qFeedback"></span><span id="qNextWrap"></span></div>';
+    box.innerHTML = '<h3>' + (opts.title || 'Out of ammo — reload!') + '</h3><p class="sub">' + (opts.sub || ('Correct = <b>+' + opts.gainCorrect + '</b> ammo &nbsp;·&nbsp; Wrong = +' + opts.gainWrong)) + '</p><div class="qtext">' + escHtml(q.question) + '</div><div class="opts">' + optHtml + '</div><div class="quiz-foot"><span id="qFeedback"></span><span id="qNextWrap"></span></div>';
     var optsEl = box.querySelector('.opts');
     Array.prototype.forEach.call(optsEl.children, function(b, i) {
       b.addEventListener('click', function() {
@@ -44,10 +45,10 @@ function makeQuizModal(opts) {
         if (typeof opts.onAnswer === 'function') opts.onAnswer(qIdx, ok);
         // tell the app right away, so answers still count if the player closes the game early
         try { window.parent.postMessage({ type: 'quizAnswer', quizId: QUIZ_ID, qIdx: qIdx, correct: ok }, '*'); } catch (e) {}
-        document.getElementById('qFeedback').innerHTML = (ok ? '<b style="color:#7dd87d">✓ Correct!</b> ' : '<b style="color:#ff8a8a">✗ Nope.</b> ') + '<b style="color:#f0c14b">+' + gain + ' ammo</b>' + (q.explanation ? ' <span style="opacity:.8">· ' + escHtml(q.explanation) + '</span>' : '');
+        document.getElementById('qFeedback').innerHTML = (ok ? '<b style="color:#7dd87d">✓ Correct!</b> ' : '<b style="color:#ff8a8a">✗ Nope.</b> ') + (opts.feedback ? opts.feedback(ok) : '<b style="color:#f0c14b">+' + gain + ' ammo</b>') + (q.explanation ? ' <span style="opacity:.8">· ' + escHtml(q.explanation) + '</span>' : '');
         var nw = document.getElementById('qNextWrap');
         var nb = document.createElement('button'); nb.type = 'button'; nb.className = 'btn'; nb.textContent = 'Continue';
-        nb.addEventListener('click', function() { ov.remove(); opts.setOpen(false); if (typeof onDone === 'function') onDone(); });
+        nb.addEventListener('click', function() { ov.remove(); opts.setOpen(false); if (typeof onDone === 'function') onDone(ok); });
         nw.appendChild(nb);
       });
     });
