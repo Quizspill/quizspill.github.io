@@ -1261,7 +1261,7 @@ function renderStudentPractice(c) {
 }
 
 /* ===================== Market: 1 point per correct answer, packs give a random collectible cube ===================== */
-// Placeholder characters: plain colored cubes. 6 rarities x 3 cubes, Blooket-style odds.
+// Placeholder characters: plain colored cubes. 3 each of Common/Uncommon/Rare, 2 Epic, 2 Legendary, 1 Mythical.
 const RARITIES = [
   { id: 'common', name: 'Common', odds: 45, color: '#8a94a3' },
   { id: 'uncommon', name: 'Uncommon', odds: 28, color: '#3fa34d' },
@@ -1274,9 +1274,9 @@ const CUBES = [
   ['c1', 'Red Cube', 'common', '#e74c3c'], ['c2', 'Blue Cube', 'common', '#3498db'], ['c3', 'Green Cube', 'common', '#2ecc71'],
   ['c4', 'Orange Cube', 'uncommon', '#e67e22'], ['c5', 'Purple Cube', 'uncommon', '#9b59b6'], ['c6', 'Teal Cube', 'uncommon', '#1abc9c'],
   ['c7', 'Pink Cube', 'rare', '#ff6fa8'], ['c8', 'Sky Cube', 'rare', '#5dade2'], ['c9', 'Lime Cube', 'rare', '#a3e635'],
-  ['c10', 'Violet Cube', 'epic', '#7c3aed'], ['c11', 'Magenta Cube', 'epic', '#d946ef'], ['c12', 'Amber Cube', 'epic', '#f59e0b'],
-  ['c13', 'Gold Cube', 'legendary', 'linear-gradient(135deg,#fff2a8,#f5c518 45%,#b8860b)'], ['c14', 'Silver Cube', 'legendary', 'linear-gradient(135deg,#ffffff,#c0c6cf 45%,#7d8590)'], ['c15', 'Obsidian Cube', 'legendary', 'linear-gradient(135deg,#3a2d55,#111 60%)'],
-  ['c16', 'Rainbow Cube', 'mythical', 'linear-gradient(135deg,#ff4d4d,#ffb84d,#fff04d,#4dff88,#4db8ff,#b84dff)'], ['c17', 'Galaxy Cube', 'mythical', 'radial-gradient(circle at 30% 30%,#ff8cf0 0 6%,transparent 7%),radial-gradient(circle at 70% 60%,#fff 0 4%,transparent 5%),linear-gradient(135deg,#1a0b3d,#4b1d8f 60%,#0b0620)'], ['c18', 'Ghost Cube', 'mythical', 'rgba(255,255,255,.55)']
+  ['c10', 'Violet Cube', 'epic', '#7c3aed'], ['c11', 'Magenta Cube', 'epic', '#d946ef'],
+  ['c13', 'Gold Cube', 'legendary', 'linear-gradient(135deg,#fff2a8,#f5c518 45%,#b8860b)'], ['c14', 'Silver Cube', 'legendary', 'linear-gradient(135deg,#ffffff,#c0c6cf 45%,#7d8590)'],
+  ['c16', 'Rainbow Cube', 'mythical', 'linear-gradient(135deg,#ff4d4d,#ffb84d,#fff04d,#4dff88,#4db8ff,#b84dff)']
 ].map(([id, name, rarity, bg]) => ({ id, name, rarity, bg }));
 const PACK_COST = 1;   // 1 point while testing; meant to be 15
 const rarityOf = id => RARITIES.find(r => r.id === id);
@@ -1869,7 +1869,7 @@ function closeQuestionEditor() {
 /* ===================== Game launcher ===================== */
 /* ---- THE GAMES LIST: to add a game, copy games/_template.html and add ONE line here ---- */
 // bump GAMES_V after changing anything in games/, so phones load the new game instead of an old saved copy
-const GAMES_V = 5;
+const GAMES_V = 6;
 const GAMES = [
   { id: 'battleship', name: 'Battleship',     icon: 'bxs-ship',   color: '#2F65C8', file: 'games/battleship.html' },
   { id: 'bubble',     name: 'Bubble Shooter', icon: 'bxs-circle', color: '#7c3aed', file: 'games/bubble.html' },
@@ -2023,9 +2023,50 @@ function showPuterProblem(title, msg) {
   $('#authModal [data-pp="retry"]').onclick = () => { closeAuthPopup(); puterSignIn(); };
   $('#authScrim').classList.add('show');
 }
+/* Connection check. "AI unavailable" means Puter's code didn't load. School filters often allow puter.com but not
+   Puter's other addresses, so this tests each address the AI needs and says which one the network blocks. */
+const withTimeout = (p, ms) => Promise.race([Promise.resolve(p).catch(() => false), new Promise(r => setTimeout(() => r(false), ms))]);
+function loadPuterScript() {             // (re)load Puter's code; true once it's running
+  if (window.puter && puter.auth) return Promise.resolve(true);
+  return withTimeout(new Promise(res => {
+    const s = document.createElement('script'); s.src = 'https://js.puter.com/v2/';
+    s.onload = () => res(!!(window.puter && puter.auth)); s.onerror = () => res(false);   // a filter's block page "loads" but isn't Puter
+    document.head.appendChild(s);
+  }), 12000);
+}
+const PUTER_HOSTS = [
+  { host: 'js.puter.com', what: 'loads the AI', test: loadPuterScript },
+  // a filter's block page has no permission headers, so this only succeeds if the real Puter server answered
+  { host: 'api.puter.com', what: 'writes the quizzes', test: () => withTimeout(fetch('https://api.puter.com/version', { cache: 'no-store' }).then(r => r.ok), 8000) },
+  { host: 'puter.com', what: 'sign-in window', test: () => withTimeout(fetch('https://puter.com/', { mode: 'no-cors', cache: 'no-store' }).then(() => true), 8000) }
+];
+async function showAICheck() {
+  const m = $('#authModal');
+  m.innerHTML = `<div class="pt"><div class="pt-icon warn"><i class='bx bx-wifi'></i></div><h3>AI connection check</h3><p>Testing each address the AI needs on this network.</p>
+    <ul class="ai-check">${PUTER_HOSTS.map((h, i) => `<li data-i="${i}"><i class='bx bx-loader-alt spin'></i><b>${h.host}</b><small>${h.what}</small></li>`).join('')}</ul>
+    <div class="ai-advice"></div>
+    <div class="foot"><button class="btn ghost" data-ac="close">Close</button><button class="btn" data-ac="again">Check again</button></div></div>`;
+  m.querySelector('[data-ac="close"]').onclick = closeAuthPopup;
+  m.querySelector('[data-ac="again"]').onclick = showAICheck;
+  $('#authScrim').classList.add('show');
+  const ok = await Promise.all(PUTER_HOSTS.map((h, i) => h.test().then(r => {
+    const li = m.querySelector(`li[data-i="${i}"]`);
+    if (li) { li.className = r ? 'ok' : 'bad'; li.firstElementChild.className = r ? 'bx bx-check-circle' : 'bx bx-x-circle'; }
+    return !!r;
+  })));
+  const adv = m.querySelector('.ai-advice'); if (!adv) return;            // closed or re-run meanwhile
+  const blocked = PUTER_HOSTS.filter((h, i) => !ok[i]).map(h => h.host);
+  if (!navigator.onLine) adv.innerHTML = '<b>This device is offline.</b> Connect to the internet, then check again.';
+  else if (blocked.length) adv.innerHTML = `<b>This network is blocking ${blocked.map(esc).join(' and ')}.</b> Allowing puter.com alone isn't enough. Ask your school's IT to allow <b>puter.com, js.puter.com and api.puter.com</b>, or try a different network.`;
+  else { adv.innerHTML = '<b>Everything connects now.</b> You can make quizzes.'; checkPuter(); }
+}
 function openAITab() {                   // AI Quiz page: show the Puter steps only if there's no Puter account yet
   renderChat();
-  checkPuter().then(ok => { if (!ok && nav === 'ai' && authState === 'none' && !tour) showPuterTutorial(); });
+  checkPuter().then(ok => {
+    if (ok || nav !== 'ai' || tour) return;
+    if (authState === 'none') showPuterTutorial();
+    else if (authState === 'failed') showAICheck();            // the AI didn't load: show which address is blocked
+  });
 }
 async function puterLogout() {
   if (authState !== 'signed') { toast('Logout only works for a full Puter account.'); return; }
@@ -2043,7 +2084,7 @@ function updateAuthBadge() {
   if (authState === 'signed') { badge.classList.add('signed'); icon.className = 'bx bx-check-circle'; text.textContent = 'Signed in to Puter'; }
   else if (authState === 'none') { badge.classList.add('temp', 'clickable'); icon.className = 'bx bx-log-in'; text.textContent = 'Sign in to use AI'; badge.onclick = () => showPuterTutorial(); }
   else if (authState === 'exhausted') { badge.classList.add('exhausted', 'clickable'); icon.className = 'bx bx-error'; text.textContent = 'Out of AI credits'; badge.onclick = () => window.open('https://puter.com/', '_blank'); }
-  else if (authState === 'failed') { badge.classList.add('failed', 'clickable'); icon.className = 'bx bx-error-circle'; text.textContent = 'AI unavailable'; badge.onclick = () => checkPuter(); }
+  else if (authState === 'failed') { badge.classList.add('failed', 'clickable'); icon.className = 'bx bx-error-circle'; text.textContent = 'AI unavailable'; badge.onclick = () => showAICheck(); }
   else { icon.className = 'bx bx-loader-alt spin'; text.textContent = 'Checking…'; }
 }
 

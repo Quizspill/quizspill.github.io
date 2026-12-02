@@ -72,3 +72,35 @@ test('asteroids: drawn at a third of the screen size, so every pixel is a chunky
   await page.waitForTimeout(500);
   expect(errors).toEqual([]);
 });
+
+test('asteroids: a full XP bar pauses for a level-up and lets you pick 1 of 3 upgrades', async ({ page }) => {
+  const errors = await openGame(page, 'asteroids');
+  await page.evaluate(() => window.__galaxy.xp(10));       // no questions loaded on its own, so it goes straight to the picker
+  await expect(page.locator('.lvl-card')).toHaveCount(3);
+  const pick = await page.locator('.lvl-card').first().getAttribute('data-upg');
+  await page.locator('.lvl-card').first().click();
+  await expect(page.locator('#lvlOverlay')).toHaveCount(0);
+  const info = await page.evaluate(() => window.__galaxy.info());
+  expect(info.level).toBe(2);
+  expect(info.upg[pick]).toBe(1);
+  expect(info.open).toBe(false);
+  await expect(page.locator('#lvlVal')).toHaveText('LV 2');
+  expect(errors).toEqual([]);
+});
+
+test('asteroids: a wrong level-up answer asks another question, a right one opens the upgrade picker', async ({ page }) => {
+  const errors = await openGame(page, 'asteroids');
+  await page.evaluate(() => window.postMessage({ type: 'loadQuiz', quizId: 't', questions: [
+    { question: 'One?', options: ['a', 'b', 'c', 'd'], correct: 0 }, { question: 'Two?', options: ['a', 'b', 'c', 'd'], correct: 1 }] }, '*'));
+  await page.waitForTimeout(50);
+  await page.evaluate(() => window.__galaxy.xp(10));
+  await expect(page.locator('.quiz-box h3')).toHaveText('Level up!');
+  await page.locator('.quiz-box .opt[data-opt="3"]').click();         // wrong
+  await page.locator('.quiz-box .btn').click();
+  await expect(page.locator('.quiz-box .qtext')).toHaveText('Two?');  // another question, no picker yet
+  await expect(page.locator('.lvl-card')).toHaveCount(0);
+  await page.locator('.quiz-box .opt[data-opt="1"]').click();         // right
+  await page.locator('.quiz-box .btn').click();
+  await expect(page.locator('.lvl-card')).toHaveCount(3);
+  expect(errors).toEqual([]);
+});

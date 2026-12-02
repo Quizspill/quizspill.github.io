@@ -415,7 +415,7 @@ test('market: points from right answers buy a pack; the cube is kept, equipped, 
   await page.click('[data-student-tab="market"]');
   await expect(page.locator('#mkPoints')).toHaveText('0');
   await expect(page.locator('#mkOpen')).toBeDisabled();
-  await expect(page.locator('.mk-item.locked')).toHaveCount(18);
+  await expect(page.locator('.mk-item.locked')).toHaveCount(14);
   await page.evaluate(() => { Market.addPoints(2); renderMarket(); });
   await expect(page.locator('#mkPoints')).toHaveText('2');
   await page.click('#mkOpen');
@@ -443,5 +443,17 @@ test('market: the account is only written when the student leaves, once a minute
   expect(await page.evaluate(() => window.__saves)).toBe(1);                                      // one write on leaving
   await page.evaluate(() => { Market.addPoints(1); window.__leave(); window.__leave(); });
   expect(await page.evaluate(() => window.__saves)).toBe(1);                                      // not again within a minute
+  expect(errors).toEqual([]);
+});
+
+test('AI unavailable: the connection check names the address the network blocks', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.route(/api\.puter\.com/, r => r.abort());                                   // filter blocks the AI server
+  await page.route(/^https:\/\/puter\.com\//, r => r.fulfill({ status: 200, body: 'ok' })); // but allows puter.com
+  await page.evaluate(() => { delete window.puter; });                                   // Puter's code never loaded
+  await page.evaluate(() => showAICheck());
+  await expect(page.locator('.ai-check li.bad')).toHaveCount(2);
+  await expect(page.locator('.ai-check li.ok b')).toHaveText('puter.com');
+  await expect(page.locator('.ai-advice')).toContainText('js.puter.com and api.puter.com');
   expect(errors).toEqual([]);
 });
