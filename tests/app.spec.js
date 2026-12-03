@@ -474,7 +474,7 @@ test('AI mode: a typed request goes straight to the AI, no step-by-step question
   const errors = await openApp(page, { aiReply: reply });
   const prompts = [];
   await page.exposeFunction('__seenPrompt', p => prompts.push(p));
-  await page.evaluate(() => { const c = puter.ai.chat; puter.ai.chat = async (p, o) => { window.__seenPrompt(p); return c(p, o); }; goNav('ai'); });
+  await page.evaluate(() => { authState = 'signed'; checkPuter = async () => true; const c = puter.ai.chat; puter.ai.chat = async (p, o) => { window.__seenPrompt(p); return c(p, o); }; goNav('ai'); });
   await page.fill('#aiInput', 'please make me a dinosaur quiz with 12 questions for 3rd grade');
   await page.click('#aiSend');
   await expect.poll(() => page.evaluate(() => qsets.some(q => q.title === 'Dinosaurs'))).toBe(true);
@@ -487,8 +487,9 @@ test('AI mode: a typed request goes straight to the AI, no step-by-step question
   expect(errors).toEqual([]);
 });
 
-async function writeManualSet(page, withClue) {
-  await page.evaluate(() => goNav('ai'));
+async function writeManualSet(page, withClue, signed) {
+  // The test browser has no real Puter, so pretend the AI is (or isn't) connected.
+  await page.evaluate(async s => { authState = s ? 'signed' : 'none'; checkPuter = async () => s; goNav('ai'); await new Promise(r => setTimeout(r, 50)); closeAuthPopup(); }, !!signed);
   await page.click('#modeManual');
   await expect(page.locator('#qeScrim')).toHaveClass(/show/);
   await expect(page.locator('#qeSaveBtn')).toContainText('Finish');
@@ -512,13 +513,18 @@ test('Manual mode: no clues and no AI asks to save without Hangman or write the 
   await page.click('#modal [data-hm="skip"]');
   await expect.poll(() => page.evaluate(() => { const s = qsets.find(q => q.title === 'My planets'); return s && s.questions.some(q => q.hangmanAnswer); })).toBe(false);
   await expect(page.locator('#qeScrim')).not.toHaveClass(/show/);
+  // Manual is remembered: coming back to the page doesn't pop up the AI sign-in steps
+  await page.evaluate(() => { goNav('questions'); goNav('ai'); });
+  await page.waitForTimeout(300);
+  await expect(page.locator('#authScrim')).not.toHaveClass(/show/);
+  await expect(page.locator('#manualPanel')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
 test('Manual mode: with the AI connected, Finish saves and the AI writes the missing Hangman clues', async ({ page }) => {
   const reply = JSON.stringify({ items: [{ i: 0, hangmanClue: 'Big red planet', hangmanAnswer: 'Mars' }] });
   const errors = await openApp(page, { aiReply: reply });
-  await writeManualSet(page, false);
+  await writeManualSet(page, false, true);
   await expect.poll(() => page.evaluate(() => { const s = qsets.find(q => q.title === 'My planets'); return s && s.questions[0].hangmanAnswer; })).toBe('Mars');
   await expect(page.locator('#modal')).not.toContainText('No Hangman clues');
   expect(errors).toEqual([]);

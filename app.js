@@ -2082,8 +2082,9 @@ async function showAICheck() {
 }
 function openAITab() {                   // AI Quiz page: show the Puter steps only if there's no Puter account yet
   renderChat();
+  setMakerMode(makerMode());
   checkPuter().then(ok => {
-    if (ok || nav !== 'ai' || tour) return;
+    if (ok || nav !== 'ai' || tour || makerMode() === 'manual') return;   // Manual mode needs no AI
     if (authState === 'none') showPuterTutorial();
     else if (authState === 'failed') showAICheck();            // the AI didn't load: show which address is blocked
   });
@@ -2210,8 +2211,11 @@ async function generateFromRequest(text) {
   setWaiting(false); updateChips();
 }
 // Manual mode: the teacher writes the questions in the set editor.
+function makerMode() { try { return localStorage.getItem('quizspill_maker_mode') === 'manual' ? 'manual' : 'ai'; } catch (e) { return 'ai'; } }
 function setMakerMode(mode) {
   const manual = mode === 'manual';
+  try { localStorage.setItem('quizspill_maker_mode', manual ? 'manual' : 'ai'); } catch (e) {}
+  if (manual) closeAuthPopup();
   $('#modeAI').classList.toggle('on', !manual); $('#modeManual').classList.toggle('on', manual);
   $('#modeAI').setAttribute('aria-selected', String(!manual)); $('#modeManual').setAttribute('aria-selected', String(manual));
   $('#manualPanel').hidden = !manual; $('#chatWrap').hidden = manual;
@@ -2230,7 +2234,7 @@ function newManualSet() {
   setQEMode('edit');
   document.getElementById('qeScrim').classList.add('show');
   document.body.style.overflow = 'hidden';
-  setTimeout(() => { const t = document.getElementById('qeTitle'); if (t) t.focus(); }, 50);
+  setTimeout(() => { const t = document.getElementById('qeTitle'), a = document.activeElement; if (t && (!a || a === document.body || !a.closest('#qeScrim'))) t.focus(); }, 50);   // don't steal focus if they already started typing
 }
 async function aiChat(prompt) {
   if (authState !== 'signed' && !(await checkPuter())) { showPuterTutorial(); const e = new Error('Not signed in to Puter'); e.noPuter = true; throw e; }
