@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+<title>Castle Defense</title>
+<style>
+/* Castle Defense: retro pixel look like Asteroids (games/pixel.js) on a grass map. Spec: docs/tower-defense.md */
+:root{--red:#ef5b4c;--yellow:#ffd23f;--green:#5cc96b;--grass:#2f5a2a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;overflow:hidden;height:100%;overscroll-behavior:none}
+body{background:var(--grass);color:#fff;user-select:none;-webkit-user-select:none}
+.app{position:fixed;inset:0}
+canvas#game{position:absolute;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none}
+.hidden{display:none!important}
+
+.hud-top{position:absolute;top:0;left:0;right:0;z-index:30;display:flex;align-items:center;gap:8px;padding:10px 190px 10px 14px;pointer-events:none;flex-wrap:wrap}
+.hud-chip{background:#000;border:3px solid #fff;padding:5px 10px;font-size:9px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.hud-chip .ic{width:14px;height:14px}
+.hud-chip.hearts{border-color:var(--red);color:var(--red)}
+.hud-chip.coins{background:var(--yellow);border-color:var(--yellow);color:#000}
+.hud-chip.hearts.low{background:var(--red);color:#fff;animation:pulse .8s infinite}
+@keyframes pulse{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+
+.btn-top{position:absolute;top:10px;right:10px;z-index:35;display:flex;gap:8px}
+.btn-top button{background:#000;border:3px solid #fff;padding:7px 12px;color:#fff;font-family:inherit;font-size:9px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.btn-top button:active,.start-btn:active,.btn-primary:active{transform:translateY(3px)}
+.btn-top button svg{width:16px;height:16px}
+
+.start-btn{position:absolute;bottom:14px;right:14px;z-index:40;background:var(--yellow);color:#000;border:3px solid #000;
+  font-family:inherit;font-size:12px;padding:12px 20px;cursor:pointer;box-shadow:0 0 0 3px var(--yellow)}
+.build-bar{position:absolute;bottom:10px;left:10px;z-index:40;display:flex;gap:8px}
+.build-btn{background:#000;border:3px solid #fff;color:#fff;font-family:inherit;font-size:8px;padding:5px 7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:62px}
+.build-btn img{width:33px;height:42px;image-rendering:pixelated;object-fit:contain}
+.build-btn .cost{color:var(--yellow)}
+.build-btn.on{border-color:var(--yellow);background:#3a3000}
+.build-btn.poor .cost{color:var(--red)}
+.build-btn:active{transform:translateY(3px)}
+.tip{position:absolute;bottom:92px;left:10px;z-index:41;background:#000;border:3px solid #fff;font-size:8px;padding:6px 9px;pointer-events:none;max-width:280px;line-height:1.7}
+.info-panel{position:absolute;bottom:92px;left:10px;z-index:42;background:#000;border:3px solid #fff;padding:12px;width:230px;font-size:8px;line-height:1.9}
+.info-panel h4{margin:0 0 6px;font-size:11px;font-weight:400;color:var(--yellow)}
+.info-panel .row{display:flex;justify-content:space-between}
+.info-panel .row b{font-weight:400}.info-panel .row i{font-style:normal;color:var(--green)}
+.info-panel .btns{display:flex;gap:6px;margin-top:8px}
+.info-panel button{flex:1;white-space:nowrap;font-family:inherit;font-size:8px;padding:8px 4px;cursor:pointer;border:3px solid #fff;background:#000;color:#fff}
+.info-panel button.up{background:var(--yellow);border-color:var(--yellow);color:#000}
+.info-panel button.up:disabled{background:#555;border-color:#555;color:#aaa;cursor:default}
+@media(max-width:700px){.build-btn{min-width:50px}.build-btn img{width:22px;height:28px}.tip,.info-panel{bottom:74px}}
+
+.pause-overlay,.overlay{position:absolute;inset:0;z-index:60;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:24px}
+.pause-overlay{z-index:55;cursor:pointer;text-align:center}
+.pause-overlay .big{font-size:28px;color:var(--yellow)}
+.pause-overlay .small{margin-top:12px;font-size:10px}
+.modal{background:#000;border:3px solid #fff;padding:28px 24px;max-width:380px;width:100%;text-align:center}
+.modal h2{margin:0 0 16px;font-size:18px;font-weight:400;color:var(--red)}
+.modal p{margin:0 0 18px;font-size:11px}.modal p b{font-size:14px}
+.modal .stage-info{color:#aaa;font-size:9px;margin-bottom:16px}
+.btn-primary{width:100%;padding:12px;border:3px solid var(--yellow);background:var(--yellow);color:#000;font-family:inherit;font-size:12px;cursor:pointer}
+
+.wave-banner{position:absolute;top:36%;left:0;right:0;text-align:center;z-index:50;pointer-events:none;opacity:0;transition:opacity .35s}
+.wave-banner.show{opacity:1}
+.wave-banner .num{font-size:28px;color:var(--yellow);text-shadow:3px 3px 0 #000}
+.wave-banner .sub{display:inline-block;margin-top:10px;font-size:10px;background:#000;border:3px solid #fff;padding:5px 12px}
+.wave-banner.clear .num{color:var(--green)}
+.wave-banner.bad .num{color:var(--red)}
+@media(max-width:700px){.hud-chip{padding:4px 7px;font-size:8px}.btn-top button{padding:6px 9px;font-size:8px}.wave-banner .num{font-size:20px}}
+</style>
+</head>
+<body class="px">
+<div class="app">
+  <canvas id="game" width="320" height="200"></canvas>
+
+  <div class="hud-top">
+    <span class="hud-chip hearts" id="heartsChip"><svg class="ic" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg><span id="heartsVal">20</span></span>
+    <span class="hud-chip coins"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 10h6M9 14h6"/></svg><span id="coinsVal">100</span></span>
+    <span class="hud-chip">WAVE <span id="waveVal">1</span></span>
+    <span class="hud-chip"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/></svg><span id="scoreVal">0</span></span>
+  </div>
+
+  <div class="btn-top">
+    <button type="button" id="muteBtn" title="Sound">
+      <svg id="volOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+      <svg id="volOff" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>
+    </button>
+    <button type="button" id="newGameBtn">New Game</button>
+  </div>
+
+  <div class="wave-banner" id="waveBanner"><div class="num" id="bannerNum">WAVE 1</div><div class="sub" id="bannerSub">Get ready!</div></div>
+
+  <button type="button" class="start-btn" id="startBtn">Start wave 1</button>
+
+  <div class="build-bar" id="buildBar"></div>
+  <div class="tip hidden" id="tip"></div>
+  <div class="info-panel hidden" id="infoPanel">
+    <h4 id="infoName">Archer</h4>
+    <div id="infoStats"></div>
+    <div class="btns"><button type="button" class="up" id="upgradeBtn">Upgrade</button><button type="button" id="closeInfoBtn">Close</button></div>
+  </div>
+
+  <div class="pause-overlay hidden" id="pauseOverlay"><div><div class="big">PAUSED</div><div class="small">Press P or tap to resume</div></div></div>
+
+  <div class="overlay hidden" id="resultOverlay">
+    <div class="modal">
+      <h2>The castle fell!</h2>
+      <p>Final score <b id="resultScore">0</b></p>
+      <div class="stage-info" id="resultWave"></div>
+      <button type="button" class="btn-primary" id="playAgainBtn">Play Again</button>
+    </div>
+  </div>
+</div>
+
+<script src="quiz-modal.js?v=4"></script>
+<script src="pixel.js?v=3"></script>
+
+<script>
+(function(){
+"use strict";
+
+/* ============ WORLD ============ */
+/* The whole map is a 320x200 pixel picture, scaled up to fit the screen with sharp square pixels.
+   Every position below is in those map pixels. */
+var MW=320,MH=200;
+var canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
+var view={scale:1,x:0,y:0};
+function resize(){
+  var s=Math.min(innerWidth/MW,innerHeight/MH);
+  view.scale=s;view.x=Math.round((innerWidth-MW*s)/2);view.y=Math.round((innerHeight-MH*s)/2);
+  canvas.style.width=Math.round(MW*s)+"px";canvas.style.height=Math.round(MH*s)+"px";
+  canvas.style.left=view.x+"px";canvas.style.top=view.y+"px";
+}
+addEventListener("resize",resize);resize();
+
+/* the one winding road: enemies walk these points in order, from the left edge to the castle gate */
+var PATH=[[-12,62],[78,62],[78,150],[168,150],[168,72],[246,72],[246,140],[286,140]];
+var ROAD_W=16;
+var SEGS=[],PATH_LEN=0;
+(function(){for(var i=0;i<PATH.length-1;i++){var a=PATH[i],b=PATH[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]);SEGS.push({a:a,b:b,l:l,s:PATH_LEN});PATH_LEN+=l;}})();
+function pathAt(d){                               /* the point d pixels along the road */
+  for(var i=0;i<SEGS.length;i++){var g=SEGS[i];if(d<=g.s+g.l||i===SEGS.length-1){var t=Math.max(0,Math.min(1,(d-g.s)/g.l));
+    return{x:g.a[0]+(g.b[0]-g.a[0])*t,y:g.a[1]+(g.b[1]-g.a[1])*t,dx:Math.sign(g.b[0]-g.a[0]),dy:Math.sign(g.b[1]-g.a[1])};}}
+}
+function onRoad(x,y,pad){                          /* is this map pixel on (or within pad of) the road? */
+  var h=ROAD_W/2+(pad||0);
+  for(var i=0;i<SEGS.length;i++){var a=SEGS[i].a,b=SEGS[i].b;
+    if(x>=Math.min(a[0],b[0])-h&&x<=Math.max(a[0],b[0])+h&&y>=Math.min(a[1],b[1])-h&&y<=Math.max(a[1],b[1])+h)return true;}
+  return false;
+}
+var CASTLE={x:274,y:98,w:44,h:50};
+
+/* ============ AUDIO (procedural, no files) ============ */
+var AC=null,sMaster=null,noiseBuf=null,musicTimer=null,chordIdx=0,muted=false;
+try{muted=localStorage.getItem("td_muted")==="1";}catch(e){}
+function initAudio(){
+  if(AC)return;
+  try{
+    AC=new (window.AudioContext||window.webkitAudioContext)();
+    sMaster=AC.createGain();sMaster.gain.value=muted?0:0.5;sMaster.connect(AC.destination);
+    noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);
+    var d=noiseBuf.getChannelData(0);for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    startMusic();
+  }catch(e){}
+}
+function tone(o){
+  if(!AC||muted)return;
+  var t=AC.currentTime+(o.when||0),osc=AC.createOscillator(),g=AC.createGain();
+  osc.type=o.type||"square";osc.frequency.setValueAtTime(o.f0,t);
+  if(o.f1)osc.frequency.exponentialRampToValueAtTime(o.f1,t+o.dur);
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(o.gain||0.15,t+(o.attack||0.006));
+  g.gain.exponentialRampToValueAtTime(0.0001,t+o.dur);
+  osc.connect(g);g.connect(sMaster);osc.start(t);osc.stop(t+o.dur+0.05);
+}
+function noise(o){
+  if(!AC||muted)return;
+  var t=AC.currentTime+(o.when||0),src=AC.createBufferSource();src.buffer=noiseBuf;src.loop=true;
+  var f=AC.createBiquadFilter();f.type="lowpass";f.frequency.setValueAtTime(o.f0||1200,t);
+  if(o.f1)f.frequency.exponentialRampToValueAtTime(o.f1,t+o.dur);
+  var g=AC.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(o.gain||0.2,t+0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+o.dur);
+  src.connect(f);f.connect(g);g.connect(sMaster);src.start(t);src.stop(t+o.dur+0.05);
+}
+var sfx={
+  horn:function(){tone({f0:196,dur:0.35,type:"sawtooth",gain:0.08});tone({f0:262,dur:0.6,type:"sawtooth",gain:0.08,when:0.3});},
+  hurt:function(){noise({dur:0.25,f0:900,f1:120,gain:0.25});tone({f0:150,f1:70,dur:0.25,type:"square",gain:0.08});},
+  pop:function(){noise({dur:0.12,f0:2400,f1:300,gain:0.12});},
+  clear:function(){var n=[392,523,659,784];for(var i=0;i<4;i++)tone({f0:n[i],dur:i===3?0.45:0.13,type:"triangle",gain:0.12,when:i*0.1});},
+  lose:function(){var n=[330,262,196,147];for(var i=0;i<4;i++)tone({f0:n[i],dur:0.42,type:"sawtooth",gain:0.08,when:i*0.22});},
+  ui:function(){tone({f0:640,dur:0.05,gain:0.05});},
+  no:function(){tone({f0:180,dur:0.12,type:"square",gain:0.06});},
+  build:function(){noise({dur:0.15,f0:700,f1:200,gain:0.2});tone({f0:330,dur:0.1,type:"triangle",gain:0.1,when:0.08});},
+  upgrade:function(){var n=[523,659,784];for(var i=0;i<3;i++)tone({f0:n[i],dur:0.12,type:"triangle",gain:0.1,when:i*0.06});},
+  twang:function(){tone({f0:880,f1:440,dur:0.06,type:"triangle",gain:0.04});},
+  magic:function(){tone({f0:900,f1:1500,dur:0.12,type:"sine",gain:0.04});},
+  cannon:function(){noise({dur:0.18,f0:600,f1:90,gain:0.18});},
+  boom:function(){noise({dur:0.25,f0:1400,f1:80,gain:0.16});}
+};
+var CHORDS=[[146.83,174.61,220],[130.81,164.81,196],[116.54,146.83,174.61],[130.81,164.81,196]];   /* calm medieval minor */
+function startMusic(){
+  if(musicTimer||!AC)return;
+  musicTimer=setInterval(function(){
+    if(!AC||muted||document.hidden)return;
+    var ch=CHORDS[chordIdx++%CHORDS.length];
+    for(var i=0;i<ch.length;i++)tone({f0:ch[i],dur:2.6,type:"triangle",gain:0.035,attack:0.6});
+    tone({f0:ch[0]/2,dur:2.4,type:"sine",gain:0.06,attack:0.05});
+    if(Math.random()<0.7){var sc=[293.66,349.23,392,440,523.25];tone({f0:sc[Math.floor(Math.random()*sc.length)],dur:0.9,type:"square",gain:0.012,when:0.5+Math.random()*1.5});}
+  },2600);
+}
+function updateMuteIcon(){document.getElementById("volOn").classList.toggle("hidden",muted);document.getElementById("volOff").classList.toggle("hidden",!muted);}
+function toggleMute(){initAudio();muted=!muted;if(sMaster)sMaster.gain.value=muted?0:0.5;try{localStorage.setItem("td_muted",muted?"1":"0");}catch(e){}updateMuteIcon();}
+
+/* ============ SPRITES ============ */
+/* Pixel pictures drawn from rows of letters (PX.map), each with a dark outline and a lighter / darker shade. */
+function sprite(w,h,draw){var cv=document.createElement("canvas");cv.width=w;cv.height=h;draw(cv.getContext("2d"));return cv;}
+var PAL={k:"#141216",w:"#fff8e6",r:"#ef3c32",y:"#ffd23f",
+  c:"#46c8dc",C:"#c8f5fc",D:"#286eaa",                 /* slime */
+  g:"#68c460",G:"#3a803e",                             /* goblin skin */
+  o:"#78a048",O:"#4e7030",                             /* orc skin */
+  b:"#8b5a2b",B:"#5f3c1e",                             /* leather */
+  s:"#aab2c0",S:"#646c7c",H:"#e1e8f2",                 /* steel */
+  R:"#be2828",t:"#c83232",n:"#e8b48c",a:"#c8c8c8",P:"#6c50a0",p:"#a07cd6"};                /* plume, red tabard, skin */
+function pic(rows){return sprite(rows[0].length,rows.length,function(g){PX.map(g,rows,PAL);});}
+function frames(top,legsA,legsB){return[pic(top.concat(legsA)),pic(top.concat(legsB))];}
+
+var SPR={
+  slime:frames([
+    "...kkkkk...",
+    "..kCcccck..",
+    ".kCcccccck.",
+    "kccwkcwkcck",
+    "kccccccccck",
+    "kccckkkccck"],
+   ["kDcccccccDk",".kkkkkkkkk."],
+   ["kDDcccccDDk","kkkkkkkkkkk"]),
+  smallslime:frames([
+    "..kkk..",
+    ".kCcck.",
+    "kckckck"],
+   ["kDcccDk",".kkkkk."],
+   ["kDDcDDk","kkkkkkk"]),
+  goblin:frames([
+    "k..kkk..k",
+    "kgkgggkgk",
+    ".kgrgrgk.",
+    "..kgggk..",
+    ".kbbbbbk.",
+    "kgkbbbkgk",
+    "kgkbBbkgk",
+    ".kkbbbkk."],
+   ["..kgkgk..","..kgkgk..",".kkk.kkk."],
+   ["..kgkgk..",".kgk.kgk.",".kk...kk."]),
+  orc:frames([
+    "...kkkkkkk...",
+    "...kOoooOk...",
+    "...krooork...",
+    "...kwkkkwk...",
+    "..kkkkkkkkk..",
+    ".kbBbbbbbBbk.",
+    "kookbbbbbkook",
+    "kookbbbbbkook",
+    "kOOkbBBBbkOOk",
+    "ksSkbbbbbkSsk",
+    "....kokok...."],
+   ["....kokok....","...kBk.kBk...","...kkk.kkk..."],
+   ["...kok.kok...","...kBk.kBk...","..kkk...kkk.."]),
+  knight:frames([
+    "....R....",
+    "...kRk...",
+    "..kHssk..",
+    "..kkkkk..",
+    "..kkrkk..",
+    "..kSssk..",
+    ".kktttkk.",
+    "ksktttksk",
+    "ksktytksk",
+    ".kktttkk."],
+   ["..ksksk..","..kkkkk.."],
+   [".ksk.ksk.",".kk...kk."]),
+  soldier:frames([
+    "..kkk.s",
+    ".kHsska",
+    ".knnnks",
+    "..kkk.s",
+    ".ktttks",
+    "kntttnS",
+    ".ktttks"],
+   [".kbkbks",".kbkbk.",".kk.kk."],
+   [".kbkbks","kbk.kbk","kk...kk"])
+};
+/* defenders (they stand where you put them; the bottom row is where they touch the ground) */
+var TOWER_SPR={
+  archer:pic([
+    "....kkk....",
+    "...kGGGk...",
+    "...knknk...",
+    "..kbGGGbk..",
+    "kkkkkkkkkkk",
+    "kbbbbbbbbbk",
+    "kBBBBBBBBBk",
+    ".kkkkkkkkk.",
+    ".kbk...kbk.",
+    ".kbkk.kkbk.",
+    ".kbkbkbkbk.",
+    ".kbk.k.kbk.",
+    ".kbkk.kkbk.",
+    ".kbkbkbkbk.",
+    ".kbk...kbk.",
+    "kkbkk.kkbkk",
+    "kBBBk.kBBBk",
+    "kkkkk.kkkkk"]),
+  cannon:pic([
+    "...kkkkkkkk..",
+    "..kSssssHHsk.",
+    "..kSSSSSSSskk",
+    "...kkkkkkkk..",
+    "..kbbbbbbbk..",
+    ".kkbBbbbBbkk.",
+    "kkkkkkkkkkkkk",
+    "ksssksssskssk",
+    "kSSSSSSSSSSSk",
+    "ksskssskssssk",
+    "kSSSSSSSSSSSk",
+    "ksssksssskssk",
+    "kkkkkkkkkkkkk"]),
+  wizard:pic([
+    "....k....k.",
+    "...kPk..kck",
+    "..kPpPk..b.",
+    ".kPPPPPk.b.",
+    "kkkkkkkkkb.",
+    "..knknk..b.",
+    "..kwwwk.nb.",
+    ".kPwwwPkkb.",
+    ".kPPpPPk.b.",
+    ".kPPpPPk.b.",
+    "kPPPpPPPkb.",
+    "kkkkkkkkkk.",
+    ".ksssssssk.",
+    ".kSSSSSSSk.",
+    "kkkkkkkkkkk"])
+};
+/* white copies of every frame, flashed for a moment when an enemy is hit */
+var SPR_HIT={};
+for(var sk in SPR)SPR_HIT[sk]=SPR[sk].map(function(f){return sprite(f.width,f.height,function(g){g.drawImage(f,0,0);g.globalCompositeOperation="source-in";g.fillStyle="#fff";g.fillRect(0,0,f.width,f.height);});});
+
+/* the castle: two round-topped towers, a wall with battlements, a gate and two banners */
+var CASTLE_SPR=sprite(CASTLE.w,CASTLE.h,function(g){
+  function box(x,y,w,h,c){g.fillStyle=PAL.k;g.fillRect(x,y,w,h);g.fillStyle=c;g.fillRect(x+1,y+1,w-2,h-2);}
+  function bricks(x,y,w,h){g.fillStyle="#7c8494";for(var j=y+3;j<y+h-1;j+=4){g.fillRect(x+1,j,w-2,1);for(var i=x+((j/4)%2?2:5);i<x+w-1;i+=6)g.fillRect(i,j-3,1,3);}}
+  function battlements(x,y,w){for(var i=x;i<x+w-2;i+=4)box(i,y,3,4,"#aab2c0");}
+  box(8,20,28,30,"#9aa2b0");bricks(8,20,28,30);battlements(8,16,28);
+  for(var side=0;side<2;side++){
+    var tx=side?31:0;
+    box(tx,12,13,38,"#aab2c0");bricks(tx,12,13,38);
+    g.fillStyle=PAL.k;for(var r=0;r<9;r++)g.fillRect(tx+6-Math.floor(r*0.75),3+r,1+Math.floor(r*1.5),1);       /* roof outline */
+    g.fillStyle="#3a64b4";for(var r2=1;r2<9;r2++)g.fillRect(tx+7-Math.floor(r2*0.75),3+r2,Math.max(0,Math.floor(r2*1.5)-1),1);
+    g.fillStyle=PAL.k;g.fillRect(tx+6,0,1,4);g.fillStyle=PAL.t;g.fillRect(tx+7,0,4,2);                             /* flag */
+    g.fillStyle=PAL.k;g.fillRect(tx+5,20,3,5);g.fillRect(tx+5,32,3,5);                                              /* windows */
+  }
+  box(16,34,12,16,"#5f3c1e");g.fillStyle="#8b5a2b";g.fillRect(18,36,8,14);g.fillStyle=PAL.k;g.fillRect(22,36,1,14);  /* gate */
+  for(var b=0;b<2;b++){var bx=b?29:13;g.fillStyle=PAL.k;g.fillRect(bx,22,4,9);g.fillStyle=PAL.t;g.fillRect(bx+1,23,2,7);g.fillStyle=PAL.y;g.fillRect(bx+1,25,2,1);}
+});
+
+/* the grass map with the road, trees and rocks is drawn once into BG */
+function seeded(seed){return function(){seed=(seed*16807)%2147483647;return(seed-1)/2147483646;};}
+var DECOR=[];
+var BG=sprite(MW,MH,function(g){
+  var rnd=seeded(7);
+  g.fillStyle="#5a9c46";g.fillRect(0,0,MW,MH);
+  for(var i=0;i<1400;i++){g.fillStyle=rnd()<0.5?"#4c8a3c":"#6cb454";g.fillRect(Math.floor(rnd()*MW),Math.floor(rnd()*MH),1,rnd()<0.3?2:1);}
+  for(var f=0;f<40;f++){g.fillStyle=["#fff8e6","#ffd23f","#ef8ab4"][f%3];g.fillRect(Math.floor(rnd()*MW),Math.floor(rnd()*MH),1,1);}
+  /* road: dark edge, dirt, a few pebbles */
+  for(var pass=0;pass<2;pass++)for(var s=0;s<SEGS.length;s++){
+    var a=SEGS[s].a,b=SEGS[s].b,h=ROAD_W/2+(pass?0:1);
+    var x0=Math.min(a[0],b[0])-h,y0=Math.min(a[1],b[1])-h;
+    g.fillStyle=pass?"#c49a5a":"#6a4e2a";g.fillRect(x0,y0,Math.abs(b[0]-a[0])+h*2,Math.abs(b[1]-a[1])+h*2);
+  }
+  for(var p=0;p<260;p++){var px=Math.floor(rnd()*MW),py=Math.floor(rnd()*MH);if(onRoad(px,py,-2)){g.fillStyle=rnd()<0.5?"#a8824a":"#d8b478";g.fillRect(px,py,1,1);}}
+  /* trees and rocks off the road, away from the castle and the top bar */
+  var tries=0;
+  while(DECOR.length<26&&tries++<600){
+    var x=6+Math.floor(rnd()*(MW-12)),y=24+Math.floor(rnd()*(MH-30));
+    if(onRoad(x,y,9)||(x>CASTLE.x-12&&y>CASTLE.y-10))continue;
+    var clash=false;for(var d=0;d<DECOR.length;d++)if(Math.abs(DECOR[d].x-x)<14&&Math.abs(DECOR[d].y-y)<14)clash=true;
+    if(!clash)DECOR.push({x:x,y:y,kind:rnd()<0.72?"tree":"rock"});
+  }
+  DECOR.sort(function(m,n){return m.y-n.y;});
+  for(var t=0;t<DECOR.length;t++){
+    var o=DECOR[t];
+    if(o.kind==="tree"){
+      g.fillStyle="rgba(0,0,0,.25)";g.fillRect(o.x-5,o.y+1,11,2);
+      g.fillStyle=PAL.k;g.fillRect(o.x-2,o.y-5,4,7);g.fillStyle="#8b5a2b";g.fillRect(o.x-1,o.y-5,2,6);
+      PX.disc(g,o.x+0.5,o.y-9.5,6.5,"#3a803e",{outline:PAL.k,noShine:true});
+      PX.disc(g,o.x-0.5,o.y-11,3.5,"#5aac4e",{outline:"#3a803e",noShine:true});
+    }else{
+      PX.disc(g,o.x+0.5,o.y-1.5,4,"#8c8c94",{outline:PAL.k});
+      g.fillStyle="#b4b4bc";g.fillRect(o.x-1,o.y-4,2,1);
+    }
+  }
+});
+
+/* ============ ENEMIES ============ */
+/* hp = hits to kill (scaled up each wave), spd = map pixels per second, harm = castle hearts lost if it gets in */
+var ENEMY={
+  slime:     {hp:4, spd:12,harm:1,pts:10,gold:3},
+  smallslime:{hp:2, spd:17,harm:1,pts:5, gold:1},
+  goblin:    {hp:3, spd:26,harm:1,pts:15,gold:4},
+  orc:       {hp:16,spd:9, harm:3,pts:40,gold:10,armor:true},   /* armor: arrows and magic do half damage, cannonballs full */
+  knight:    {hp:12,spd:14,harm:2,pts:30,gold:8},
+  soldier:   {hp:5, spd:14,harm:1,pts:10,gold:2}
+};
+var enemies=[],particles=[];
+function hpScale(){return 1+0.18*(wave-1);}
+function spawnEnemy(type,opts){
+  opts=opts||{};var c=ENEMY[type],hp=Math.ceil(c.hp*hpScale());
+  var e={type:type,d:opts.d||0,off:opts.off||0,hp:hp,maxHp:hp,spd:c.spd*(opts.spdMul||1),t:Math.random()*2,flash:0,x:0,y:0,face:1};
+  placeEnemy(e);enemies.push(e);return e;
+}
+function placeEnemy(e){
+  var p=pathAt(e.d);
+  e.x=p.x+(p.dy!==0?e.off:0);e.y=p.y+(p.dx!==0?e.off:0);   /* squads walk side by side */
+  if(p.dx)e.face=p.dx;
+}
+function killEnemy(e){
+  var i=enemies.indexOf(e);if(i<0)return;
+  enemies.splice(i,1);
+  score+=ENEMY[e.type].pts;coins+=ENEMY[e.type].gold;updateHud();
+  burst(e.x,e.y-4,e.type==="slime"||e.type==="smallslime"?PAL.c:e.type==="orc"?PAL.o:e.type==="goblin"?PAL.g:PAL.s,10);
+  sfx.pop();
+  if(e.type==="slime"){for(var k=0;k<2;k++)spawnEnemy("smallslime",{d:Math.max(0,e.d-3+k*6),off:k?3:-3});}   /* splits in two */
+}
+function damageEnemy(e,n,splash){if(enemies.indexOf(e)<0)return;if(ENEMY[e.type].armor&&!splash)n*=0.5;e.hp-=n;e.flash=0.08;if(e.hp<=0)killEnemy(e);}
+function burst(x,y,c,n){for(var i=0;i<n;i++){var a=Math.random()*6.28,v=15+Math.random()*35;particles.push({x:x,y:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-20,life:0.5+Math.random()*0.3,c:c});}}
+
+/* ============ DEFENDERS ============ */
+/* Placed anywhere on grass off the road. Each has range, damage, attack speed (seconds between shots) and health,
+   and can be upgraded with coins up to level 4. Starting numbers; tuned in the balance pass. */
+var TOWER={
+  archer:{name:"Archer",cost:50,dmg:1,range:42,rate:0.7,hp:20,desc:"Fast single arrows"},
+  cannon:{name:"Cannon",cost:80,dmg:3,range:38,rate:1.8,hp:30,splash:14,desc:"Splash hits groups. Best vs orcs"},
+  wizard:{name:"Wizard",cost:70,dmg:2,range:40,rate:1.2,hp:18,slow:1.5,desc:"Magic bolts slow enemies"}
+};
+var MAX_LVL=4;
+var towers=[],shots=[],buildType=null,selected=null,ghost=null;
+function stats(t){                                   /* a defender's numbers at its current level */
+  var c=TOWER[t.type],l=t.lvl-1;
+  return{dmg:c.dmg*(1+0.5*l),range:c.range+4*l,rate:c.rate*Math.pow(0.85,l),hp:c.hp+6*l,splash:c.splash?c.splash+2*l:0,slow:c.slow?c.slow+0.3*l:0};
+}
+function upgradeCost(t){return Math.round(TOWER[t.type].cost*0.75*t.lvl);}
+function canPlace(x,y){
+  if(x<6||x>MW-6||y<24||y>MH-3)return false;
+  if(onRoad(x,y,4))return false;
+  if(x>CASTLE.x-8&&y>CASTLE.y-6)return false;
+  for(var i=0;i<towers.length;i++)if(Math.abs(towers[i].x-x)<11&&Math.abs(towers[i].y-y)<12)return false;
+  for(var d=0;d<DECOR.length;d++)if(Math.abs(DECOR[d].x-x)<10&&Math.abs(DECOR[d].y-y)<10)return false;
+  return true;
+}
+function placeTower(type,x,y){
+  x=Math.round(x);y=Math.round(y);
+  if(!canPlace(x,y)){showTip("Can't build there: pick open grass off the road.");sfx.no();return false;}
+  if(coins<TOWER[type].cost){showTip("Not enough coins. Defeat enemies to earn more.");sfx.no();return false;}
+  coins-=TOWER[type].cost;
+  var t={type:type,x:x,y:y,lvl:1,cd:0.3,face:1,hp:0,maxHp:0};
+  t.maxHp=t.hp=stats(t).hp;towers.push(t);
+  burst(x,y-2,"#c49a5a",8);sfx.build();updateHud();
+  return true;
+}
+function upgradeTower(t){
+  if(!t||t.lvl>=MAX_LVL)return false;
+  var c=upgradeCost(t);if(coins<c){sfx.no();return false;}
+  coins-=c;t.lvl++;var hp=stats(t).hp;t.hp+=hp-t.maxHp;t.maxHp=hp;
+  burst(t.x,t.y-10,PAL.y,12);sfx.upgrade();updateHud();showInfo();return true;
+}
+function findTarget(t,range){                      /* the enemy in range that is furthest along the road */
+  var best=null;
+  for(var i=0;i<enemies.length;i++){var e=enemies[i];
+    if(Math.hypot(e.x-t.x,e.y-4-(t.y-10))<=range&&(!best||e.d>best.d))best=e;}
+  return best;
+}
+function updateTowers(dt){
+  for(var i=0;i<towers.length;i++){
+    var t=towers[i],st=stats(t);
+    t.cd-=dt;if(t.cd>0)continue;
+    var e=findTarget(t,st.range);if(!e)continue;
+    t.cd=st.rate;t.face=e.x<t.x?-1:1;
+    var sx=t.x,sy=t.y-(t.type==="archer"?16:t.type==="wizard"?13:11);
+    if(t.type==="archer"){shots.push({kind:"arrow",x:sx,y:sy,tgt:e,dmg:st.dmg,spd:170});sfx.twang();}
+    else if(t.type==="wizard"){shots.push({kind:"bolt",x:sx+3*t.face,y:sy-6,tgt:e,dmg:st.dmg,spd:110,slow:st.slow});sfx.magic();}
+    else{                                           /* cannonball: lobbed at where the enemy will be */
+      var lead=pathAt(Math.min(PATH_LEN,e.d+e.spd*0.6));
+      shots.push({kind:"ball",x0:sx+5*t.face,y0:sy,tx:lead.x,ty:lead.y,t:0,dur:0.6,dmg:st.dmg,splash:st.splash,x:sx,y:sy});sfx.cannon();
+    }
+  }
+}
+function updateShots(dt){
+  for(var i=shots.length-1;i>=0;i--){
+    var s=shots[i];
+    if(s.kind==="ball"){
+      s.t+=dt;var k=Math.min(1,s.t/s.dur);
+      s.x=s.x0+(s.tx-s.x0)*k;s.y=s.y0+(s.ty-s.y0)*k-Math.sin(k*Math.PI)*18;
+      if(k>=1){
+        shots.splice(i,1);
+        for(var j=enemies.length-1;j>=0;j--){var e=enemies[j];if(e&&Math.hypot(e.x-s.tx,e.y-s.ty)<=s.splash)damageEnemy(e,s.dmg,true);}
+        burst(s.tx,s.ty,"#ffb040",10);burst(s.tx,s.ty,"#5a5a5a",6);sfx.boom();
+      }
+      continue;
+    }
+    var tg=s.tgt;
+    if(enemies.indexOf(tg)<0){shots.splice(i,1);continue;}    /* target already gone */
+    var dx=tg.x-s.x,dy=tg.y-4-s.y,d=Math.hypot(dx,dy),step=s.spd*dt;
+    if(d<=step+1){
+      shots.splice(i,1);
+      if(s.kind==="bolt"){tg.slowT=s.slow;burst(tg.x,tg.y-4,PAL.p,5);}
+      damageEnemy(tg,s.dmg,false);
+    }else{s.x+=dx/d*step;s.y+=dy/d*step;s.ang=Math.atan2(dy,dx);
+      if(s.kind==="bolt"&&Math.random()<0.6)particles.push({x:s.x,y:s.y,vx:0,vy:0,life:0.2,c:PAL.p});}
+  }
+}
+
+/* ---- build bar, placing, selecting ---- */
+function showTip(txt){var el=document.getElementById("tip");el.textContent=txt;el.classList.remove("hidden");tipT=2.2;}
+var tipT=0;
+function buildBar(){
+  var bar=document.getElementById("buildBar");bar.innerHTML="";
+  Object.keys(TOWER).forEach(function(k){
+    var b=document.createElement("button");b.type="button";b.className="build-btn";b.dataset.type=k;
+    b.innerHTML='<img alt="" src="'+TOWER_SPR[k].toDataURL()+'"><span>'+TOWER[k].name+'</span><span class="cost">'+TOWER[k].cost+'</span>';
+    b.addEventListener("click",function(){initAudio();sfx.ui();setBuild(buildType===k?null:k);});
+    bar.appendChild(b);
+  });
+}
+function setBuild(k){
+  buildType=k;selected=null;document.getElementById("infoPanel").classList.add("hidden");
+  [].forEach.call(document.querySelectorAll(".build-btn"),function(b){b.classList.toggle("on",b.dataset.type===k);});
+  if(k)showTip("Tap open grass to build a "+TOWER[k].name+". "+TOWER[k].desc+".");
+  else{ghost=null;document.getElementById("tip").classList.add("hidden");}
+}
+function refreshBar(){[].forEach.call(document.querySelectorAll(".build-btn"),function(b){b.classList.toggle("poor",coins<TOWER[b.dataset.type].cost);});}
+function showInfo(){
+  var t=selected,el=document.getElementById("infoPanel");
+  if(!t){el.classList.add("hidden");return;}
+  var st=stats(t),c=TOWER[t.type],nx=t.lvl<MAX_LVL?stats({type:t.type,lvl:t.lvl+1}):null;
+  function row(label,v,nv){return '<div class="row"><span>'+label+'</span><b>'+v+(nv!==undefined&&nv!==v?' <i>&gt; '+nv+'</i>':'')+'</b></div>';}
+  function r1(v){return Math.round(v*10)/10;}
+  document.getElementById("infoName").textContent=c.name+"  LV "+t.lvl;
+  var h=row("Damage",r1(st.dmg),nx&&r1(nx.dmg))+row("Range",st.range,nx&&nx.range)+row("Shots / sec",r1(1/st.rate),nx&&r1(1/nx.rate))+
+    row("Health",Math.ceil(t.hp)+"/"+t.maxHp,nx&&nx.hp);
+  if(c.splash)h+=row("Splash",st.splash,nx&&nx.splash);
+  if(c.slow)h+=row("Slow (sec)",r1(st.slow),nx&&r1(nx.slow));
+  document.getElementById("infoStats").innerHTML=h;
+  var ub=document.getElementById("upgradeBtn");
+  if(t.lvl>=MAX_LVL){ub.textContent="Max level";ub.disabled=true;}
+  else{var cost=upgradeCost(t);ub.textContent="Upgrade "+cost;ub.disabled=coins<cost;}
+  el.classList.remove("hidden");
+}
+function toMap(ev){var r=canvas.getBoundingClientRect();return{x:(ev.clientX-r.left)/r.width*MW,y:(ev.clientY-r.top)/r.height*MH};}
+function towerAt(x,y){for(var i=towers.length-1;i>=0;i--){var t=towers[i];if(Math.abs(t.x-x)<=7&&y<=t.y+3&&y>=t.y-18)return t;}return null;}
+canvas.addEventListener("pointermove",function(ev){if(!buildType)return;var m=toMap(ev);ghost={x:Math.round(m.x),y:Math.round(m.y)};});
+canvas.addEventListener("pointerdown",function(ev){
+  if(phase==="over")return;
+  var m=toMap(ev);
+  if(buildType){
+    ghost={x:Math.round(m.x),y:Math.round(m.y)};
+    if(placeTower(buildType,m.x,m.y)){if(coins<TOWER[buildType].cost)setBuild(null);}
+    return;
+  }
+  selected=towerAt(m.x,m.y);showInfo();if(selected)sfx.ui();
+});
+document.getElementById("upgradeBtn").addEventListener("click",function(){upgradeTower(selected);});
+document.getElementById("closeInfoBtn").addEventListener("click",function(){selected=null;showInfo();});
+
+/* ============ WAVES ============ */
+/* Endless. Each wave has more and tougher enemies. New kinds join: goblins from wave 2, orcs from 3,
+   a knight leading his soldiers from 4. (Bosses every 5 waves come in a later stage.) */
+var wave=1,hearts=20,coins=100,score=0;
+var phase="build";             /* "build" (between waves, Start button showing) | "wave" | "over" */
+var queue=[],queueT=0,paused=false;
+function buildWave(n){
+  var q=[],count=4+n*2,gap=Math.max(0.45,1.0-n*0.04);
+  for(var i=0;i<count;i++){
+    var r=Math.random(),type="slime";
+    if(n>=2&&r<0.4)type="goblin";
+    if(n>=3&&r>0.85)type="orc";
+    q.push({type:type,wait:gap});
+  }
+  if(n>=4){                                          /* a knight with his army joins every wave from 4 */
+    var at=Math.floor(q.length/2),squad=Math.min(6,2+Math.floor(n/2));
+    q.splice(at,0,{type:"knight",wait:1.2});
+    for(var s=0;s<squad;s++)q.splice(at+1+s,0,{type:"soldier",wait:s%2?0.5:0.05,off:s%2?4:-4});
+  }
+  return q;
+}
+function startWave(){
+  if(phase!=="build")return;
+  initAudio();phase="wave";queue=buildWave(wave);queueT=0.6;
+  document.getElementById("startBtn").classList.add("hidden");
+  showBanner("WAVE "+wave,wave===4?"A knight leads an army!":"Defend the castle!",null);
+  sfx.horn();updateHud();
+}
+function waveCleared(){
+  phase="build";
+  var bonus=50*wave,gold=20+5*wave;score+=bonus;coins+=gold;
+  showBanner("WAVE "+wave+" CLEAR","+"+gold+" coins","clear");sfx.clear();
+  wave++;updateHud();
+  var b=document.getElementById("startBtn");b.textContent="Start wave "+wave;b.classList.remove("hidden");
+}
+function loseHearts(n,e){
+  hearts=Math.max(0,hearts-n);shake=4;hurtFlash=1;sfx.hurt();
+  burst(CASTLE.x+22,CASTLE.y+38,PAL.r,6);
+  updateHud();
+  if(hearts<=0)endGame();
+}
+function endGame(){
+  if(phase==="over")return;
+  phase="over";enemies=[];queue=[];sfx.lose();
+  document.getElementById("startBtn").classList.add("hidden");
+  document.getElementById("resultScore").textContent=score.toLocaleString();
+  document.getElementById("resultWave").textContent="Reached wave "+wave;
+  document.getElementById("resultOverlay").classList.remove("hidden");
+  try{window.parent.postMessage({type:'gameEnd',game:'towerdefense',quizId:QUIZ_ID,won:false,score:score,answers:quizAnswers},'*');}catch(e){}
+}
+var quizAnswers=[];
+
+/* ============ HUD ============ */
+function updateHud(){
+  document.getElementById("heartsVal").textContent=hearts;
+  document.getElementById("heartsChip").classList.toggle("low",hearts<=5);
+  document.getElementById("coinsVal").textContent=coins;
+  refreshBar();if(selected)showInfo();
+  document.getElementById("waveVal").textContent=wave;
+  document.getElementById("scoreVal").textContent=score.toLocaleString();
+}
+var bannerT=0;
+function showBanner(num,sub,cls){
+  var b=document.getElementById("waveBanner");
+  document.getElementById("bannerNum").textContent=num;document.getElementById("bannerSub").textContent=sub;
+  b.classList.toggle("clear",cls==="clear");b.classList.toggle("bad",cls==="bad");b.classList.add("show");bannerT=2;
+}
+
+/* ============ UPDATE ============ */
+var shake=0,hurtFlash=0;
+function update(dt){
+  if(bannerT>0){bannerT-=dt;if(bannerT<=0)document.getElementById("waveBanner").classList.remove("show");}
+  if(phase==="wave"){
+    queueT-=dt;
+    while(queue.length&&queueT<=0){var q=queue.shift();spawnEnemy(q.type,{off:q.off});queueT+=queue.length?queue[0].wait:0;}
+  }
+  for(var i=enemies.length-1;i>=0;i--){
+    var e=enemies[i];
+    e.t+=dt;if(e.flash>0)e.flash-=dt;
+    if(e.slowT>0)e.slowT-=dt;
+    e.d+=e.spd*(e.slowT>0?0.55:1)*dt;
+    if(e.d>=PATH_LEN){enemies.splice(i,1);loseHearts(ENEMY[e.type].harm,e);if(phase==="over")return;continue;}
+    placeEnemy(e);
+  }
+  updateTowers(dt);updateShots(dt);
+  if(tipT>0){tipT-=dt;if(tipT<=0)document.getElementById("tip").classList.add("hidden");}
+  for(var p=particles.length-1;p>=0;p--){var pa=particles[p];pa.life-=dt;pa.x+=pa.vx*dt;pa.y+=pa.vy*dt;pa.vy+=90*dt;if(pa.life<=0)particles.splice(p,1);}
+  if(phase==="wave"&&!queue.length&&!enemies.length)waveCleared();
+  if(shake>0)shake=Math.max(0,shake-dt*12);
+  if(hurtFlash>0)hurtFlash=Math.max(0,hurtFlash-dt*3);
+}
+
+/* ============ DRAW ============ */
+function drawEnemy(e){
+  var fi=Math.floor(e.t*4)%2,fr=(e.flash>0?SPR_HIT:SPR)[e.type][fi],w=fr.width,h=fr.height;
+  var x=Math.round(e.x-w/2),y=Math.round(e.y-h+4);
+  ctx.fillStyle="rgba(0,0,0,.25)";ctx.fillRect(x+1,Math.round(e.y)+3,w-2,2);
+  if(e.face<0){ctx.save();ctx.translate(x+w,y);ctx.scale(-1,1);ctx.drawImage(fr,0,0);ctx.restore();}
+  else ctx.drawImage(fr,x,y);
+  if(e.slowT>0&&Math.random()<0.3)particles.push({x:e.x+(Math.random()-0.5)*w,y:y+Math.random()*h,vx:0,vy:-8,life:0.3,c:PAL.p});
+  if(e.hp<e.maxHp){
+    var bw=Math.max(8,w-2),bx=Math.round(e.x-bw/2),by=y-4;
+    ctx.fillStyle=PAL.k;ctx.fillRect(bx-1,by-1,bw+2,4);ctx.fillStyle="#333";ctx.fillRect(bx,by,bw,2);
+    ctx.fillStyle=e.hp/e.maxHp>0.4?"#5cc96b":"#ef5b4c";ctx.fillRect(bx,by,Math.max(1,Math.round(bw*e.hp/e.maxHp)),2);
+  }
+}
+function rangeRing(cx,cy,r,c){        /* dotted circle showing how far a defender reaches */
+  ctx.fillStyle=c;var n=Math.round(r*1.2);
+  for(var i=0;i<n;i++){var a=i/n*Math.PI*2;ctx.fillRect(Math.round(cx+Math.cos(a)*r),Math.round(cy+Math.sin(a)*r),1,1);}
+}
+function drawTower(t){
+  var sp=TOWER_SPR[t.type],x=Math.round(t.x-sp.width/2),y=t.y-sp.height+3;
+  ctx.fillStyle="rgba(0,0,0,.25)";ctx.fillRect(x,t.y+2,sp.width,2);
+  if(t.face<0&&t.type!=="archer"){ctx.save();ctx.translate(x+sp.width,y);ctx.scale(-1,1);ctx.drawImage(sp,0,0);ctx.restore();}
+  else ctx.drawImage(sp,x,y);
+  for(var l=0;l<t.lvl;l++){ctx.fillStyle=PAL.k;ctx.fillRect(x+l*3-1+Math.round((sp.width-t.lvl*3)/2),t.y+4,3,3);ctx.fillStyle=PAL.y;ctx.fillRect(x+l*3+Math.round((sp.width-t.lvl*3)/2),t.y+5,1,1);}
+  if(t.hp<t.maxHp){var bw=sp.width-2,bx=x+1,by=y-4;ctx.fillStyle=PAL.k;ctx.fillRect(bx-1,by-1,bw+2,4);ctx.fillStyle="#333";ctx.fillRect(bx,by,bw,2);
+    ctx.fillStyle="#3cc0d6";ctx.fillRect(bx,by,Math.max(1,Math.round(bw*t.hp/t.maxHp)),2);}
+}
+function drawShot(s){
+  if(s.kind==="arrow"){var ca=Math.cos(s.ang||0),sa=Math.sin(s.ang||0);
+    ctx.fillStyle="#8b5a2b";for(var i=1;i<4;i++)ctx.fillRect(Math.round(s.x-ca*i),Math.round(s.y-sa*i),1,1);
+    ctx.fillStyle="#fff8e6";ctx.fillRect(Math.round(s.x),Math.round(s.y),1,1);}
+  else if(s.kind==="bolt"){ctx.fillStyle=PAL.p;ctx.fillRect(Math.round(s.x)-1,Math.round(s.y)-1,3,3);ctx.fillStyle="#fff";ctx.fillRect(Math.round(s.x),Math.round(s.y),1,1);}
+  else{ctx.fillStyle=PAL.k;ctx.fillRect(Math.round(s.x)-1,Math.round(s.y)-1,3,3);ctx.fillStyle="#666";ctx.fillRect(Math.round(s.x)-1,Math.round(s.y)-1,1,1);}
+}
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=false;
+  var ox=shake>0?Math.round((Math.random()-0.5)*shake):0,oy=shake>0?Math.round((Math.random()-0.5)*shake):0;
+  ctx.translate(ox,oy);
+  ctx.drawImage(BG,0,0);
+  if(selected)rangeRing(selected.x,selected.y-10,stats(selected).range,"#fff8e6");
+  if(buildType&&ghost)rangeRing(ghost.x,ghost.y-10,TOWER[buildType].range,canPlace(ghost.x,ghost.y)?"#fff8e6":"#ef5b4c");
+  var list=enemies.concat(towers).sort(function(a,b){return a.y-b.y;});
+  for(var i=0;i<list.length;i++){if(list[i].lvl)drawTower(list[i]);else drawEnemy(list[i]);}
+  if(buildType&&ghost){var gs=TOWER_SPR[buildType];ctx.globalAlpha=canPlace(ghost.x,ghost.y)?0.6:0.35;
+    ctx.drawImage(gs,Math.round(ghost.x-gs.width/2),ghost.y-gs.height+3);ctx.globalAlpha=1;}
+  for(var si=0;si<shots.length;si++)drawShot(shots[si]);
+  ctx.drawImage(CASTLE_SPR,CASTLE.x,CASTLE.y);
+  for(var p=0;p<particles.length;p++){var pa=particles[p];ctx.fillStyle=pa.c;ctx.fillRect(Math.round(pa.x),Math.round(pa.y),1,1);}
+  ctx.setTransform(1,0,0,1,0,0);
+  if(hurtFlash>0){ctx.globalAlpha=0.3*hurtFlash;ctx.fillStyle="#ef5b4c";ctx.fillRect(0,0,MW,MH);ctx.globalAlpha=1;}
+}
+
+/* ============ LOOP + CONTROLS ============ */
+var last=0;
+function loop(ts){
+  var dt=Math.min(0.05,(ts-(last||ts))/1000);last=ts;
+  if(!paused&&phase!=="over")update(dt);
+  draw();requestAnimationFrame(loop);
+}
+function setPaused(v){paused=v;document.getElementById("pauseOverlay").classList.toggle("hidden",!v);}
+function resetGame(){
+  wave=1;hearts=20;coins=100;score=0;phase="build";queue=[];enemies=[];particles=[];towers=[];shots=[];selected=null;setBuild(null);showInfo();quizAnswers=[];shake=0;hurtFlash=0;
+  setPaused(false);
+  document.getElementById("resultOverlay").classList.add("hidden");
+  var b=document.getElementById("startBtn");b.textContent="Start wave 1";b.classList.remove("hidden");
+  updateHud();showBanner("CASTLE DEFENSE","Stop them before they reach the castle!",null);
+}
+document.getElementById("startBtn").addEventListener("click",startWave);
+document.getElementById("newGameBtn").addEventListener("click",function(){initAudio();sfx.ui();resetGame();});
+document.getElementById("playAgainBtn").addEventListener("click",function(){initAudio();sfx.ui();resetGame();});
+document.getElementById("muteBtn").addEventListener("click",toggleMute);
+document.getElementById("pauseOverlay").addEventListener("click",function(){setPaused(false);});
+addEventListener("keydown",function(e){
+  if(e.key==="p"||e.key==="P"){if(phase!=="over")setPaused(!paused);}
+  else if(e.key==="m"||e.key==="M")toggleMute();
+  else if(e.key===" "&&phase==="build"){e.preventDefault();startWave();}
+  else if(e.key==="Escape"){setBuild(null);selected=null;showInfo();}
+  else if(e.key>="1"&&e.key<="3"){var k=Object.keys(TOWER)[+e.key-1];setBuild(buildType===k?null:k);}
+});
+document.addEventListener("pointerdown",function(){initAudio();if(AC&&AC.state==="suspended")AC.resume();},{once:true});
+updateMuteIcon();
+
+/* test hook: lets the automatic tests drive the game */
+window.__td={info:function(){return{wave:wave,hearts:hearts,coins:coins,score:score,phase:phase,enemies:enemies.length,queued:queue.length,
+    types:enemies.map(function(e){return e.type;})};},
+  start:startWave,spawn:function(type,d){spawnEnemy(type,{d:d||0});},
+  killAll:function(){enemies.slice().forEach(function(e){killEnemy(e);});},
+  hit:function(i,n){if(enemies[i])damageEnemy(enemies[i],n);},
+  pathLen:function(){return PATH_LEN;},onRoad:onRoad,
+  setWave:function(n){wave=n;updateHud();},
+  setCoins:function(n){coins=n;updateHud();},
+  place:function(type,x,y){return placeTower(type,x,y);},canPlace:canPlace,
+  upgrade:function(i){return upgradeTower(towers[i]);},
+  towers:function(){return towers.map(function(t){var s=stats(t);return{type:t.type,x:t.x,y:t.y,lvl:t.lvl,dmg:s.dmg,range:s.range,hp:t.hp};});},
+  enemyList:function(){return enemies.map(function(e){return{type:e.type,x:e.x,y:e.y,hp:e.hp,slow:e.slowT>0};});}};
+buildBar();
+
+resetGame();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 // The pixel-art look shared by the games (games/pixel.js). Each game is opened on its own page.
 const { test, expect } = require('@playwright/test');
 
-const PIXEL_GAMES = ['tetris', 'checkers', 'connect4', 'bubble', 'asteroids'];   // more join as they are converted
+const PIXEL_GAMES = ['tetris', 'checkers', 'connect4', 'bubble', 'asteroids', 'towerdefense'];   // more join as they are converted
 
 async function openGame(page, id) {
   const errors = [];
@@ -132,5 +132,79 @@ test('asteroids: every 5th stage is a Mothership boss with a health bar, and bea
   await expect.poll(() => page.evaluate(() => window.__galaxy.stage()), { timeout: 6000 }).toBe(6);    // endless: the game keeps going
   await page.evaluate(() => window.__galaxy.toStage(10));
   expect((await page.evaluate(() => window.__galaxy.boss())).maxHp).toBe(70);                     // tougher the second time
+  expect(errors).toEqual([]);
+});
+
+test('castle defense: a wave walks the road, slimes split, and enemies that reach the castle cost hearts', async ({ page }) => {
+  const errors = await openGame(page, 'towerdefense');
+  const td = () => page.evaluate(() => window.__td.info());
+  expect(await page.evaluate(() => { const c = document.getElementById('game'); return [c.width, c.height]; })).toEqual([320, 200]);
+  expect((await td()).phase).toBe('build');
+  await page.locator('#startBtn').click();
+  await expect(page.locator('#startBtn')).toBeHidden();
+  await expect.poll(async () => (await td()).enemies, { timeout: 5000 }).toBeGreaterThan(0);
+  await page.evaluate(() => window.__td.killAll());                       // the first one was a slime: it splits in two
+  expect((await td()).types).toContain('smallslime');
+  const len = await page.evaluate(() => window.__td.pathLen());
+  await page.evaluate(l => window.__td.spawn('orc', l - 1), len);          // an orc right at the gate
+  await expect.poll(async () => (await td()).hearts, { timeout: 3000 }).toBe(17);   // orcs cost 3 hearts
+  await page.evaluate(async () => { while (window.__td.info().phase === 'wave') { window.__td.killAll(); await new Promise(r => setTimeout(r, 100)); } });
+  await expect(page.locator('#startBtn')).toHaveText('Start wave 2');
+  expect((await td()).wave).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test('castle defense: losing every heart ends the game and reports the score to the app', async ({ page }) => {
+  const errors = await openGame(page, 'towerdefense');
+  await page.evaluate(() => { window.__sent = []; window.parent.postMessage = m => window.__sent.push(m); });
+  await page.locator('#startBtn').click();
+  const len = await page.evaluate(() => window.__td.pathLen());
+  await page.evaluate(l => { for (let i = 0; i < 7; i++) window.__td.spawn('orc', l - 1); }, len);
+  await expect(page.locator('#resultOverlay')).toBeVisible();
+  await expect(page.locator('#resultWave')).toHaveText('Reached wave 1');
+  const sent = await page.evaluate(() => window.__sent);
+  expect(sent[0]).toMatchObject({ type: 'gameEnd', game: 'towerdefense', won: false });
+  expect(errors).toEqual([]);
+});
+
+test('castle defense: build defenders off the road with coins, upgrade them, and they defeat enemies for coins', async ({ page }) => {
+  const errors = await openGame(page, 'towerdefense');
+  const td = () => page.evaluate(() => window.__td.info());
+  await expect(page.locator('.build-btn')).toHaveCount(3);
+  expect(await page.evaluate(() => window.__td.canPlace(78, 100))).toBe(false);          // on the road
+  // tap-to-build: pick the Archer, then tap open grass next to the first bend of the road
+  const spot = await page.evaluate(() => { for (let y = 90; y < 140; y++) for (let x = 50; x < 66; x++) if (window.__td.canPlace(x, y)) return { x, y }; });
+  await page.locator('.build-btn').first().click();
+  const box = await page.locator('#game').boundingBox();
+  await page.mouse.click(box.x + box.width * spot.x / 320, box.y + box.height * spot.y / 200);
+  expect((await page.evaluate(() => window.__td.towers())).length).toBe(1);
+  expect((await td()).coins).toBe(50);                                                      // 100 - 50
+  expect(await page.evaluate(() => window.__td.place('cannon', 30, 120))).toBe(false);    // can't afford it
+  // upgrade from the info panel: tap the tower, the panel shows the next level's numbers
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.__td.setCoins(500));
+  await page.mouse.click(box.x + box.width * spot.x / 320, box.y + box.height * (spot.y - 6) / 200);
+  await expect(page.locator('#infoPanel')).toBeVisible();
+  await expect(page.locator('#upgradeBtn')).toHaveText('Upgrade 38');
+  await page.locator('#upgradeBtn').click();
+  await expect(page.locator('#infoName')).toHaveText(/LV 2/);
+  const tw = (await page.evaluate(() => window.__td.towers()))[0];
+  expect(tw.lvl).toBe(2); expect(tw.dmg).toBeGreaterThan(1); expect(tw.range).toBeGreaterThan(42);
+  // a goblin walking past gets shot down and pays out coins
+  const before = (await td()).coins;
+  await page.evaluate(() => window.__td.spawn('goblin', 60));
+  await expect.poll(async () => (await td()).enemies, { timeout: 8000 }).toBe(0);
+  expect((await td()).coins).toBe(before + 4);
+  expect((await td()).hearts).toBe(20);
+  expect(errors).toEqual([]);
+});
+
+test('castle defense: wizard bolts slow enemies down', async ({ page }) => {
+  const errors = await openGame(page, 'towerdefense');
+  await page.evaluate(() => window.__td.setCoins(1000));
+  const spot = await page.evaluate(() => { for (let y = 90; y < 140; y++) for (let x = 50; x < 66; x++) if (window.__td.canPlace(x, y)) return { x, y }; });
+  expect(await page.evaluate(s => window.__td.place('wizard', s.x, s.y), spot)).toBe(true);
+  await page.evaluate(() => window.__td.spawn('orc', 60));
+  await expect.poll(() => page.evaluate(() => (window.__td.enemyList()[0] || {}).slow), { timeout: 5000 }).toBe(true);
   expect(errors).toEqual([]);
 });
