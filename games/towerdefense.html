@@ -36,6 +36,9 @@ canvas#game{position:absolute;image-rendering:pixelated;image-rendering:crisp-ed
 .build-btn.on{border-color:var(--yellow);background:#3a3000}
 .build-btn.poor .cost{color:var(--red)}
 .build-btn:active{transform:translateY(3px)}
+.coin-btn{background:var(--yellow);border:3px solid var(--yellow);color:#000;font-family:inherit;font-size:8px;padding:8px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;justify-content:center}
+.coin-btn .cost{font-size:11px}
+.coin-btn:active{transform:translateY(3px)}
 .tip{position:absolute;bottom:92px;left:10px;z-index:41;background:#000;border:3px solid #fff;font-size:8px;padding:6px 9px;pointer-events:none;max-width:280px;line-height:1.7}
 .info-panel{position:absolute;bottom:92px;left:10px;z-index:42;background:#000;border:3px solid #fff;padding:12px;width:230px;font-size:8px;line-height:1.9}
 .info-panel h4{margin:0 0 6px;font-size:11px;font-weight:400;color:var(--yellow)}
@@ -45,7 +48,7 @@ canvas#game{position:absolute;image-rendering:pixelated;image-rendering:crisp-ed
 .info-panel button{flex:1;white-space:nowrap;font-family:inherit;font-size:8px;padding:8px 4px;cursor:pointer;border:3px solid #fff;background:#000;color:#fff}
 .info-panel button.up{background:var(--yellow);border-color:var(--yellow);color:#000}
 .info-panel button.up:disabled{background:#555;border-color:#555;color:#aaa;cursor:default}
-@media(max-width:700px){.build-btn{min-width:50px}.build-btn img{width:22px;height:28px}.tip,.info-panel{bottom:74px}}
+@media(max-width:700px){.coin-btn{padding:6px}.build-btn{min-width:50px}.build-btn img{width:22px;height:28px}.tip,.info-panel{bottom:74px}}
 
 .pause-overlay,.overlay{position:absolute;inset:0;z-index:60;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:24px}
 .pause-overlay{z-index:55;cursor:pointer;text-align:center}
@@ -90,6 +93,7 @@ canvas#game{position:absolute;image-rendering:pixelated;image-rendering:crisp-ed
   <button type="button" class="start-btn" id="startBtn">Start wave 1</button>
 
   <div class="build-bar" id="buildBar"></div>
+  <button type="button" class="coin-btn" id="coinBtn"><span>Get coins</span><span class="cost">+25</span></button>
   <div class="tip hidden" id="tip"></div>
   <div class="info-panel hidden" id="infoPanel">
     <h4 id="infoName">Archer</h4>
@@ -185,6 +189,7 @@ var sfx={
   clear:function(){var n=[392,523,659,784];for(var i=0;i<4;i++)tone({f0:n[i],dur:i===3?0.45:0.13,type:"triangle",gain:0.12,when:i*0.1});},
   lose:function(){var n=[330,262,196,147];for(var i=0;i<4;i++)tone({f0:n[i],dur:0.42,type:"sawtooth",gain:0.08,when:i*0.22});},
   ui:function(){tone({f0:640,dur:0.05,gain:0.05});},
+  coin:function(){tone({f0:988,dur:0.07,type:"square",gain:0.05});tone({f0:1319,dur:0.18,type:"square",gain:0.05,when:0.07});},
   no:function(){tone({f0:180,dur:0.12,type:"square",gain:0.06});},
   build:function(){noise({dur:0.15,f0:700,f1:200,gain:0.2});tone({f0:330,dur:0.1,type:"triangle",gain:0.1,when:0.08});},
   upgrade:function(){var n=[523,659,784];for(var i=0;i<3;i++)tone({f0:n[i],dur:0.12,type:"triangle",gain:0.1,when:i*0.06});},
@@ -526,6 +531,7 @@ function buildBar(){
     b.addEventListener("click",function(){initAudio();sfx.ui();setBuild(buildType===k?null:k);});
     bar.appendChild(b);
   });
+  bar.appendChild(document.getElementById("coinBtn"));       /* Get coins sits at the end of the same row */
 }
 function setBuild(k){
   buildType=k;selected=null;document.getElementById("infoPanel").classList.add("hidden");
@@ -589,7 +595,7 @@ function buildWave(n){
   return q;
 }
 function startWave(){
-  if(phase!=="build")return;
+  if(phase!=="build"||quizOpen)return;
   initAudio();phase="wave";queue=buildWave(wave);queueT=0.6;
   document.getElementById("startBtn").classList.add("hidden");
   showBanner("WAVE "+wave,wave===4?"A knight leads an army!":"Defend the castle!",null);
@@ -600,8 +606,33 @@ function waveCleared(){
   var bonus=50*wave,gold=20+5*wave;score+=bonus;coins+=gold;
   showBanner("WAVE "+wave+" CLEAR","+"+gold+" coins","clear");sfx.clear();
   wave++;updateHud();
-  var b=document.getElementById("startBtn");b.textContent="Start wave "+wave;b.classList.remove("hidden");
+  document.getElementById("startBtn").textContent="Start wave "+wave;
+  setTimeout(function(){if(phase==="build")askBetween(0);},900);     /* questions once the banner has shown */
 }
+
+/* ============ QUESTIONS ============ */
+/* 1) After every wave: 3 questions. Right = +30 coins, wrong = +5. Then the Start button comes back.
+   2) "Get coins" button, any time (even mid-wave): the game pauses for 1 question. Right = +25, wrong = +5. */
+var BETWEEN_QS=3,quizOpen=false,quizIdx=0;
+function quizOpts(gc,gw){
+  return{isOpen:function(){return quizOpen;},setOpen:function(v){quizOpen=v;},
+    getAmmo:function(){return coins;},setAmmo:function(v){coins=v;},
+    getIdx:function(){return quizIdx;},setIdx:function(v){quizIdx=v;},
+    gainCorrect:gc,gainWrong:gw,onUpdate:updateHud,
+    feedback:function(ok){return '<b style="color:#f0c14b">+'+(ok?gc:gw)+' coins</b>';},
+    onAnswer:function(q,c){quizAnswers.push({qIdx:q,correct:c});if(c)sfx.coin();else sfx.no();}};
+}
+var betweenOpts=quizOpts(30,5),openBetween=makeQuizModal(betweenOpts);
+var coinOpts=quizOpts(25,5);coinOpts.title="Get coins";coinOpts.sub="Right = <b>+25</b> coins &nbsp;·&nbsp; Wrong = +5";
+var openCoinQuiz=makeQuizModal(coinOpts);
+function askBetween(n){
+  if(phase!=="build")return;
+  if(n>=BETWEEN_QS){document.getElementById("startBtn").classList.remove("hidden");return;}
+  betweenOpts.title="Wave cleared! Question "+(n+1)+" of "+BETWEEN_QS;
+  betweenOpts.sub="Right = <b>+30</b> coins &nbsp;·&nbsp; Wrong = +5";
+  openBetween(function(){askBetween(n+1);});
+}
+function getCoins(){if(phase==="over"||quizOpen)return;initAudio();sfx.ui();openCoinQuiz();}
 function loseHearts(n,e){
   hearts=Math.max(0,hearts-n);shake=4;hurtFlash=1;sfx.hurt();
   burst(CASTLE.x+22,CASTLE.y+38,PAL.r,6);
@@ -715,11 +746,12 @@ function draw(){
 var last=0;
 function loop(ts){
   var dt=Math.min(0.05,(ts-(last||ts))/1000);last=ts;
-  if(!paused&&phase!=="over")update(dt);
+  if(!paused&&!quizOpen&&phase!=="over")update(dt);    /* everything freezes while a question is open */
   draw();requestAnimationFrame(loop);
 }
 function setPaused(v){paused=v;document.getElementById("pauseOverlay").classList.toggle("hidden",!v);}
 function resetGame(){
+  var qo=document.getElementById("quizOverlay");if(qo)qo.remove();quizOpen=false;
   wave=1;hearts=20;coins=100;score=0;phase="build";queue=[];enemies=[];particles=[];towers=[];shots=[];selected=null;setBuild(null);showInfo();quizAnswers=[];shake=0;hurtFlash=0;
   setPaused(false);
   document.getElementById("resultOverlay").classList.add("hidden");
@@ -727,6 +759,7 @@ function resetGame(){
   updateHud();showBanner("CASTLE DEFENSE","Stop them before they reach the castle!",null);
 }
 document.getElementById("startBtn").addEventListener("click",startWave);
+document.getElementById("coinBtn").addEventListener("click",getCoins);
 document.getElementById("newGameBtn").addEventListener("click",function(){initAudio();sfx.ui();resetGame();});
 document.getElementById("playAgainBtn").addEventListener("click",function(){initAudio();sfx.ui();resetGame();});
 document.getElementById("muteBtn").addEventListener("click",toggleMute);
@@ -734,7 +767,7 @@ document.getElementById("pauseOverlay").addEventListener("click",function(){setP
 addEventListener("keydown",function(e){
   if(e.key==="p"||e.key==="P"){if(phase!=="over")setPaused(!paused);}
   else if(e.key==="m"||e.key==="M")toggleMute();
-  else if(e.key===" "&&phase==="build"){e.preventDefault();startWave();}
+  else if(e.key===" "&&phase==="build"&&!quizOpen&&!document.getElementById("startBtn").classList.contains("hidden")){e.preventDefault();startWave();}
   else if(e.key==="Escape"){setBuild(null);selected=null;showInfo();}
   else if(e.key>="1"&&e.key<="3"){var k=Object.keys(TOWER)[+e.key-1];setBuild(buildType===k?null:k);}
 });
@@ -749,7 +782,7 @@ window.__td={info:function(){return{wave:wave,hearts:hearts,coins:coins,score:sc
   hit:function(i,n){if(enemies[i])damageEnemy(enemies[i],n);},
   pathLen:function(){return PATH_LEN;},onRoad:onRoad,
   setWave:function(n){wave=n;updateHud();},
-  setCoins:function(n){coins=n;updateHud();},
+  setCoins:function(n){coins=n;updateHud();},quizOpen:function(){return quizOpen;},
   place:function(type,x,y){return placeTower(type,x,y);},canPlace:canPlace,
   upgrade:function(i){return upgradeTower(towers[i]);},
   towers:function(){return towers.map(function(t){var s=stats(t);return{type:t.type,x:t.x,y:t.y,lvl:t.lvl,dmg:s.dmg,range:s.range,hp:t.hp};});},

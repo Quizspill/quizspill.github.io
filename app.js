@@ -125,7 +125,8 @@ function classActivity(c) {
   }));
   return out.sort((a, b) => b.time - a.time);
 }
-const gameName = id => (GAMES.find(g => g.id === id) || { name: id || 'a game' }).name;
+const OLD_GAMES = { connect4: 'Connect 4' };   // removed games: their saved results still show a proper name
+const gameName = id => (GAMES.find(g => g.id === id) || { name: OLD_GAMES[id] || id || 'a game' }).name;
 const activityLine = a => `<div class="li"><span><b>${esc(a.name)}</b> played ${esc(gameName(a.game))}${a.total ? ` · ${a.correct}/${a.total} correct` : ''}</span><span>${fmt(a.time)}</span></div>`;
 // Class leaderboard, best first: [{sid, name, correct, answered}]. The teacher's device works it out from the
 // scores and publishes it with the class (only while the setting is on); students read that published copy.
@@ -1360,7 +1361,7 @@ function renderStudentScores(c, scores) {
   let total = 0, correct = 0;
   scores.forEach(s => (s.answers || []).forEach(a => { total++; if (a.correct) correct++; }));
   const mastery = total ? Math.round(correct / total * 100) : 0;
-  const gameNames = Object.fromEntries(GAMES.map(g => [g.id, g.name]));
+  const gameNames = Object.assign({}, OLD_GAMES, Object.fromEntries(GAMES.map(g => [g.id, g.name])));
   body.innerHTML = `
     <div class="shgrid" style="margin-bottom:16px">
       <div class="shcard"><div class="shc-icon"><i class='bx bxs-trophy'></i></div><b>${wins}</b><small>Wins</small></div>
@@ -1869,7 +1870,7 @@ function closeQuestionEditor() {
 /* ===================== Game launcher ===================== */
 /* ---- THE GAMES LIST: to add a game, copy games/_template.html and add ONE line here ---- */
 // bump GAMES_V after changing anything in games/, so phones load the new game instead of an old saved copy
-const GAMES_V = 8;
+const GAMES_V = 9;
 const GAMES = [
   { id: 'battleship', name: 'Battleship',     icon: 'bxs-ship',   color: '#2F65C8', file: 'games/battleship.html' },
   { id: 'bubble',     name: 'Bubble Shooter', icon: 'bxs-circle', color: '#7c3aed', file: 'games/bubble.html' },
@@ -1878,10 +1879,10 @@ const GAMES = [
   { id: 'blockblast', name: 'Block Blast',    icon: 'bxs-cube',   color: '#ea580c', file: 'games/blockblast.html' },
   { id: 'match3',     name: 'Match 3',        icon: 'bxs-diamond', color: '#db2777', file: 'games/match3.html' },
   { id: 'checkers',   name: 'Checkers',       icon: 'bxs-crown',  color: '#b45309', file: 'games/checkers.html' },
-  { id: 'connect4',   name: 'Connect 4',      icon: 'bxs-grid-alt', color: '#4b3fd0', file: 'games/connect4.html' },
+  { id: 'towerdefense', name: 'Castle Defense', icon: 'bxs-castle', color: '#4b3fd0', file: 'games/towerdefense.html' },
   { id: 'hangman',    name: 'Hangman',        icon: 'bxs-pencil', color: '#ca8a04', file: 'games/hangman.html' },
 ];
-const GAME_DESC = { battleship: 'Sink the enemy fleet', bubble: 'Match and pop bubbles', asteroids: 'Blast the space rocks', tetris: 'Stack blocks, clear lines', blockblast: 'Pop same-color groups', match3: 'Swap tiles to match 3', checkers: 'Jump and capture the robot', connect4: 'Get four in a row', hangman: 'Guess the word from a clue' };
+const GAME_DESC = { battleship: 'Sink the enemy fleet', bubble: 'Match and pop bubbles', asteroids: 'Blast the space rocks', tetris: 'Stack blocks, clear lines', blockblast: 'Pop same-color groups', match3: 'Swap tiles to match 3', checkers: 'Jump and capture the robot', towerdefense: 'Defend the castle', hangman: 'Guess the word from a clue' };
 const gameBtns = (attr, id) => `<button class="playbtn browse" data-browse="${id}"><i class='bx bxs-joystick'></i> Browse games</button>`;
 function openGamePicker(quizId, set) {
   openModal(`<h3>Pick a game</h3><p class="sub">Every game uses the same questions.</p>
@@ -1898,6 +1899,7 @@ const assignPlayBtn = a => a.game && GAMES.some(g => g.id === a.game)
 document.addEventListener('click', e => { const b = e.target.closest('[data-play-game]'); if (b) openGame(b.dataset.playGame, qsets.find(x => x.id === b.dataset.quiz) || null); });
 
 function openGame(type, qs) {
+  if (type === 'connect4') type = 'towerdefense';   // older Connect 4 assignments open its replacement
   const frame = $('#battleFrame');
   const qs_ = (qs && Array.isArray(qs.questions) && qs.questions.length) ? qs : { id: 'preset', title: 'Preset Quiz', questions: PRESET_QUESTIONS };
   frame.onload = () => {

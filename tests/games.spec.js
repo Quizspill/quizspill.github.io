@@ -1,7 +1,7 @@
 // The pixel-art look shared by the games (games/pixel.js). Each game is opened on its own page.
 const { test, expect } = require('@playwright/test');
 
-const PIXEL_GAMES = ['tetris', 'checkers', 'connect4', 'bubble', 'asteroids', 'towerdefense'];   // more join as they are converted
+const PIXEL_GAMES = ['tetris', 'checkers', 'bubble', 'asteroids', 'towerdefense'];   // more join as they are converted
 
 async function openGame(page, id) {
   const errors = [];
@@ -38,14 +38,6 @@ test('the quiz question pop-up keeps the normal, easy-to-read font', async ({ pa
   await expect(page.locator('.quiz-box')).toBeVisible();
   expect(await page.locator('.quiz-box').evaluate(el => getComputedStyle(el).fontFamily)).not.toContain('Press Start');
   expect(await page.locator('.hud').evaluate(el => getComputedStyle(el).fontFamily)).toContain('Press Start');
-  expect(errors).toEqual([]);
-});
-
-test('connect 4: no robot claw, the robot\'s disc just drops in', async ({ page }) => {
-  const errors = await openGame(page, 'connect4');
-  await expect(page.locator('#hand, .rail, .bin-front')).toHaveCount(0);
-  await page.locator('#cols .col').nth(3).click();
-  await expect(page.locator('.disc.a:not(.ghost)')).toHaveCount(1, { timeout: 5000 });   // the robot answered
   expect(errors).toEqual([]);
 });
 
@@ -206,5 +198,40 @@ test('castle defense: wizard bolts slow enemies down', async ({ page }) => {
   expect(await page.evaluate(s => window.__td.place('wizard', s.x, s.y), spot)).toBe(true);
   await page.evaluate(() => window.__td.spawn('orc', 60));
   await expect.poll(() => page.evaluate(() => (window.__td.enemyList()[0] || {}).slow), { timeout: 5000 }).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('castle defense: 3 questions after each wave pay coins, then the Start button comes back', async ({ page }) => {
+  const errors = await openGame(page, 'towerdefense');
+  await page.evaluate(() => window.postMessage({ type: 'loadQuiz', quizId: 't', questions: [
+    { question: 'One?', options: ['a', 'b', 'c', 'd'], correct: 0 }, { question: 'Two?', options: ['a', 'b', 'c', 'd'], correct: 1 }] }, '*'));
+  await page.waitForTimeout(50);
+  await page.locator('#startBtn').click();
+  await page.evaluate(async () => { while (window.__td.info().phase === 'wave') { window.__td.killAll(); await new Promise(r => setTimeout(r, 100)); } });
+  const c0 = (await page.evaluate(() => window.__td.info())).coins;
+  await expect(page.locator('.quiz-box h3')).toHaveText('Wave cleared! Question 1 of 3');
+  await expect(page.locator('#startBtn')).toBeHidden();                     // no starting the next wave mid-questions
+  await page.locator('.quiz-box .opt[data-opt="0"]').click(); await page.locator('.quiz-box .btn').click();   // right: +30
+  await expect(page.locator('.quiz-box h3')).toHaveText('Wave cleared! Question 2 of 3');
+  await page.locator('.quiz-box .opt[data-opt="0"]').click(); await page.locator('.quiz-box .btn').click();   // wrong: +5
+  await page.locator('.quiz-box .opt[data-opt="0"]').click(); await page.locator('.quiz-box .btn').click();   // right: +30
+  await expect(page.locator('#startBtn')).toBeVisible();
+  expect((await page.evaluate(() => window.__td.info())).coins).toBe(c0 + 65);
+  expect(errors).toEqual([]);
+});
+
+test('castle defense: Get coins pauses the wave for one question', async ({ page }) => {
+  const errors = await openGame(page, 'towerdefense');
+  await page.evaluate(() => window.postMessage({ type: 'loadQuiz', quizId: 't', questions: [{ question: 'One?', options: ['a', 'b', 'c', 'd'], correct: 0 }] }, '*'));
+  await page.waitForTimeout(50);
+  await page.locator('#startBtn').click();
+  await expect.poll(() => page.evaluate(() => window.__td.info().enemies), { timeout: 5000 }).toBeGreaterThan(0);
+  await page.locator('#coinBtn').click();
+  await expect(page.locator('.quiz-box h3')).toHaveText('Get coins');
+  const frozen = await page.evaluate(() => window.__td.enemyList()[0].x);
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => window.__td.enemyList()[0].x)).toBe(frozen);   // nothing moves while the question is open
+  await page.locator('.quiz-box .opt[data-opt="0"]').click(); await page.locator('.quiz-box .btn').click();
+  expect((await page.evaluate(() => window.__td.info())).coins).toBe(125);
   expect(errors).toEqual([]);
 });
