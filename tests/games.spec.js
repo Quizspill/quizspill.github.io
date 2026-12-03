@@ -1,7 +1,7 @@
 // The pixel-art look shared by the games (games/pixel.js). Each game is opened on its own page.
 const { test, expect } = require('@playwright/test');
 
-const PIXEL_GAMES = ['tetris', 'checkers', 'connect4', 'bubble', 'asteroids'];   // more join as they are converted
+const PIXEL_GAMES = ['tetris', 'checkers', 'connect4', 'bubble', 'asteroids', 'towerdefense'];   // more join as they are converted
 
 async function openGame(page, id) {
   const errors = [];
@@ -132,5 +132,37 @@ test('asteroids: every 5th stage is a Mothership boss with a health bar, and bea
   await expect.poll(() => page.evaluate(() => window.__galaxy.stage()), { timeout: 6000 }).toBe(6);    // endless: the game keeps going
   await page.evaluate(() => window.__galaxy.toStage(10));
   expect((await page.evaluate(() => window.__galaxy.boss())).maxHp).toBe(70);                     // tougher the second time
+  expect(errors).toEqual([]);
+});
+
+test('castle defense: a wave walks the road, slimes split, and enemies that reach the castle cost hearts', async ({ page }) => {
+  const errors = await openGame(page, 'towerdefense');
+  const td = () => page.evaluate(() => window.__td.info());
+  expect(await page.evaluate(() => { const c = document.getElementById('game'); return [c.width, c.height]; })).toEqual([320, 200]);
+  expect((await td()).phase).toBe('build');
+  await page.locator('#startBtn').click();
+  await expect(page.locator('#startBtn')).toBeHidden();
+  await expect.poll(async () => (await td()).enemies, { timeout: 5000 }).toBeGreaterThan(0);
+  await page.evaluate(() => window.__td.killAll());                       // the first one was a slime: it splits in two
+  expect((await td()).types).toContain('smallslime');
+  const len = await page.evaluate(() => window.__td.pathLen());
+  await page.evaluate(l => window.__td.spawn('orc', l - 1), len);          // an orc right at the gate
+  await expect.poll(async () => (await td()).hearts, { timeout: 3000 }).toBe(17);   // orcs cost 3 hearts
+  await page.evaluate(async () => { while (window.__td.info().phase === 'wave') { window.__td.killAll(); await new Promise(r => setTimeout(r, 100)); } });
+  await expect(page.locator('#startBtn')).toHaveText('Start wave 2');
+  expect((await td()).wave).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test('castle defense: losing every heart ends the game and reports the score to the app', async ({ page }) => {
+  const errors = await openGame(page, 'towerdefense');
+  await page.evaluate(() => { window.__sent = []; window.parent.postMessage = m => window.__sent.push(m); });
+  await page.locator('#startBtn').click();
+  const len = await page.evaluate(() => window.__td.pathLen());
+  await page.evaluate(l => { for (let i = 0; i < 7; i++) window.__td.spawn('orc', l - 1); }, len);
+  await expect(page.locator('#resultOverlay')).toBeVisible();
+  await expect(page.locator('#resultWave')).toHaveText('Reached wave 1');
+  const sent = await page.evaluate(() => window.__sent);
+  expect(sent[0]).toMatchObject({ type: 'gameEnd', game: 'towerdefense', won: false });
   expect(errors).toEqual([]);
 });
