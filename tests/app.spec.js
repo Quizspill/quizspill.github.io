@@ -106,6 +106,17 @@ test('a game opens with the quiz and closes again', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('Castle Defense replaced Connect 4 in the games list; old Connect 4 results keep their name', async ({ page }) => {
+  const errors = await openApp(page);
+  const ids = await page.evaluate(() => GAMES.map(g => g.id));
+  expect(ids).toContain('towerdefense');
+  expect(ids).not.toContain('connect4');
+  expect(await page.evaluate(() => gameName('connect4'))).toBe('Connect 4');
+  await page.evaluate(() => openGame('connect4', qsets.find(x => x.id === 'qs_preset')));    // an old assignment
+  await expect(page.locator('#battleFrame')).toHaveAttribute('src', /games\/towerdefense\.html/);
+  expect(errors).toEqual([]);
+});
+
 test('a crash shows the friendly message, not a red debug bar', async ({ page }) => {
   await openApp(page);
   await page.route('**/boom.js', r => r.fulfill({ contentType: 'text/javascript', body: "setTimeout(function(){ throw new Error('boom') }, 0)" }));
