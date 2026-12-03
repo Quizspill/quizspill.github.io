@@ -117,3 +117,20 @@ test('asteroids: alien ships shoot at you and can be shot down for points and XP
   expect(info.xp + (info.level - 1) * 10).toBeGreaterThanOrEqual(5);
   expect(errors).toEqual([]);
 });
+
+test('asteroids: every 5th stage is a Mothership boss with a health bar, and beating it moves on', async ({ page }) => {
+  const errors = await openGame(page, 'asteroids');
+  await page.evaluate(() => window.__galaxy.toStage(5));
+  await expect(page.locator('#goalVal')).toHaveText('BOSS');
+  await expect.poll(() => page.evaluate(() => (window.__galaxy.boss() || {}).arrived), { timeout: 5000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__galaxy.info().shots), { timeout: 5000 }).toBeGreaterThan(2);   // fires a fan of shots
+  expect((await page.evaluate(() => window.__galaxy.boss())).maxHp).toBe(40);
+  await page.evaluate(() => window.__galaxy.hitBoss(1000));
+  expect(await page.evaluate(() => window.__galaxy.boss())).toBeNull();
+  expect((await page.evaluate(() => window.__galaxy.info())).score).toBeGreaterThanOrEqual(2000);
+  for (let i = 0; i < 5 && await page.locator('.lvl-card').count(); i++) await page.locator('.lvl-card').first().click();  // the boss XP can level you up
+  await expect.poll(() => page.evaluate(() => window.__galaxy.stage()), { timeout: 6000 }).toBe(6);    // endless: the game keeps going
+  await page.evaluate(() => window.__galaxy.toStage(10));
+  expect((await page.evaluate(() => window.__galaxy.boss())).maxHp).toBe(70);                     // tougher the second time
+  expect(errors).toEqual([]);
+});
