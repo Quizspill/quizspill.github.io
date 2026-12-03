@@ -468,3 +468,65 @@ test('AI unavailable: the connection check names the address the network blocks'
   await expect(page.locator('.ai-advice')).toContainText('js.puter.com and api.puter.com');
   expect(errors).toEqual([]);
 });
+
+test('AI mode: a typed request goes straight to the AI, no step-by-step questions', async ({ page }) => {
+  const reply = JSON.stringify({ title: 'Dinosaurs', questions: [{ question: 'Which dinosaur had three horns?', options: ['Triceratops', 'T. rex', 'Stegosaurus', 'Raptor'], answer: 'Triceratops', correct: 0, hangmanClue: 'Three-horned dinosaur', hangmanAnswer: 'Triceratops' }] });
+  const errors = await openApp(page, { aiReply: reply });
+  const prompts = [];
+  await page.exposeFunction('__seenPrompt', p => prompts.push(p));
+  await page.evaluate(() => { const c = puter.ai.chat; puter.ai.chat = async (p, o) => { window.__seenPrompt(p); return c(p, o); }; goNav('ai'); });
+  await page.fill('#aiInput', 'please make me a dinosaur quiz with 12 questions for 3rd grade');
+  await page.click('#aiSend');
+  await expect.poll(() => page.evaluate(() => qsets.some(q => q.title === 'Dinosaurs'))).toBe(true);
+  expect(prompts[0]).toContain('EXACTLY 12 questions');
+  expect(prompts[0]).toContain('dinosaur quiz');
+  const set = await page.evaluate(() => qsets.find(q => q.title === 'Dinosaurs'));
+  expect(set.grade).toBe('Grade 3');
+  await expect(page.locator('#chatLog')).not.toContainText('What grade level');
+  expect(await page.evaluate(() => parseRequest('a dinosaur quiz').count)).toBe(10);
+  expect(errors).toEqual([]);
+});
+
+async function writeManualSet(page, withClue) {
+  await page.evaluate(() => goNav('ai'));
+  await page.click('#modeManual');
+  await expect(page.locator('#qeScrim')).toHaveClass(/show/);
+  await expect(page.locator('#qeSaveBtn')).toContainText('Finish');
+  await page.fill('#qeTitle', 'My planets');
+  const card = page.locator('#qeBodyEdit .qe-qcard').first();
+  await card.locator('[data-field="question"]').fill('Which planet is red?');
+  const opts = card.locator('[data-optval]');
+  for (const [i, t] of ['Mars', 'Venus', 'Earth', 'Pluto'].entries()) await opts.nth(i).fill(t);
+  if (withClue) { await card.locator('[data-field="hangmanClue"]').fill('The red planet'); await card.locator('[data-field="hangmanAnswer"]').fill('Mars'); }
+  await page.click('#qeSaveBtn');
+}
+
+test('Manual mode: no clues and no AI asks to save without Hangman or write the clues', async ({ page }) => {
+  const errors = await openApp(page);
+  await writeManualSet(page, false);
+  await expect(page.locator('#modal')).toContainText('No Hangman clues');
+  await page.click('#modal [data-hm="write"]');
+  await expect(page.locator('#qeScrim')).toHaveClass(/show/);
+  expect(await page.evaluate(() => qsets.some(q => q.title === 'My planets'))).toBe(false);
+  await page.click('#qeSaveBtn');
+  await page.click('#modal [data-hm="skip"]');
+  await expect.poll(() => page.evaluate(() => { const s = qsets.find(q => q.title === 'My planets'); return s && s.questions.some(q => q.hangmanAnswer); })).toBe(false);
+  await expect(page.locator('#qeScrim')).not.toHaveClass(/show/);
+  expect(errors).toEqual([]);
+});
+
+test('Manual mode: with the AI connected, Finish saves and the AI writes the missing Hangman clues', async ({ page }) => {
+  const reply = JSON.stringify({ items: [{ i: 0, hangmanClue: 'Big red planet', hangmanAnswer: 'Mars' }] });
+  const errors = await openApp(page, { aiReply: reply });
+  await writeManualSet(page, false);
+  await expect.poll(() => page.evaluate(() => { const s = qsets.find(q => q.title === 'My planets'); return s && s.questions[0].hangmanAnswer; })).toBe('Mars');
+  await expect(page.locator('#modal')).not.toContainText('No Hangman clues');
+  expect(errors).toEqual([]);
+});
+
+test('Manual mode: a set written with its own clues just saves', async ({ page }) => {
+  const errors = await openApp(page);
+  await writeManualSet(page, true);
+  await expect.poll(() => page.evaluate(() => { const s = qsets.find(q => q.title === 'My planets'); return s && s.questions[0].hangmanAnswer; })).toBe('Mars');
+  expect(errors).toEqual([]);
+});
