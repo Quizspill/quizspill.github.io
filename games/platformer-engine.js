@@ -1,7 +1,9 @@
 /* platformer-engine.js — the rules of the Platformer game, kept apart from drawing so tests can run levels fast.
    PlatEngine.load(level) makes a world; PlatEngine.step(world, input) moves it on by one frame (60 per second).
    input = { dir: -1 | 0 | 1, jump: true while the jump key is held, press: true on the frame it was pressed }.
-   step() returns a list of events for the game to react to: fruit, hurt, checkpoint, end, bounce, land. */
+   step() returns a list of events for the game to react to: fruit, hurt, checkpoint, end, bounce, land, stomp.
+   Ice levels (level.world 'ice') are slippery: you speed up and slow down gradually.
+   Crabs (R) walk back and forth on their ledge; land on top to stomp one, touch it any other way and it hurts. */
 var PlatEngine = (function () {
   'use strict';
   var T = 16;                                   // one tile is 16 x 16 art pixels
@@ -28,9 +30,11 @@ var PlatEngine = (function () {
         else if (c === 'M' || c === 'V')
           ents.push({ k: 'plat', x0: x, y0: y, ax: c === 'M' ? 'x' : 'y', range: 4 * T, spd: 0.6, x: x, y: y, dx: 0, dy: 0, w: 32, h: 8 });
         else if (c === '_') ents.push({ k: 'fall', x0: x, y0: y, x: x, y: y, w: 32, h: 10, t: 0, vy: 0, state: 0 });
+        else if (c === 'R') ents.push({ k: 'crab', x0: x, x: x, y: y + T - 14, w: 22, h: 14, vx: -0.5, dead: 0 });
+        else if (c === 'P') ents.push({ k: 'deco', x: x, y: y });
       });
     });
-    var w = { W: W, H: H, solid: solid, ents: ents, t: 0, start: start, cp: { x: start.x, y: start.y }, fruit: 0, done: false };
+    var w = { W: W, H: H, ice: L.world === 'ice', solid: solid, ents: ents, t: 0, start: start, cp: { x: start.x, y: start.y }, fruit: 0, done: false };
     w.p = fresh(start);
     return w;
   }
@@ -64,6 +68,11 @@ var PlatEngine = (function () {
         if (e.state === 2) { e.vy = Math.min(e.vy + 0.2, 5); e.y += e.vy; }
       } else if (e.k === 'tramp' && e.t < 99) e.t++;
       else if ((e.k === 'cp' || e.k === 'end') && (e.on || e.hit)) e.t++;
+      else if (e.k === 'crab') {
+        if (e.dead) { e.dead++; return; }
+        var nx2 = e.x + e.vx, ahead = e.vx < 0 ? nx2 : nx2 + e.w, feet = Math.floor((e.y + e.h + 2) / T);
+        if (boxHitsSolid(w, nx2, e.y, e.w, e.h) || !isSolid(w, Math.floor(ahead / T), feet)) e.vx = -e.vx; else e.x = nx2;
+      }
     });
   }
   function fireOn(w, e) { return (w.t + e.ph) % FIRE_CYCLE >= FIRE_ON; }
@@ -81,7 +90,9 @@ var PlatEngine = (function () {
     if (p.on && p.on.k === 'fall' && p.on.state === 0) p.on.state = 1;
 
     // sideways
-    if (p.lock > 0) p.lock--; else p.vx = inp.dir * RUN;
+    if (p.lock > 0) p.lock--;
+    else if (w.ice) p.vx += (inp.dir * RUN - p.vx) * (p.onG ? 0.05 : 0.1);    // slippery
+    else p.vx = inp.dir * RUN;
     if (inp.dir) p.face = inp.dir;
 
     // jumping: a short grace time after leaving a ledge, and a jump pressed just before landing still counts
@@ -135,6 +146,10 @@ var PlatEngine = (function () {
       else if (e.k === 'cp' && !e.on && overlap(cx, cy, PW, PH, e.x + 2, e.y - 24, 12, 40)) {
         e.on = true; e.t = 0; w.cp = { x: e.x, y: e.y + T - PH }; ev.push('checkpoint');
       }
+      else if (e.k === 'crab' && !e.dead && overlap(cx, cy, PW, PH, e.x, e.y, e.w, e.h)) {
+        if (p.vy > 0 && cy + PH - p.vy <= e.y + 6) { e.dead = 1; p.vy = -4.5; p.bounced = true; p.jumps = 1; ev.push('stomp'); }
+        else hurt();
+      }
       else if (e.k === 'end' && !e.hit && overlap(cx, cy, PW, PH, e.x - 4, e.y - 16, 24, 32)) { e.hit = true; e.t = 0; w.done = true; ev.push('end'); }
       if (p.dead) break;
     }
@@ -146,7 +161,10 @@ var PlatEngine = (function () {
   // back to the last checkpoint; falling platforms go back up
   function respawn(w) {
     w.p = fresh(w.cp);
-    w.ents.forEach(function (e) { if (e.k === 'fall') { e.x = e.x0; e.y = e.y0; e.t = 0; e.vy = 0; e.state = 0; } });
+    w.ents.forEach(function (e) {
+      if (e.k === 'fall') { e.x = e.x0; e.y = e.y0; e.t = 0; e.vy = 0; e.state = 0; }
+      if (e.k === 'crab' && !e.dead && Math.abs(e.x - w.cp.x) < 48) e.x = e.x0;     // don't come back right on top of a crab
+    });
   }
 
   return { T: T, PW: PW, PH: PH, load: load, step: step, respawn: respawn, fireState: fireState };

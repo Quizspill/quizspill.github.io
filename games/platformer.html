@@ -14,6 +14,8 @@
   .hud b{color:#f6d743}.hud .hearts b{color:#ff6b6b}
   .hud .lvbtn{background:none;border:none;cursor:pointer;display:flex}
   .hud .lvbtn img{width:42px;height:44px}
+  .hud .skip{--px-line:#fff;background:#000;color:#fff;font-size:9px;padding:7px 10px;cursor:pointer;margin-left:6px}
+  .hud .skip[hidden]{display:none}
   .stage{flex:1;width:100%;display:flex;align-items:center;justify-content:center;min-height:0;position:relative}
   canvas{display:block;background:#000}
   .tip{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(0,0,0,.75);padding:8px 12px;font-size:9px;
@@ -30,6 +32,10 @@
   .card h1{font-size:20px;margin-bottom:6px;color:#f6d743}
   .card h2{font-size:12px;margin:18px 0 10px;color:#9fb3c8}
   .card p{font-size:10px;line-height:1.8;color:#cbd5e1}
+  .worlds{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:14px}
+  .worlds button{--px-line:#555;background:#000;color:#fff;font-size:9px;padding:9px 12px;cursor:pointer}
+  .worlds button.on{--px-line:#f6d743;color:#f6d743}
+  .worlds button.lock{color:#666;cursor:default}
   .levels{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;max-width:360px;margin:0 auto}
   .levels button{background:none;border:none;cursor:pointer;padding:4px;display:flex;flex-direction:column;align-items:center;gap:4px;font:inherit;color:#9fb3c8;font-size:8px}
   .levels img{width:57px;height:51px}
@@ -52,7 +58,8 @@
 <div class="hud">
   <button class="lvbtn" id="toLevels" title="Levels"><img class="pxi" src="platformer/btn-levels.png" alt="Levels"></button>
   <span>Level <b id="hLv">1</b></span><span class="hearts">Hearts <b id="hHp">3</b></span>
-  <span>Fruit <b id="hFr">0</b></span><span>Score <b id="hSc">0</b></span><span>Strikes <b id="hSt">0</b>/3</span>
+  <span id="hFrL">Fruit <b id="hFr">0</b></span><span>Score <b id="hSc">0</b></span><span>Strikes <b id="hSt">0</b>/3</span>
+  <button class="btn skip" id="skipBtn" hidden title="Answer 3 questions right to skip this level">Skip</button>
 </div>
 <div class="stage"><canvas id="cv" width="320" height="180"></canvas><div class="tip" id="tip"></div></div>
 <div class="pad">
@@ -62,8 +69,8 @@
 
 <div class="screen" id="menu"><div class="card">
   <h1>Platformer</h1>
-  <p>Reach the trophy at the end of each level.<br>Checkpoints and new levels ask a question.</p>
-  <h2>Pick a level</h2><div class="levels" id="lvGrid"></div>
+  <p>Reach the end of each level. 3 worlds, 10 levels each.<br>Checkpoints and new levels ask a question. Stuck? Get 3 right to skip.</p>
+  <h2>Pick a level</h2><div class="worlds" id="wTabs"></div><div class="levels" id="lvGrid"></div>
   <h2>Character</h2><div class="chars" id="chGrid"></div>
   <button class="btn big" id="playBtn">Play</button>
 </div></div>
@@ -76,8 +83,8 @@
 
 <script src="quiz-modal.js?v=3"></script>
 <script src="pixel.js?v=3"></script>
-<script src="platformer-engine.js?v=1"></script>
-<script src="platformer-levels.js?v=1"></script>
+<script src="platformer-engine.js?v=2"></script>
+<script src="platformer-levels.js?v=2"></script>
 <script>
 (function () {
   'use strict';
@@ -101,7 +108,12 @@
     .forEach(function (n) { img(n, n + '.png'); });
   ['green', 'blue', 'brown', 'pink', 'purple', 'yellow', 'gray'].forEach(function (b) { img('bg-' + b, 'bg-' + b + '.png'); });
   ['apple', 'bananas', 'cherries', 'kiwi', 'melon', 'orange', 'pineapple', 'strawberry'].forEach(function (f) { img('fruit-' + f, 'fruit-' + f + '.png'); });
-  var THEME = { grass: [6, 0], orange: [6, 4], pink: [6, 8] };   // where each ground style sits in terrain.png (in tiles)
+  ['ice/terrain', 'ice/bg', 'ice/flake', 'beach/terrain', 'beach/crab-run', 'beach/crab-dead', 'beach/coin', 'beach/coin-fx', 'beach/chest-idle',
+   'beach/chest-open', 'beach/palm', 'beach/bg', 'beach/clouds', 'beach/reflect'].forEach(function (n) { img(n, n + '.png'); });
+  // where each ground style sits (sheet, column and row in tiles). World 2 ice and world 3 beach have their own sheets.
+  var THEME = { grass: ['terrain', 6, 0], orange: ['terrain', 6, 4], pink: ['terrain', 6, 8], ice: ['ice/terrain', 0, 0], beach: ['beach/terrain', 0, 0] };
+  var WORLDS = ['World 1', 'Ice World', 'Beach World'];
+  function lvName(n) { return Math.ceil(n / 10) + '-' + ((n - 1) % 10 + 1); }       // level 13 shows as 2-3
 
   function frame(name, fw, fh, i, x, y, flip) {
     var im = IMG[name]; if (!im || !im.complete || !im.naturalWidth) return;
@@ -128,7 +140,7 @@
       isOpen: function () { return qOpen; }, setOpen: function (v) { qOpen = v; },
       getIdx: function () { return qIdx; }, setIdx: function (v) { qIdx = v; },
       getAmmo: o.get, setAmmo: o.set, onUpdate: hud,
-      onAnswer: function (q, c) { K.answers.push({ qIdx: q, correct: c }); if (!c) K.wrong++; }
+      onAnswer: function (q, c) { K.answers.push({ qIdx: q, correct: c }); if (!c && !o.free) K.wrong++; }
     });
   }
   var getScore = function () { return score; }, setScore = function (v) { score = v; };
@@ -139,18 +151,22 @@
     get: getScore, set: setScore, feedback: function (ok) { return ok ? '<b style="color:#f0c14b">+50 points</b>' : 'Wrong answers are strikes.'; } });
   var lvQ = quiz({ title: 'Unlock the next level', sub: 'Answer right to open it. <b>+100 points</b>', right: 100, wrong: 0,
     get: getScore, set: setScore, feedback: function (ok) { return ok ? '<b style="color:#f0c14b">+100 points</b>' : 'Wrong answers are strikes.'; } });
+  var skipRight = 0, noop = function () { return 0; };
+  var skipQ = quiz({ title: 'Skip this level', sub: 'Get <b>all 3</b> right to skip. Wrong answers here are not strikes.', right: 0, wrong: 0, free: true,
+    get: noop, set: noop, feedback: function (ok) { return ok ? '<b style="color:#f0c14b">' + (skipRight + 1) + ' of 3 right</b>' : 'No skip this time.'; } });
   function ask(q, then) { q(function (ok) { hud(); if (K.wrong >= 3) { playing = false; K.end(false); } else then(ok); }); }
 
   // ---------- game state ----------
-  var lvN = 1, world = null, playing = false, appear = 0, endT = 0, pick = save.pick, menuLv = Math.min(save.unlocked, 10);
+  var lvN = 1, world = null, playing = false, appear = 0, endT = 0, pick = save.pick, menuLv = Math.min(save.unlocked, PLAT_LEVELS.length);
   var keys = { l: false, r: false, j: false }, prevJ = false, tipT = 0;
   function hud() {
-    $('hLv').textContent = lvN; $('hHp').textContent = hearts; $('hFr').textContent = world ? world.fruit : 0;
+    $('hLv').textContent = lvName(lvN); $('skipBtn').hidden = !playing;
+    var coins = PLAT_LEVELS[lvN - 1].fruit === 'coin'; $('hFrL').firstChild.textContent = coins ? 'Coins ' : 'Fruit '; $('hHp').textContent = hearts; $('hFr').textContent = world ? world.fruit : 0;
     $('hSc').textContent = score; $('hSt').textContent = K.wrong;
   }
   function startLevel(n) {
     lvN = n; var L = PLAT_LEVELS[n - 1];
-    world = E.load(L); appear = 21; endT = 0; playing = true;
+    world = E.load(L); appear = 21; endT = 0; playing = true; flakes = [];
     $('menu').classList.add('hidden'); $('clear').classList.add('hidden');
     var tip = $('tip'), tipText = n === 1 && document.body.classList.contains('coarse') ? 'Tap the arrows to run and JUMP to jump' : L.tip || ''; tip.textContent = tipText; tip.style.opacity = tipText ? 1 : 0; tipT = 300;
     hud();
@@ -159,21 +175,28 @@
 
   // ---------- menu ----------
   function showMenu() {
-    playing = false; $('clear').classList.add('hidden'); $('menu').classList.remove('hidden');
+    playing = false; hud(); $('clear').classList.add('hidden'); $('menu').classList.remove('hidden');
+    var wi = Math.floor((menuLv - 1) / 10), wt = $('wTabs'); wt.innerHTML = '';
+    WORLDS.forEach(function (name, w) {
+      var open = save.unlocked > w * 10, b = document.createElement('button');
+      b.className = 'btn' + (w === wi ? ' on' : '') + (open ? '' : ' lock'); b.dataset.world = w + 1; b.textContent = open ? name : name + ' (locked)';
+      b.onclick = function () { if (!open || w === wi) return; menuLv = Math.min(save.unlocked, w * 10 + 10); if (menuLv <= w * 10) menuLv = w * 10 + 1; showMenu(); };
+      wt.appendChild(b);
+    });
     var lg = $('lvGrid'); lg.innerHTML = '';
-    for (var i = 1; i <= 10; i++) (function (n) {
+    for (var i = 1; i <= 10; i++) (function (n, k) {
       var open = n <= save.unlocked, b = document.createElement('button');
       b.className = (open ? '' : 'lock') + (n === menuLv ? ' pick' : ''); b.dataset.lv = n;
-      b.innerHTML = '<img class="pxi" src="platformer/levels/' + (n < 10 ? '0' : '') + n + '.png" alt="Level ' + n + '">' + (open ? '' : 'Locked');
+      b.innerHTML = '<img class="pxi" src="platformer/levels/' + (k < 10 ? '0' : '') + k + '.png" alt="Level ' + lvName(n) + '">' + (open ? '' : 'Locked');
       b.onclick = function () { if (!open) return; menuLv = n; showMenu(); };
       lg.appendChild(b);
-    })(i);
+    })(wi * 10 + i, i);
     var cg = $('chGrid'); cg.innerHTML = '';
     CHARS.forEach(function (c) {
       var open = charOpen(c), b = document.createElement('button');
       b.className = (open ? '' : 'lock') + (c.id === pick ? ' on' : ''); b.dataset.char = c.id;
       var cc = document.createElement('canvas'); cc.width = 32; cc.height = 32; b.appendChild(cc);
-      var lab = document.createElement('span'); lab.textContent = open ? c.name : 'Beat level ' + c.unlock; b.appendChild(lab);
+      var lab = document.createElement('span'); lab.textContent = open ? c.name : 'Beat level 1-' + c.unlock; b.appendChild(lab);
       var im = IMG[c.id + '/idle'], paint = function () { cc.getContext('2d').drawImage(im, 0, 0, 32, 32, 0, 0, 32, 32); };
       if (im.complete) paint(); else im.addEventListener('load', paint);
       b.onclick = function () { if (!open) return; pick = c.id; save.pick = pick; store(); showMenu(); };
@@ -188,19 +211,41 @@
     playing = false;
     var newChar = null;
     if (lvN > save.beaten) { save.beaten = lvN; CHARS.forEach(function (c) { if (c.unlock === lvN) newChar = c; }); store(); }
-    clearScreen('Level ' + lvN + ' clear!', 'Fruit ' + world.fruit + '.' + (newChar ? ' New character: ' + newChar.name + '!' : '') +
-      (lvN < 10 ? ' Answer a question to unlock level ' + (lvN + 1) + '.' : ' One last question to win!'),
-      [[lvN < 10 ? 'Unlock level ' + (lvN + 1) : 'Final question', unlockNext]]);
+    var last = lvN >= PLAT_LEVELS.length, worldEnd = lvN % 10 === 0;
+    clearScreen((worldEnd ? WORLDS[lvN / 10 - 1] + ' complete!' : 'Level ' + lvName(lvN) + ' clear!'),
+      (PLAT_LEVELS[lvN - 1].fruit === 'coin' ? 'Coins ' : 'Fruit ') + world.fruit + '.' + (newChar ? ' New character: ' + newChar.name + '!' : '') +
+      (last ? ' One last question to win!' : worldEnd ? ' Answer a question to open the ' + WORLDS[lvN / 10] + '.' : ' Answer a question to unlock level ' + lvName(lvN + 1) + '.'),
+      [[last ? 'Final question' : 'Unlock level ' + lvName(lvN + 1), unlockNext]]);
   }
   function unlockNext() {
     $('clear').classList.add('hidden');
     ask(lvQ, function (ok) {
       if (!ok) return clearScreen('Not quite', 'That one was wrong. Try another question.', [['Try again', unlockNext]]);
-      if (lvN >= 10) { K.end(true); return; }
-      save.unlocked = Math.max(save.unlocked, lvN + 1); store(); menuLv = lvN + 1;
-      clearScreen('Level ' + (lvN + 1) + ' unlocked!', 'Score ' + score + '.', [['Next level', function () { startLevel(lvN + 1); }], ['Levels', showMenu, 'ghost']]);
+      opened('Level ' + lvName(lvN + 1) + ' unlocked!');
     });
   }
+  function opened(title) {                                    // the next level is open (finished or skipped)
+    if (lvN >= PLAT_LEVELS.length) { K.end(true); return; }
+    save.unlocked = Math.max(save.unlocked, lvN + 1); store(); menuLv = lvN + 1;
+    clearScreen(title, 'Score ' + score + '.', [['Next level', function () { startLevel(lvN + 1); }], ['Levels', showMenu, 'ghost']]);
+  }
+
+  // ---------- skip: 3 questions, all must be right ----------
+  function skipLevel() {
+    if (!playing || qOpen || K.over || !world || world.done) return;
+    playing = false; skipRight = 0; keys.l = keys.r = keys.j = false; nextSkipQ();
+  }
+  function nextSkipQ() {
+    $('clear').classList.add('hidden');
+    ask(skipQ, function (ok) {
+      if (!ok) return clearScreen('No skip', 'You need all 3 right to skip. You got ' + skipRight + '. Keep playing, or try skipping again.',
+        [['Keep playing', resume], ['Levels', showMenu, 'ghost']]);
+      if (++skipRight < 3) return nextSkipQ();
+      opened('Level skipped!');
+    });
+  }
+  function resume() { $('clear').classList.add('hidden'); playing = true; hud(); }
+  $('skipBtn').onclick = skipLevel;
   function clearScreen(title, text, btns) {
     $('clTitle').textContent = title; $('clText').textContent = text;
     var box = $('clBtns'); box.innerHTML = '';
@@ -216,6 +261,7 @@
     var dir = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), press = keys.j && !prevJ; prevJ = keys.j;
     var ev = E.step(world, { dir: dir, jump: keys.j, press: press });
     if (ev.indexOf('fruit') >= 0) { score += 10; hud(); }
+    if (ev.indexOf('stomp') >= 0) { score += 20; hud(); }
     if (ev.indexOf('checkpoint') >= 0) { keys.j = false; ask(cpQ, function () { hud(); }); }
     if (ev.indexOf('hurt') >= 0) { hearts--; hud(); }
     if (world.p.dead > 42) {                                  // hit, then vanish, then back at the checkpoint
@@ -232,23 +278,27 @@
   function solidAt(x, y) { return x < 0 || x >= world.W || y >= world.H || (y >= 0 && world.solid[y][x] && PLAT_LEVELS[lvN - 1].map[y][x] === '#'); }
   function draw() {
     var L = world ? PLAT_LEVELS[lvN - 1] : PLAT_LEVELS[0], t = world ? world.t : 0;
-    // scrolling tiled background
-    var bg = IMG['bg-' + L.bg], off = (t * 0.4) % 64;
-    for (var by = -64; by < VH + 64; by += 64) for (var bx = 0; bx < VW; bx += 64) if (bg.complete) g.drawImage(bg, bx, Math.round(by + off));
+    if (L.bg === 'beach') beachSky(t);
+    else {                                                     // scrolling tiled background
+      var bg = IMG[L.bg === 'ice' ? 'ice/bg' : 'bg-' + L.bg], off = (t * 0.4) % 64;
+      for (var by = -64; by < VH + 64; by += 64) for (var bx = 0; bx < VW; bx += 64) if (bg.complete) g.drawImage(bg, bx, Math.round(by + off));
+    }
     if (!world) return;
     var c = cam(); g.save(); g.translate(-c.x, -c.y);
+    world.ents.forEach(function (e) { if (e.k === 'deco') frame('beach/palm', 64, 64, Math.floor(t / 8), e.x - 24, e.y + 16 - 64); });
     var tx0 = Math.floor(c.x / T), tx1 = Math.ceil((c.x + VW) / T), ty0 = Math.floor(c.y / T), ty1 = Math.ceil((c.y + VH) / T);
-    var th = THEME[L.theme], ter = IMG.terrain;
+    var th = THEME[L.theme], ter = IMG[th[0]];
     for (var ty = ty0; ty <= ty1 && ty < world.H; ty++) for (var tx = tx0; tx <= tx1 && tx < world.W; tx++) {
       if (L.map[ty][tx] !== '#') continue;
       var col = !solidAt(tx - 1, ty) ? 0 : !solidAt(tx + 1, ty) ? 2 : 1, row = ty === 0 || !solidAt(tx, ty - 1) ? 0 : !solidAt(tx, ty + 1) ? 2 : 1;
-      if (ter.complete) g.drawImage(ter, (th[0] + col) * T, (th[1] + row) * T, T, T, tx * T, ty * T, T, T);
+      if (ter.complete) g.drawImage(ter, (th[1] + col) * T, (th[2] + row) * T, T, T, tx * T, ty * T, T, T);
     }
     world.ents.forEach(function (e) {
       if (e.x < c.x - 64 || e.x > c.x + VW + 64) return;
       var f = Math.floor(t / 3);
       switch (e.k) {
-        case 'fruit': if (!e.got) frame('fruit-' + L.fruit, 32, 32, f, e.x - 8, e.y - 8 + (Math.sin((t + e.x) / 12) > 0 ? 1 : 0));
+        case 'fruit': if (L.fruit === 'coin') { if (!e.got) frame('beach/coin', 16, 16, Math.floor(t / 6), e.x, e.y); else if (t - e.gotT < 9) frame('beach/coin-fx', 16, 16, Math.floor((t - e.gotT) / 3), e.x, e.y); break; }
+                      if (!e.got) frame('fruit-' + L.fruit, 32, 32, f, e.x - 8, e.y - 8 + (Math.sin((t + e.x) / 12) > 0 ? 1 : 0));
                       else if (t - e.gotT < 18) frame('fruit-collected', 32, 32, Math.floor((t - e.gotT) / 3), e.x - 8, e.y - 8); break;
         case 'spike': frame('spikes', 16, 16, 0, e.x, e.y); break;
         case 'saw': frame('saw', 38, 38, f, e.x - 19, e.y - 19); break;
@@ -259,12 +309,33 @@
         case 'cp': if (!e.on) frame('cp-noflag', 64, 64, 0, e.x - 16, e.y - 48);
                    else if (e.t < 78) frame('cp-out', 64, 64, Math.floor(e.t / 3), e.x - 16, e.y - 48);
                    else frame('cp-idle', 64, 64, f, e.x - 16, e.y - 48); break;
-        case 'end': frame(e.hit && e.t < 24 ? 'end-pressed' : 'end-idle', 64, 64, Math.floor(e.t / 3), e.x - 24, e.y - 48); break;
+        case 'crab': if (!e.dead) frame('beach/crab-run', 72, 32, Math.floor(t / 5), e.x + e.w / 2 - 36, e.y + e.h - 30, e.vx > 0);
+                     else if (e.dead < 24) frame('beach/crab-dead', 72, 32, Math.floor(e.dead / 6), e.x + e.w / 2 - 36, e.y + e.h - 30 + e.dead / 3); break;
+        case 'end': if (L.bg === 'beach') { frame(e.hit ? 'beach/chest-open' : 'beach/chest-idle', 64, 35, e.hit ? Math.min(9, Math.floor(e.t / 3)) : Math.floor(t / 6), e.x - 24, e.y + 16 - 35); break; }
+                    frame(e.hit && e.t < 24 ? 'end-pressed' : 'end-idle', 64, 64, Math.floor(e.t / 3), e.x - 24, e.y - 48); break;
       }
     });
     if (world.start) frame('start', 64, 64, 0, world.start.x - 40, world.start.y + E.PH - 64 + 16);
     drawPlayer();
     g.restore();
+    if (L.bg === 'ice') snow(t);
+  }
+  // beach: warm sky, slow clouds and the sea, drawn behind everything
+  function beachSky(t) {
+    g.fillStyle = '#ddc6a1'; g.fillRect(0, 0, VW, VH);
+    var bg = IMG['beach/bg'], cl = IMG['beach/clouds'], hy = VH - 128 + 20;
+    if (bg.complete) for (var x = 0; x < VW; x += 384) g.drawImage(bg, x, hy);
+    g.fillStyle = '#92a9ce'; g.fillRect(0, hy + 128, VW, VH);
+    if (cl.complete) { var cx = -((t * 0.15) % 448); g.drawImage(cl, Math.round(cx), hy + 6); g.drawImage(cl, Math.round(cx + 448), hy + 6); }
+    frame('beach/reflect', 170, 10, Math.floor(t / 10), 40, hy + 100);
+  }
+  // ice: gentle snowfall in front
+  var flakes = [];
+  function snow(t) {
+    if (flakes.length < 40 && t % 4 === 0) flakes.push({ x: Math.random() * VW, y: -5, s: 0.3 + Math.random() * 0.5, d: Math.random() * 6 });
+    flakes = flakes.filter(function (f) { f.y += f.s; return f.y < VH + 5; });
+    var im = IMG['ice/flake']; if (!im.complete) return;
+    flakes.forEach(function (f) { g.drawImage(im, Math.round(f.x + Math.sin((t + f.d * 40) / 40) * 6), Math.round(f.y)); });
   }
   function drawPlayer() {
     var p = world.p, sx = p.x + E.PW / 2 - 16, sy = p.y + E.PH - 32, ch = pick, f = Math.floor(world.t / 3), name;
