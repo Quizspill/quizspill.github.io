@@ -2206,49 +2206,12 @@ async function generateFromRequest(text) {
   setWaiting(false); updateChips();
 }
 // Manual mode: the teacher writes the questions in the set editor.
-// Quiz Maker page: two cards. Both use the same figure (sitting at a laptop, typing, then waving);
-// one is a robot (AI Question Maker), the other a person (Manual Question Maker).
-function makerFigure(kind) {
-  const robot = kind === 'robot';
-  const line = '#3d4656';
-  const body = robot ? '#c3cedb' : '#f2994a';
-  const head = robot
-    ? `<line x1="100" y1="31" x2="100" y2="20" stroke="${line}" stroke-width="2.5"/><circle class="mk-bulb" cx="100" cy="18" r="4" fill="#ff6b6b" stroke="${line}" stroke-width="1.5"/>
-       <circle cx="79" cy="50" r="4.5" fill="#9aa8ba" stroke="${line}" stroke-width="1.5"/><circle cx="121" cy="50" r="4.5" fill="#9aa8ba" stroke="${line}" stroke-width="1.5"/>
-       <rect x="80" y="30" width="40" height="38" rx="11" fill="#dbe3ee" stroke="${line}" stroke-width="2"/>
-       <rect x="85" y="40" width="30" height="15" rx="7.5" fill="#1f2a44"/>
-       <g class="mk-eyes"><rect x="90" y="44.5" width="6" height="7" rx="2" fill="#5ee0ff"/><rect x="104" y="44.5" width="6" height="7" rx="2" fill="#5ee0ff"/></g>
-       <path d="M93 61 Q100 65 107 61" stroke="${line}" stroke-width="2" fill="none" stroke-linecap="round"/>`
-    : `<circle cx="80" cy="51" r="4.5" fill="#e8b26a"/><circle cx="120" cy="51" r="4.5" fill="#e8b26a"/>
-       <circle cx="100" cy="49" r="20" fill="#f1c27d" stroke="${line}" stroke-width="2"/>
-       <path d="M80 47 Q79 27 100 27 Q121 27 120 47 Q115 37 104 36 Q98 41 88 39 Q83 41 80 47Z" fill="#5a3b26" stroke="${line}" stroke-width="2" stroke-linejoin="round"/>
-       <g class="mk-eyes"><ellipse cx="93" cy="50" rx="2.4" ry="3" fill="${line}"/><ellipse cx="107" cy="50" rx="2.4" ry="3" fill="${line}"/></g>
-       <circle cx="88" cy="57" r="2.6" fill="#f4a3a3" opacity=".7"/><circle cx="112" cy="57" r="2.6" fill="#f4a3a3" opacity=".7"/>
-       <path d="M94 58 Q100 63 106 58" stroke="${line}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
-  const arm = (x1, y1, x2, y2) => `<line class="mk-sleeve" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="11" stroke-linecap="round"/>`;
-  const hand = (x, y) => `<circle class="mk-handc" cx="${x}" cy="${y}" r="6.5" stroke="${line}" stroke-width="1.5"/>`;
-  return `<svg class="mk-fig mk-${kind}" viewBox="0 0 200 160" role="img" aria-label="${robot ? 'A robot typing on a laptop, then waving' : 'A person typing on a laptop, then waving'}">
-    <circle class="mk-bg" cx="100" cy="84" r="72"/>
-    <g class="mk-bubble"><path d="M22 22 h40 a8 8 0 0 1 8 8 v12 a8 8 0 0 1 -8 8 h-26 l-8 7 v-7 h-6 a8 8 0 0 1 -8 -8 v-12 a8 8 0 0 1 8 -8z" fill="#fff" stroke="${line}" stroke-width="1.5"/>
-      <g class="mk-dots" fill="${line}"><circle cx="34" cy="36" r="2.6"/><circle cx="42" cy="36" r="2.6"/><circle cx="50" cy="36" r="2.6"/></g>
-      <text class="mk-hi" x="42" y="41" text-anchor="middle" font-size="14" font-weight="700" fill="${line}" font-family="Poppins, sans-serif">Hi!</text></g>
-    <rect x="${robot ? 94 : 93}" y="62" width="${robot ? 12 : 14}" height="16" rx="3" fill="${robot ? '#9aa8ba' : '#e8b26a'}" stroke="${line}" stroke-width="1.5"/>
-    <rect x="68" y="74" width="64" height="46" rx="18" fill="${body}" stroke="${line}" stroke-width="2"/>
-    ${robot ? `<circle cx="100" cy="92" r="5" fill="#5ee0ff" stroke="${line}" stroke-width="1.5"/>` : ''}
-    <g class="mk-head">${head}</g>
-    <rect x="76" y="86" width="48" height="31" rx="4" fill="#8d99a8" stroke="${line}" stroke-width="2"/>
-    <circle cx="100" cy="101" r="4.5" fill="#c6ced8"/>
-    <rect x="14" y="118" width="172" height="9" rx="3" fill="#c9a77c" stroke="${line}" stroke-width="2"/>
-    <rect x="68" y="113" width="64" height="6" rx="2" fill="#6f7b8a" stroke="${line}" stroke-width="1.5"/>
-    <g class="mk-armL">${arm(73, 86, 66, 113)}${hand(67, 114)}</g>
-    <g class="mk-armR">${arm(127, 86, 134, 113)}${hand(133, 114)}</g>
-    <g class="mk-wave">${arm(128, 86, 146, 74)}<g class="mk-fore">${arm(146, 74, 152, 50)}${hand(152, 47)}</g></g>
-  </svg>`;
-}
-document.querySelectorAll('#makerPick [data-fig]').forEach(el => { el.innerHTML = makerFigure(el.dataset.fig); });
+// Quiz Maker page: two cards with looping videos. Respect "reduce motion" by pausing them on the first frame.
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('#makerPick video').forEach(v => { v.removeAttribute('autoplay'); v.pause(); });
 function showMaker(view) {                 // 'pick' = the two cards, 'ai' = the AI chat
   const ai = view === 'ai';
   $('#aiView').classList.toggle('picking', !ai);
+  if (!ai && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('#makerPick video').forEach(v => { const p = v.play(); if (p) p.catch(() => {}); });
   $('#aiModeHint').textContent = ai ? 'Tell the AI what quiz you want and it makes it. Only generating uses AI credits.' : 'Pick how you want to make your questions.';
 }
 function openAIMaker() {
