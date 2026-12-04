@@ -730,3 +730,13 @@ body:not(.dev-on) .seesaw.rock .ss-plank{animation-name:ss-tip-left}
 /* "Loading questions" animation in the AI chat (showAILoader in app.js) */
 .msg.ai-loader{display:flex;flex-direction:column;align-items:center;gap:4px;width:min(100%,340px);margin-left:auto;margin-right:auto;text-align:center}
 .ai-loader-anim{width:100%;aspect-ratio:4/1;display:flex;align-items:center;justify-content:center;font-size:26px;color:#3C91E6}
+
+/* Class icons (pickClassIcon in app.js) */
+.rail button.cls i{margin-right:8px;font-size:17px;vertical-align:-2px;color:var(--blue)}
+.ctop h1 .cls-icon{margin-right:10px;color:var(--blue);vertical-align:-3px}
+.btn.icon-btn i{font-size:18px;vertical-align:-3px}
+.ip-search{width:100%;padding:10px 14px;border:1px solid #d6dae3;border-radius:10px;font:inherit;font-size:15px;margin:4px 0 12px}
+.ip-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:8px;max-height:min(50vh,380px);overflow-y:auto;padding:2px}
+.ip-i{aspect-ratio:1/1;border:1px solid #e3e6ee;border-radius:12px;background:var(--light);color:var(--dark);font-size:24px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.ip-i:hover,.ip-i:focus-visible{border-color:var(--blue);color:var(--blue);outline:none}
+.ip-i.on{background:var(--blue);border-color:var(--blue);color:#fff}

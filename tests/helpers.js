@@ -2,9 +2,9 @@
 // so tests never touch the real database and run the same every time.
 const { expect } = require('@playwright/test');
 
-// aiReply: what the AI sends back when asked to write something. classify: its answer when asked to sort a
-// chat message (quiz / other / blocked); by default every message counts as a quiz request.
-async function openApp(page, { aiReply, classify } = {}) {
+// aiReply: what the AI sends back when asked to write a quiz or clues. chat: its JSON answer to a chat message
+// (by default it says "making it now" for a 10 question quiz on "test topic").
+async function openApp(page, { aiReply, chat } = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('dialog', d => d.accept());
@@ -16,11 +16,11 @@ async function openApp(page, { aiReply, classify } = {}) {
     localStorage.setItem('adminhub_tour_done_student', '1');
     window.puter = {
       auth: { isSignedIn: async () => !!reply, getUser: async () => (reply ? { username: 'test' } : null), signIn: async () => {} },
-      ai: { chat: async p => String(p).startsWith('CLASSIFY')
-        ? (sorted || JSON.stringify({ intent: 'quiz', topic: 'test topic', grade: '', count: 0, difficulty: '' }))
+      ai: { chat: async p => String(p).startsWith('CHAT')
+        ? (sorted || JSON.stringify({ reply: 'Great, making it now!', action: 'make', asking: '', topic: 'test topic', grade: 'Any', count: 10, difficulty: '' }))
         : (reply || '') }
     };
-  }, [aiReply || null, classify || null]);
+  }, [aiReply || null, chat || null]);
   await page.goto('/index.html');
   await page.waitForFunction(() => typeof render === 'function' && document.querySelector('#classView').children.length > 0);
   await page.waitForSelector('#splash', { state: 'detached' });     // loading screen gone

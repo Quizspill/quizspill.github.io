@@ -423,7 +423,7 @@ test('market: points from right answers buy a pack; the cube is kept, equipped, 
   const errors = await openApp(page);
   await createClass(page);
   await becomeStudentAndJoin(page);
-  await page.click('[data-student-tab="market"]');
+  await page.evaluate(() => renderMarket());          // the Market tab is hidden for now; its code stays
   await expect(page.locator('#mkPoints')).toHaveText('0');
   await expect(page.locator('#mkOpen')).toBeDisabled();
   await expect(page.locator('.mk-item.locked')).toHaveCount(14);
@@ -471,7 +471,7 @@ test('AI unavailable: the connection check names the address the network blocks'
 
 test('AI mode: a typed request goes straight to the AI, no step-by-step questions', async ({ page }) => {
   const reply = JSON.stringify({ title: 'Dinosaurs', questions: [{ question: 'Which dinosaur had three horns?', options: ['Triceratops', 'T. rex', 'Stegosaurus', 'Raptor'], answer: 'Triceratops', correct: 0, hangmanClue: 'Three-horned dinosaur', hangmanAnswer: 'Triceratops' }] });
-  const errors = await openApp(page, { aiReply: reply });
+  const errors = await openApp(page, { aiReply: reply, chat: JSON.stringify({ reply: 'Great, making it now!', action: 'make', asking: '', topic: 'dinosaurs', grade: 'Grade 3', count: 12, difficulty: '' }) });
   const prompts = [];
   await page.exposeFunction('__seenPrompt', p => prompts.push(p));
   await page.evaluate(() => { authState = 'signed'; checkPuter = async () => true; const c = puter.ai.chat; puter.ai.chat = async (p, o) => { window.__seenPrompt(p); return c(p, o); }; goNav('ai'); });
@@ -479,7 +479,7 @@ test('AI mode: a typed request goes straight to the AI, no step-by-step question
   await page.fill('#aiInput', 'please make me a dinosaur quiz with 12 questions for 3rd grade');
   await page.click('#aiSend');
   await expect.poll(() => page.evaluate(() => qsets.some(q => q.title === 'Dinosaurs'))).toBe(true);
-  expect(prompts[0]).toMatch(/^CLASSIFY/);                    // the AI only sorts the message first
+  expect(prompts[0]).toMatch(/^CHAT/);                        // the chat turn decides it's ready, then the quiz is written
   expect(prompts[1]).toContain('EXACTLY 12 questions');
   expect(prompts[1]).toContain('dinosaur quiz');
   const set = await page.evaluate(() => qsets.find(q => q.title === 'Dinosaurs'));
@@ -600,65 +600,98 @@ test('AI mode: a loading animation shows while the AI makes questions, then goes
 });
 
 
-test('AI chat: hi and thanks get a pre-written reply without using the AI', async ({ page }) => {
-  const errors = await openApp(page);
-  const calls = await page.evaluate(async () => {
-    authState = 'signed'; checkPuter = async () => true; let n = 0; const c = puter.ai.chat; puter.ai.chat = (p, o) => { n++; return c(p, o); };
-    goNav('ai'); showMaker('ai');
-    for (const t of ['hi', 'Hello there!', 'thanks']) { $('#aiInput').value = t; $('#aiSend').click(); }
-    return n;
-  });
-  expect(calls).toBe(0);
-  await expect(page.locator('#chatLog .msg.bot')).toHaveCount(4);   // intro + 3 replies
-  expect(errors).toEqual([]);
-});
-
-test('AI chat: a non-quiz message is turned down and nothing is made', async ({ page }) => {
-  const errors = await openApp(page, { aiReply: 'Paris is the capital of France.', classify: JSON.stringify({ intent: 'other', topic: '', grade: '', count: 0, difficulty: '' }) });
-  await page.evaluate(() => { authState = 'signed'; checkPuter = async () => true; goNav('ai'); showMaker('ai'); });
-  const before = await page.evaluate(() => qsets.length);
-  await page.fill('#aiInput', 'what is the capital of France?');
-  await page.click('#aiSend');
-  await expect(page.locator('#chatLog .msg.bot').last()).toContainText(/only (make|for making) quizzes|outside what I do/);
-  await expect(page.locator('#chatLog')).not.toContainText('Paris');
-  expect(await page.evaluate(() => qsets.length)).toBe(before);
-  expect(errors).toEqual([]);
-});
-
-test('AI chat: missing topic, grade and count are asked one at a time, then the quiz is made', async ({ page }) => {
-  const reply = JSON.stringify({ title: 'Volcanoes', questions: [{ question: 'What comes out of a volcano?', options: ['Lava', 'Snow', 'Sand', 'Milk'], answer: 'Lava', correct: 0, hangmanClue: 'Melted rock', hangmanAnswer: 'Lava' }] });
-  const errors = await openApp(page, { aiReply: reply, classify: JSON.stringify({ intent: 'quiz', topic: '', grade: '', count: 0, difficulty: '' }) });
+test('AI chat: every message goes to the AI, which only makes quizzes and never answers other things', async ({ page }) => {
+  const errors = await openApp(page, { chat: JSON.stringify({ reply: 'Hi! I only make quizzes. What topic should we use?', action: 'chat', asking: '', topic: '', grade: '', count: 0, difficulty: '' }) });
   const prompts = [];
   await page.exposeFunction('__seenPrompt', p => prompts.push(p));
   await page.evaluate(() => { authState = 'signed'; checkPuter = async () => true; const c = puter.ai.chat; puter.ai.chat = async (p, o) => { window.__seenPrompt(p); return c(p, o); }; goNav('ai'); showMaker('ai'); });
+  const before = await page.evaluate(() => qsets.length);
+  await page.fill('#aiInput', 'hi');
+  await page.click('#aiSend');
+  await expect(page.locator('#chatLog .msg.bot').last()).toHaveText('Hi! I only make quizzes. What topic should we use?');
+  await page.fill('#aiInput', 'what is the capital of France?');
+  await page.click('#aiSend');
+  await expect.poll(() => prompts.length).toBe(2);
+  expect(prompts[1]).toContain('do NOT answer it');                     // the rules travel with every message
+  expect(prompts[1]).toContain('Teacher: hi');                          // and so does the conversation so far
+  expect(prompts[1]).toContain('Teacher: what is the capital of France?');
+  expect(await page.evaluate(() => qsets.length)).toBe(before);         // nothing was made
+  expect(errors).toEqual([]);
+});
+
+test('AI chat: it asks for topic, grade and count one at a time with tap buttons, then makes the quiz', async ({ page }) => {
+  const reply = JSON.stringify({ title: 'Volcanoes', questions: [{ question: 'What comes out of a volcano?', options: ['Lava', 'Snow', 'Sand', 'Milk'], answer: 'Lava', correct: 0, hangmanClue: 'Melted rock', hangmanAnswer: 'Lava' }] });
+  const errors = await openApp(page, { aiReply: reply });
+  const prompts = [];
+  await page.exposeFunction('__seenPrompt', p => prompts.push(p));
+  await page.evaluate(() => {
+    authState = 'signed'; checkPuter = async () => true;
+    const turns = [
+      { reply: 'Sure! What topic should it be on?', action: 'ask', asking: 'topic', topic: '', grade: '', count: 0 },
+      { reply: 'Volcanoes, nice. What grade is it for?', action: 'ask', asking: 'grade', topic: 'volcanoes', grade: '', count: 0 },
+      { reply: 'How many questions?', action: 'ask', asking: 'count', topic: 'volcanoes', grade: 'Grade 5', count: 0 },
+      { reply: 'Great, making it now!', action: 'make', asking: '', topic: 'volcanoes', grade: 'Grade 5', count: 15 }];
+    const c = puter.ai.chat;
+    puter.ai.chat = async (p, o) => { window.__seenPrompt(p); return String(p).startsWith('CHAT') ? JSON.stringify(turns.shift()) : c(p, o); };
+    goNav('ai'); showMaker('ai');
+  });
   const say = async t => { await page.fill('#aiInput', t); await page.click('#aiSend'); };
   await say('make me a quiz');
-  await expect(page.locator('#chatLog .msg.bot').last()).toHaveText('What topic should the quiz be on?');
+  await expect(page.locator('#chatLog .msg.bot').last()).toHaveText('Sure! What topic should it be on?');
+  await expect(page.locator('#chatChips')).toContainText('The solar system');
   await say('volcanoes');
-  await expect(page.locator('#chatLog .msg.bot').last()).toHaveText('What grade is it for?');
-  await say('hello');                                                   // small talk mid-way: greets and re-asks
-  await expect(page.locator('#chatLog .msg.bot').last()).toContainText('What grade is it for?');
+  await expect(page.locator('[data-chip="5th"]')).toBeVisible();
   await page.click('[data-chip="5th"]');
-  await expect(page.locator('#chatLog .msg.bot').last()).toHaveText('How many questions?');
-  await say('banana');                                                  // not a number: asks again
-  await expect(page.locator('#chatLog .msg.bot').last()).toContainText("didn't catch a number");
+  await expect(page.locator('[data-chip="15"]')).toBeVisible();
   await page.click('[data-chip="15"]');
   await expect.poll(() => page.evaluate(() => qsets.some(q => q.title === 'Volcanoes'))).toBe(true);
-  const gen = prompts.find(p => !p.startsWith('CLASSIFY'));
+  const gen = prompts.find(p => !p.startsWith('CHAT'));
   expect(gen).toContain('EXACTLY 15 questions');
   expect(gen).toContain('volcanoes');
   expect(gen).toContain('Grade 5');
-  expect(prompts.filter(p => p.startsWith('CLASSIFY'))).toHaveLength(1);
   expect(await page.evaluate(() => qsets.find(q => q.title === 'Volcanoes').grade)).toBe('Grade 5');
   expect(errors).toEqual([]);
 });
 
-test('AI chat: a topic not fit for school is turned down', async ({ page }) => {
-  const errors = await openApp(page, { classify: JSON.stringify({ intent: 'blocked', topic: 'x', grade: '', count: 0, difficulty: '' }) });
+test('AI chat: if the quiz writer refuses an unsuitable topic, nothing is saved', async ({ page }) => {
+  const errors = await openApp(page, { aiReply: '{"refuse":true}' });
   await page.evaluate(() => { authState = 'signed'; checkPuter = async () => true; goNav('ai'); showMaker('ai'); });
-  await page.fill('#aiInput', 'quiz about something not for school');
+  const before = await page.evaluate(() => qsets.length);
+  await page.fill('#aiInput', 'a quiz about something not for school, any grade, 10 questions');
   await page.click('#aiSend');
-  await expect(page.locator('#chatLog .msg.bot').last()).toContainText(/can't make a quiz on that|isn't one I can make/);
-  await expect(page.locator('#chatChips')).toContainText('dinosaur');      // back to the examples
+  await expect(page.locator('#chatLog .msg.bot').last()).toContainText("can't make a quiz on that topic");
+  expect(await page.evaluate(() => qsets.length)).toBe(before);
+  expect(errors).toEqual([]);
+});
+
+
+test('student tabs: Join class comes first, then each class; Practice and Market are gone', async ({ page }) => {
+  const errors = await openApp(page);
+  await createClass(page, 'Math');
+  await becomeStudentAndJoin(page);
+  const tabs = page.locator('#studentClassTabs .ctab');
+  await expect(tabs.first()).toContainText('Join class');
+  await expect(tabs.nth(1)).toContainText('Math');
+  await expect(page.locator('[data-student-tab="practice"]')).toHaveCount(0);
+  await expect(page.locator('[data-student-tab="market"]')).toHaveCount(0);
+  await expect(page.locator('[data-student-tab="assignments"]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('class icon: the teacher picks one (shortlist or search) and it shows for teacher and students', async ({ page }) => {
+  const errors = await openApp(page);
+  await createClass(page, 'Science');
+  await page.click('#gear');
+  await page.click('#si');
+  await expect(page.locator('#ipGrid [data-icon="bxs-flask"]')).toBeVisible();
+  await page.fill('#ipSearch', 'planet');
+  await expect(page.locator('#ipGrid [data-icon="bxs-planet"]')).toBeVisible();
+  await page.click('#ipGrid [data-icon="bxs-planet"]');
+  await expect(page.locator('#modal')).toContainText('Teacher settings');      // back to settings
+  expect(await page.evaluate(() => classes[0].settings.icon)).toBe('bxs-planet');
+  await expect(page.locator('#classView .ctop h1 i.bxs-planet')).toBeVisible();
+  await page.evaluate(() => closeModal());
+  await becomeStudentAndJoin(page);
+  await expect(page.locator('#studentClassTabs .ctab i.bxs-planet')).toBeVisible();
   expect(errors).toEqual([]);
 });
