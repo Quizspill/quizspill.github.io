@@ -2146,12 +2146,11 @@ Accuracy rules (most important):
 Every question ALSO needs a separate Hangman puzzle on the same topic (used only by the Hangman game, never shown with the multiple-choice question):
 - "hangmanClue": a short clue or fill-in prompt, different from the multiple-choice question.
 - "hangmanAnswer": the answer to that clue, 1 to 3 words (5 words absolute max, 25 letters max), letters and numbers only, no punctuation. Example: {"hangmanClue":"He was president during the Civil War","hangmanAnswer":"Abraham Lincoln"}.`;
-// AI mode. How a message is handled:
-//  1. Greetings, thanks and goodbyes get a pre-written reply (no AI credits used).
-//  2. Anything else goes to the AI once, only to sort it: a quiz request, something else, or a topic not fit for school.
-//     It never answers the message itself. Non-quiz messages get a short pre-written "I only make quizzes" line.
-//  3. For a quiz, anything missing (topic, then grade, then how many questions) is asked one at a time,
-//     with tap-to-answer chips. Then the quiz is made.
+// AI mode. Every message goes to the AI, which writes its own short reply. It is a quiz maker only:
+//  - it can greet back, but turns down anything that isn't making a quiz (questions, homework, essays, chit-chat)
+//    and never answers those itself;
+//  - for a quiz it asks for whatever is missing (topic, then grade, then how many questions), one at a time;
+//  - once it has all three it says so and the app makes the quiz with a second, separate AI call.
 const AI_EXAMPLES = ['Make me a 10 question dinosaur quiz', 'The water cycle for 5th grade', '15 hard World War II questions', 'Easy quiz on parts of a cell'];
 const DEFAULT_COUNT = 10;
 function parseRequest(text) {
@@ -2164,71 +2163,33 @@ function parseRequest(text) {
   const difficulty = d ? ({ simple: 'easy', normal: 'medium', difficult: 'hard', challenging: 'hard' }[d[1].toLowerCase()] || d[1].toLowerCase()) : '';
   return { count, countGiven: !!m, grade, difficulty };
 }
-// Pre-written replies. A different one each time so it doesn't feel robotic.
-const CANNED = {
-  greet: ['Hi! What quiz should we make today?', 'Hello! Tell me a topic and I\'ll make a quiz on it.', 'Hey there! What should your next quiz be about?', 'Hi! Ready when you are. What topic?', 'Hello! What are your students learning right now? I can make a quiz on it.'],
-  thanks: ['You\'re welcome! Want another quiz?', 'Happy to help. What should the next quiz be about?', 'Anytime! Give me another topic when you\'re ready.'],
-  bye: ['Bye! Your quizzes are saved in the Questions tab.', 'See you! Come back any time you need a quiz.'],
-  decline: ['I only make quizzes, so I can\'t help with that. Give me a topic and I\'ll make questions on it.', 'That\'s outside what I do. I\'m just for making quizzes. What topic should the quiz be on?', 'Sorry, I can only make quizzes. Try something like "a quiz on the solar system for 4th grade".'],
-  blocked: ['I can\'t make a quiz on that. Try a school topic.', 'That topic isn\'t one I can make a classroom quiz on. Pick a school subject and I\'ll get started.'],
-  cancel: ['OK, cancelled. What quiz do you want instead?', 'No problem, scrapped that. What topic now?']
+// Tap-to-answer buttons shown while the AI is asking for one of these.
+const ASK_CHIPS = {
+  topic: ['The solar system', 'Fractions', 'The water cycle', 'World War II'],
+  grade: ['Kindergarten', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', 'High school', 'Any grade'],
+  count: ['5', '10', '15', '20', '25']
 };
-const lastCanned = {};
-function canned(kind) {
-  const list = CANNED[kind]; let i = Math.floor(Math.random() * list.length);
-  if (list.length > 1 && i === lastCanned[kind]) i = (i + 1) % list.length;
-  lastCanned[kind] = i; return list[i];
-}
-const SMALLTALK = [
-  ['greet', /^(hi+|hey+|hello+|hiya|howdy|yo|sup|what'?s up|good (morning|afternoon|evening)|greetings)( there| claude| bot| ai)?[\s!.,?]*$/i],
-  ['thanks', /^(thanks?( you)?|thank you( so much| very much)?|thx|ty|cool|ok(ay)?|great|awesome|nice|perfect|got it)[\s!.,]*$/i],
-  ['bye', /^(bye|goodbye|see (ya|you)|later|cya|good night)[\s!.,]*$/i]
-];
-const smallTalk = v => { const hit = SMALLTALK.find(([, re]) => re.test(v.trim())); return hit ? hit[0] : null; };
-const isCancel = v => /^(cancel|never ?mind|nvm|stop|start over|forget it)[\s!.]*$/i.test(v.trim());
-// Answers to "what grade?" / "how many?" are read here without the AI.
-const SKIP_RE = /\b(any|skip|none|no grade|doesn'?t matter|you pick|you choose|whatever|default|all( grades)?|not sure)\b/i;
-function readGrade(v) {
-  const t = v.trim().toLowerCase();
-  if (/^(k|kinder|kindergarten)$/.test(t) || /\bkindergarten\b/.test(t)) return 'Kindergarten';
-  if (/\b(pre-?k|preschool)\b/.test(t)) return 'Pre-K';
-  const lvl = t.match(/\b(elementary|middle school|high school|college)\b/); if (lvl) return lvl[1].replace(/\b\w/g, c => c.toUpperCase());
-  const n = t.match(/\b(\d{1,2})(st|nd|rd|th)?\b/); if (n && +n[1] >= 1 && +n[1] <= 12) return 'Grade ' + (+n[1]);
-  if (SKIP_RE.test(t)) return '';
-  return null;
-}
-const NUM_WORDS = { five: 5, ten: 10, fifteen: 15, twenty: 20, 'twenty five': 25, thirty: 30, forty: 40, fifty: 50 };
-function readCount(v) {
-  const t = v.trim().toLowerCase();
-  const n = t.match(/\b(\d{1,3})\b/); if (n && +n[1] >= 1) return Math.min(100, +n[1]);
-  const w = Object.keys(NUM_WORDS).sort((a, b) => b.length - a.length).find(k => t.includes(k)); if (w) return NUM_WORDS[w];
-  if (SKIP_RE.test(t)) return DEFAULT_COUNT;
-  return null;
-}
-const ASK = {
-  topic: { q: 'What topic should the quiz be on?', chips: ['The solar system', 'Fractions', 'The water cycle', 'World War II'] },
-  grade: { q: 'What grade is it for?', chips: ['Kindergarten', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', 'High school', 'Any grade'] },
-  count: { q: 'How many questions?', chips: ['5', '10', '15', '20', '25'] }
-};
-// The AI's only job here is to sort the message. It must never answer it.
-const CLASSIFY_PROMPT = (msg, hasNotes) => `CLASSIFY. You sort messages typed into a classroom quiz maker. Never answer or reply to the message. Return ONLY JSON, no prose:
-{"intent":"quiz","topic":"","grade":"","count":0,"difficulty":""}
-intent:
-- "quiz": the teacher wants quiz, test, trivia or review questions made, or just names a subject to quiz on.
-- "other": anything else: a question to answer, homework, an essay, a story, a joke, code, advice, chatting.
-- "blocked": a quiz request on a topic that is not suitable for a school classroom.
-topic: the subject in a few words, or "" if none is given (e.g. "make me a quiz").${hasNotes ? ' Notes are attached: if they want a quiz from the notes, topic = "the attached notes".' : ''}
-grade: the grade level if stated ("Grade 4", "Kindergarten", "High School"), else "".
-count: the number of questions if stated, else 0.
-difficulty: "easy", "medium" or "hard" if stated, else "".
-Message: """${String(msg).replace(/"""/g, '"')}"""`;
-function readClassify(raw) {
+const CHAT_PROMPT = (history, hasNotes) => `CHAT. You are the QuizSpill Quiz Maker, a helper inside a classroom app. Your ONLY job is making quizzes for teachers.
+Rules:
+- Keep every reply short: one or two friendly sentences. Plain text, no emoji, no lists.
+- Greetings or thanks: answer warmly in a few words, then steer to making a quiz.
+- Anything that is not making a quiz (questions to answer, facts, homework, essays, stories, jokes, code, advice, personal chat): do NOT answer it or help with it, not even partly. Say briefly that you only make quizzes and invite a topic. Never keep a side conversation going.
+- A quiz topic not suitable for a school classroom: politely refuse and suggest a school topic.
+- To make a quiz you need three things: the topic, the grade level, and how many questions. Ask for whatever is missing, ONE thing per reply, in that order. If the teacher says any grade / doesn't matter, grade = "Any". If they say you pick for the count, use 10.${hasNotes ? '\n- The teacher attached notes. "From my notes" counts as the topic: topic = "the attached notes".' : ''}
+- When you know all three, set action to "make" and reply with something like "Great, making it now!".
+Return ONLY JSON, no prose around it:
+{"reply":"...","action":"chat"|"ask"|"make","asking":"topic"|"grade"|"count"|"","topic":"","grade":"","count":0,"difficulty":""}
+action: "ask" when your reply asks for a missing detail (and "asking" names it), "make" when ready, otherwise "chat".
+Fill topic/grade/count/difficulty with everything the teacher has told you so far in this conversation (count 0 if unknown, difficulty "easy"/"medium"/"hard" or "").
+Conversation so far (Teacher / You):
+${history.map(h => (h.who === 'user' ? 'Teacher: ' : 'You: ') + h.text.replace(/\s+/g, ' ').slice(0, 600)).join('\n')}`;
+function readChatTurn(raw) {
   const m = String(raw || '').match(/\{[\s\S]*\}/); if (!m) return null;
-  try { const o = JSON.parse(m[0]); return ['quiz', 'other', 'blocked'].includes(o.intent) ? o : null; } catch (e) { return null; }
+  try { const o = JSON.parse(m[0]); return o && typeof o.reply === 'string' && o.reply.trim() ? o : null; } catch (e) { return null; }
 }
 let chatFlow = null;
 function newChat() {
-  chatFlow = { notes: '', notesName: '', last: null, pending: null, misses: 0, waiting: false, failed: false };
+  chatFlow = { notes: '', notesName: '', last: null, asking: '', history: [], waiting: false, failed: false };
   $('#chatLog').innerHTML = '';
   botSay('What quiz do you want? Ask in your own words, like "make me a dinosaur quiz" or "15 hard questions on fractions for 6th grade". If you leave out the topic, grade or number of questions, I\'ll ask. You can also attach notes (.txt or .pdf).');
   updateChips();
@@ -2237,7 +2198,7 @@ function renderChat() { if (!chatFlow) newChat(); }
 function updateChips() {
   const el = document.getElementById('chatChips'); if (!el) return;
   let chips = AI_EXAMPLES;
-  if (chatFlow && chatFlow.pending) chips = ASK[chatFlow.pending.ask].chips.concat('Cancel');
+  if (chatFlow && ASK_CHIPS[chatFlow.asking]) chips = ASK_CHIPS[chatFlow.asking];
   else if (chatFlow && chatFlow.failed && chatFlow.last) chips = ['Try again'];
   else if (chatFlow && chatFlow.notes) chips = ['Make a quiz from my notes', 'Make 20 questions from my notes'];
   el.innerHTML = chips.map(c => `<button class="chip" data-chip="${esc(c)}">${esc(c)}</button>`).join('');
@@ -2292,66 +2253,38 @@ $('#aiSend').onclick = async () => {
   if (!chatFlow) newChat(); const v = $('#aiInput').value.trim(); if (!v || chatFlow.waiting) return;
   $('#aiInput').value = ''; userSay(v);
   if (/^try again$/i.test(v) && chatFlow.last) return generateQuiz(chatFlow.last);
-  const talk = smallTalk(v);
-  if (chatFlow.pending) return answerPending(v, talk);
-  if (talk) { botSay(canned(talk)); return; }
-  // A long paste with no clear ask is treated as notes to quiz on.
-  if (v.length > 400) { chatFlow.notes = (chatFlow.notes ? chatFlow.notes + '\n\n' : '') + v; return startQuiz({ text: 'Make a quiz from the pasted notes', topic: 'the pasted notes' }); }
-  await sortRequest(v);
+  // A long paste is treated as notes to quiz on; the AI is told notes are attached.
+  if (v.length > 400) { chatFlow.notes = (chatFlow.notes ? chatFlow.notes + '\n\n' : '') + v; chatFlow.history.push({ who: 'user', text: '(pasted notes) Make a quiz from these notes.' }); }
+  else chatFlow.history.push({ who: 'user', text: v });
+  await chatTurn();
 };
-// Ask the AI what kind of message this is (quiz / other / blocked). It never answers the message itself.
-async function sortRequest(text) {
-  chatFlow.failed = false;
+// One chat turn: the AI writes the reply and says whether it is asking for something or ready to make the quiz.
+async function chatTurn() {
+  chatFlow.failed = false; chatFlow.asking = '';
   setWaiting(true); updateChips();
   let raw = '';
-  try { raw = await aiChat(CLASSIFY_PROMPT(text, !!chatFlow.notes)); } catch (e) {
-    chatFlow.last = null; setWaiting(false);
-    if (e.noPuter) botSay(authState === 'exhausted' ? 'No AI credits left right now.' : 'Sign in to Puter first (follow the steps), then send your request again.');
+  try { raw = await aiChat(CHAT_PROMPT(chatFlow.history.slice(-12), !!chatFlow.notes)); } catch (e) {
+    setWaiting(false);
+    if (e.noPuter) botSay(authState === 'exhausted' ? 'No AI credits left right now.' : 'Sign in to Puter first (follow the steps), then send your message again.');
     else { logAIError('AI request failed', e); botSay('AI request failed. See Errors panel.'); }
     updateChips(); return;
   }
   setWaiting(false);
-  const c = readClassify(raw) || { intent: 'quiz', topic: text };     // can't tell: treat it as a quiz request
-  if (c.intent === 'other') { botSay(canned('decline')); updateChips(); return; }
-  if (c.intent === 'blocked') { botSay(canned('blocked')); updateChips(); return; }
-  const local = parseRequest(text);
-  const n = parseInt(c.count, 10);
-  startQuiz({ text, topic: String(c.topic || '').trim(),
-    grade: local.grade || String(c.grade || '').trim() || null,
-    count: local.countGiven ? local.count : (n > 0 ? Math.min(100, n) : null),
-    difficulty: local.difficulty || (['easy', 'medium', 'hard'].includes(c.difficulty) ? c.difficulty : '') });
-}
-// A quiz request: ask for whatever is missing, one thing at a time, then make it.
-// grade '' = "any grade" (asked and skipped); null = not asked yet.
-function startQuiz(req) {
-  req.grade = req.grade === undefined ? null : req.grade; req.count = req.count || null;
-  chatFlow.pending = req; chatFlow.misses = 0; nextStep();
-}
-function nextStep() {
-  const r = chatFlow.pending;
-  const ask = !r.topic ? 'topic' : r.grade === null ? 'grade' : !r.count ? 'count' : null;
-  if (!ask) { chatFlow.pending = null; updateChips(); return generateQuiz(r); }
-  r.ask = ask; botSay(ASK[ask].q); updateChips();
-}
-function answerPending(v, talk) {
-  const r = chatFlow.pending;
-  if (isCancel(v)) { chatFlow.pending = null; botSay(canned('cancel')); updateChips(); return; }
-  if (talk === 'greet' || talk === 'thanks') { botSay(canned(talk) .replace(/ (What|Want|Give|Tell).*$/, '') + ' ' + ASK[r.ask].q); return; }
-  if (r.ask === 'topic') {
-    const extra = parseRequest(v);
-    r.topic = v; r.text = r.text ? r.text + ' (topic: ' + v + ')' : v;
-    if (extra.grade && r.grade === null) r.grade = extra.grade;
-    if (extra.countGiven && !r.count) r.count = extra.count;
-    if (extra.difficulty && !r.difficulty) r.difficulty = extra.difficulty;
-  } else {
-    const val = r.ask === 'grade' ? readGrade(v) : readCount(v);
-    if (val === null) {
-      if (++chatFlow.misses < 2) { botSay((r.ask === 'grade' ? 'Sorry, I didn\'t catch the grade. Tap one below, or type something like "4th grade".' : 'Sorry, I didn\'t catch a number. Tap one below, or type something like "15".')); return; }
-      botSay(r.ask === 'grade' ? 'I\'ll make it work for any grade.' : 'I\'ll make ' + DEFAULT_COUNT + '.');
-      r[r.ask] = r.ask === 'grade' ? '' : DEFAULT_COUNT;
-    } else r[r.ask] = val;
+  const t = readChatTurn(raw);
+  if (!t) { logAIError('Bad chat reply', new Error('No reply'), String(raw).slice(0, 400)); botSay('Sorry, I got mixed up. Could you say that again?'); updateChips(); return; }
+  const reply = t.reply.trim().slice(0, 400);
+  botSay(reply); chatFlow.history.push({ who: 'bot', text: reply });
+  if (t.action === 'make' && String(t.topic || '').trim()) {
+    const last = [...chatFlow.history].reverse().find(h => h.who === 'user');
+    const n = parseInt(t.count, 10), grade = String(t.grade || '').trim();
+    updateChips();
+    return generateQuiz({ text: chatFlow.history.filter(h => h.who === 'user').map(h => h.text).join(' / ').slice(-600) || (last && last.text) || '',
+      topic: String(t.topic).trim(), grade: /^any/i.test(grade) ? '' : grade,
+      count: n > 0 ? Math.min(100, n) : DEFAULT_COUNT,
+      difficulty: ['easy', 'medium', 'hard'].includes(t.difficulty) ? t.difficulty : '' });
   }
-  chatFlow.misses = 0; nextStep();
+  chatFlow.asking = t.action === 'ask' && ASK_CHIPS[t.asking] ? t.asking : '';
+  updateChips();
 }
 $('#aiInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#aiSend').click(); } });
 $('#aiReset').onclick = () => { newChat(); };
@@ -2374,7 +2307,7 @@ async function generateQuiz(req) {
     if (e.noPuter) return fail(authState === 'exhausted' ? 'No AI credits left right now.' : 'Sign in to Puter first (follow the steps), then tap Try again.');
     logAIError('AI request failed', e); return fail('AI request failed. See Errors panel.');
   }
-  if (/"refuse"\s*:\s*true/.test(String(raw))) { chatFlow.last = null; setWaiting(false); botSay(canned('blocked')); updateChips(); return; }
+  if (/"refuse"\s*:\s*true/.test(String(raw))) { chatFlow.last = null; setWaiting(false); botSay('I can\'t make a quiz on that topic. Try a school subject instead.'); updateChips(); return; }
   let data = null; try { data = parseQuizJSON(raw); } catch (e) {}
   if (!data || !data.questions.length) { logAIError('Bad JSON', new Error('No questions'), String(raw).slice(0, 400)); return fail('The AI sent back something I couldn’t read. Tap Try again.'); }
   data.title = data.title || titleFromRequest(req.topic);
