@@ -117,6 +117,17 @@ test('Castle Defense replaced Connect 4 in the games list; old Connect 4 results
   expect(errors).toEqual([]);
 });
 
+test('Platformer replaced Tetris in the games list; old Tetris results keep their name', async ({ page }) => {
+  const errors = await openApp(page);
+  const ids = await page.evaluate(() => GAMES.map(g => g.id));
+  expect(ids).toContain('platformer');
+  expect(ids).not.toContain('tetris');
+  expect(await page.evaluate(() => gameName('tetris'))).toBe('Tetris');
+  await page.evaluate(() => openGame('tetris', qsets.find(x => x.id === 'qs_preset')));    // an old assignment
+  await expect(page.locator('#battleFrame')).toHaveAttribute('src', /games\/platformer\.html/);
+  expect(errors).toEqual([]);
+});
+
 test('a crash shows the friendly message, not a red debug bar', async ({ page }) => {
   await openApp(page);
   await page.route('**/boom.js', r => r.fulfill({ contentType: 'text/javascript', body: "setTimeout(function(){ throw new Error('boom') }, 0)" }));
@@ -135,7 +146,7 @@ test('student reviews mistakes and a right answer in a review game clears one', 
   await page.click('[data-student-tab="mistakes"]');
   await expect(page.locator('.mk-item')).toHaveCount(2);
   await page.click('#mkPractice');
-  await page.click('#modal [data-g="tetris"]');
+  await page.click('#modal [data-g="platformer"]');
   await expect(page.locator('#battleWrap')).toHaveClass(/show/);
   const quizId = await page.evaluate(() => gameRun.quizId);
   expect(quizId).toMatch(/^review:/);

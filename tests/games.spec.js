@@ -1,7 +1,7 @@
 // The pixel-art look shared by the games (games/pixel.js). Each game is opened on its own page.
 const { test, expect } = require('@playwright/test');
 
-const PIXEL_GAMES = ['tetris', 'checkers', 'bubble', 'asteroids', 'towerdefense'];   // more join as they are converted
+const PIXEL_GAMES = ['platformer', 'checkers', 'bubble', 'asteroids', 'towerdefense'];   // more join as they are converted
 
 async function openGame(page, id) {
   const errors = [];
@@ -22,22 +22,107 @@ for (const id of PIXEL_GAMES) {
   });
 }
 
-test('tetris draws on a small, chunky pixel grid', async ({ page }) => {
-  await openGame(page, 'tetris');
-  const { w, h } = await page.evaluate(() => ({ w: document.getElementById('board').width, h: document.getElementById('board').height }));
-  expect([w, h]).toEqual([80, 160]);
+test('platformer draws on a small, chunky pixel screen', async ({ page }) => {
+  await openGame(page, 'platformer');
+  const [w, h] = await page.evaluate(() => [document.getElementById('cv').width, document.getElementById('cv').height]);
+  expect(w).toBeLessThanOrEqual(320); expect(h).toBeLessThanOrEqual(224);   // 320 x 180, or 200 wide on an upright phone
 });
 
 test('the quiz question pop-up keeps the normal, easy-to-read font', async ({ page }) => {
-  const errors = await openGame(page, 'tetris');
-  for (let i = 0; i < 13 && !(await page.locator('.quiz-box').count()); i++) {   // drop pieces until ammo runs out,
-    for (let k = 0; k < i % 4 * 2; k++) await page.keyboard.press(i % 2 ? 'ArrowLeft' : 'ArrowRight');   // spread out so the stack doesn't top out
-    await page.keyboard.press(' ');
-    await page.waitForTimeout(30);
-  }
+  const errors = await openGame(page, 'platformer');
+  await page.click('#playBtn');
+  await page.evaluate(() => { const w = __plat.world(), c = w.ents.find(e => e.k === 'cp'); w.p.x = c.x; w.p.y = c.y + 16 - 24; });   // walk into the checkpoint
   await expect(page.locator('.quiz-box')).toBeVisible();
   expect(await page.locator('.quiz-box').evaluate(el => getComputedStyle(el).fontFamily)).not.toContain('Press Start');
   expect(await page.locator('.hud').evaluate(el => getComputedStyle(el).fontFamily)).toContain('Press Start');
+  expect(errors).toEqual([]);
+});
+
+// ---- Platformer ----
+const platLoad = async page => { await page.addScriptTag({ url: '/games/platformer-engine.js' }); await page.addScriptTag({ url: '/games/platformer-levels.js' }); };
+
+test('platformer: 10 levels, all rows the same width, each with a start, a finish and a checkpoint', async ({ page }) => {
+  await page.goto('/games/platformer.html');
+  const info = await page.evaluate(() => PLAT_LEVELS.map(L => ({ w: new Set(L.map.map(r => r.length)).size, s: L.map.join('').split('S').length - 1, e: L.map.join('').split('E').length - 1, c: L.map.join('').includes('C') })));
+  expect(info).toHaveLength(10);
+  for (const l of info) expect(l).toEqual({ w: 1, s: 1, e: 1, c: true });
+});
+
+test('platformer: running right and jumping moves the player; walking into spikes costs a heart', async ({ page }) => {
+  const errors = await openGame(page, 'platformer');
+  await page.click('#playBtn');
+  await page.waitForTimeout(500);
+  const x0 = await page.evaluate(() => __plat.world().p.x);
+  await page.keyboard.down('ArrowRight'); await page.waitForTimeout(400); await page.keyboard.press('ArrowUp'); await page.waitForTimeout(300);
+  await page.keyboard.up('ArrowRight');
+  expect(await page.evaluate(() => __plat.world().p.x)).toBeGreaterThan(x0 + 20);
+  await page.evaluate(() => { const w = __plat.world(), s = w.ents.find(e => e.k === 'spike'); w.p.x = s.x; w.p.y = s.y + 16 - 24; w.p.vy = 0; });
+  await expect.poll(() => page.evaluate(() => __plat.state().hearts)).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test('platformer: losing every heart asks a question; a right answer refills hearts', async ({ page }) => {
+  const errors = await openGame(page, 'platformer');
+  await page.click('#playBtn');
+  for (let i = 0; i < 3; i++) {
+    await page.waitForFunction(() => !__plat.world().p.dead);
+    await page.waitForTimeout(400);
+    await page.evaluate(() => { const w = __plat.world(); w.p.y = w.H * 16 + 40; });   // fall off the level
+    await expect.poll(() => page.evaluate(() => __plat.state().hearts)).toBe(2 - i);
+  }
+  await expect(page.locator('.quiz-box h3')).toContainText('Out of hearts');
+  await page.click('.quiz-box .opt[data-opt="1"]');   // the built-in test questions: B is right
+  await page.click('.quiz-box .btn');
+  expect(await page.evaluate(() => __plat.state().hearts)).toBe(3);
+  expect(errors).toEqual([]);
+});
+
+test('platformer: finishing a level asks a question that unlocks the next one, and it is remembered', async ({ page }) => {
+  const errors = await openGame(page, 'platformer');
+  await expect(page.locator('#lvGrid button[data-lv="2"]')).toHaveClass(/lock/);
+  await page.click('#playBtn');
+  await page.evaluate(() => { const w = __plat.world(), e = w.ents.find(x => x.k === 'end'); w.p.x = e.x; w.p.y = e.y + 16 - 24; });
+  await expect(page.locator('#clear')).toBeVisible();
+  await expect(page.locator('#clTitle')).toContainText('Level 1 clear');
+  await page.click('#clBtns button');
+  await page.click('.quiz-box .opt[data-opt="0"]');   // wrong: a strike, and another try
+  await page.click('.quiz-box .btn');
+  await expect(page.locator('#clTitle')).toContainText('Not quite');
+  expect(await page.evaluate(() => __plat.state().strikes)).toBe(1);
+  await page.click('#clBtns button');
+  await page.click('.quiz-box .opt[data-opt="1"]');
+  await page.click('.quiz-box .btn');
+  await expect(page.locator('#clTitle')).toContainText('Level 2 unlocked');
+  await page.reload();
+  await expect(page.locator('#lvGrid button[data-lv="2"]')).not.toHaveClass(/lock/);
+  await expect(page.locator('#lvGrid button[data-lv="3"]')).toHaveClass(/lock/);
+  expect(errors).toEqual([]);
+});
+
+test('platformer: characters unlock by beating levels 3, 6 and 9', async ({ page }) => {
+  const errors = await openGame(page, 'platformer');
+  await expect(page.locator('#chGrid button.lock')).toHaveCount(3);
+  await page.evaluate(() => localStorage.setItem('quizspill-platformer', JSON.stringify({ unlocked: 7, beaten: 6, pick: 'frog' })));
+  await page.reload();
+  await expect(page.locator('#chGrid button.lock')).toHaveCount(1);
+  await page.click('#chGrid [data-char="mask"]');
+  await expect(page.locator('#chGrid [data-char="mask"]')).toHaveClass(/on/);
+  await page.click('#chGrid [data-char="virtual"]');                                  // still locked
+  await expect(page.locator('#chGrid [data-char="virtual"]')).not.toHaveClass(/on/);
+  expect(errors).toEqual([]);
+});
+
+test('platformer: three wrong answers end the game and report it to the app', async ({ page }) => {
+  const errors = await openGame(page, 'platformer');
+  await page.click('#playBtn');
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(i => { const w = __plat.world(), c = w.ents.filter(e => e.k === 'cp')[0]; c.on = false; w.p.x = c.x; w.p.y = c.y + 16 - 24; }, i);
+    await page.click('.quiz-box .opt[data-opt="0"]');
+    await page.click('.quiz-box .btn');
+  }
+  await expect(page.locator('.kit-end')).toContainText('Game over');
+  await page.click('.kit-end .btn');
+  await expect(page.locator('#menu')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
