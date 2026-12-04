@@ -915,14 +915,15 @@ function paintBottomBar() {               // phone-only tab bar (CSS shows it on
   const bar = $('#bottomBar'); if (!bar) return;
   const items = uiMode === 'teacher'
     ? [['classes', 'bxs-graduation', 'Classes'], ['ai', 'bxs-bot', 'Quiz Maker'], ['questions', 'bx-list-check', 'Questions'], ['analytics', 'bxs-doughnut-chart', 'Analytics'], ['account', 'bxs-user-circle', 'Account']]
-    : [['classes', 'bxs-graduation', 'My classes'], ['account', 'bxs-user-circle', 'Account']];
-  const on = uiMode === 'teacher' ? nav : 'classes';
-  bar.innerHTML = items.map(([id, ic, label]) => `<button data-bb="${id}" class="${id === on ? 'on' : ''}"><i class='bx ${ic}'></i><span>${label}</span></button>`).join('');
+    : studentNavItems().map(it => [it.id, it.icon, it.id === '__join' ? 'Join' : it.label]).concat([['account', 'bxs-user-circle', 'Account']]);
+  const on = uiMode === 'teacher' ? nav : studentNavActive();
+  bar.classList.toggle('many', items.length > 5);           // lots of classes: the bar scrolls sideways
+  bar.innerHTML = items.map(([id, ic, label]) => `<button data-bb="${esc(id)}" class="${id === on ? 'on' : ''}"><i class='bx ${ic}'></i><span>${esc(label)}</span></button>`).join('');
 }
 $('#bottomBar').addEventListener('click', e => {
   const b = e.target.closest('[data-bb]'); if (!b) return;
   if (b.dataset.bb === 'account') return openProfile();
-  if (uiMode === 'teacher') goNav(b.dataset.bb); else route();
+  if (uiMode === 'teacher') goNav(b.dataset.bb); else openStudentNav(b.dataset.bb);
 });
 document.querySelectorAll('#sidebar .teacher-menu li').forEach(li => {
   const a = li.querySelector('a'); if (!a) return;
@@ -1058,19 +1059,29 @@ window.addEventListener('message', e => {
   recordScore(studentSession.classId, d.game || 'unknown', d.quizId || 'preset', !!d.won, d.score, d.answers || []);
 });
 
+// Student side menu (and the phone's bottom bar): "Join class" first, then one item per joined class.
+// The old row of class pills above the page is no longer shown.
+function studentNavItems() {
+  return [{ id: '__join', icon: 'bx-plus', label: 'Join class' }].concat(joinedIds.map(id => {
+    const c = classes.find(x => x.id === id); return { id, icon: classIcon(c), label: c ? c.name : 'Class unavailable' }; }));
+}
+function studentNavActive() { return studentJoinOpen || !studentSession ? '__join' : studentSession.classId; }
+function openStudentNav(id) {
+  if (devOpen) setDev(false);
+  if (id === '__join') studentJoinOpen = true; else { openStudentClass(id); cloudWatchStudent(); }
+  route(); scrollTo(0, 0);
+}
 function renderStudentTabs() {
-  const box = $('#studentClassTabs'); if (!box) return;
-  box.hidden = !joinedIds.length;
-  if (!joinedIds.length) return;
-  const active = studentJoinOpen || !studentSession ? '__join' : studentSession.classId;
-  box.innerHTML = `<button class="ctab add ${active === '__join' ? 'on' : ''}" data-class-tab="__join"><i class='bx bx-plus'></i>Join class</button>`
-    + joinedIds.map(id => { const c = classes.find(x => x.id === id);
-      return `<button class="ctab ${active === id ? 'on' : ''}" data-class-tab="${esc(id)}"><i class='bx ${classIcon(c)}'></i>${esc(c ? c.name : 'Class unavailable')}</button>`; }).join('');
-  box.querySelectorAll('[data-class-tab]').forEach(b => { b.onclick = () => {
-    if (devOpen) setDev(false);
-    if (b.dataset.classTab === '__join') studentJoinOpen = true; else { openStudentClass(b.dataset.classTab); cloudWatchStudent(); }
-    route();
-  }; });
+  const box = $('#studentClassTabs'); if (box) box.hidden = true;
+  const ul = $('#studentNav'); if (!ul) return;
+  ul.querySelectorAll('li.sn-item').forEach(li => li.remove());
+  const leave = $('#studentLeaveBtn').closest('li'), on = studentNavActive();
+  studentNavItems().forEach(it => {
+    const li = document.createElement('li'); li.className = 'sn-item' + (it.id === on ? ' active' : ''); li.dataset.studentNav = it.id;
+    li.innerHTML = `<a href="#" title="${esc(it.label)}"><i class='bx ${it.icon} bx-sm'></i><span class="text">${esc(it.label)}</span></a>`;
+    li.querySelector('a').onclick = e => { e.preventDefault(); openStudentNav(it.id); };
+    ul.insertBefore(li, leave);
+  });
 }
 
 function finishGameRun() { // closing a game before the end still saves the questions answered so far
@@ -2517,7 +2528,7 @@ function studentTourSteps() {
     wait: () => joinedIds.length > 0 && !!studentSession && !studentJoinOpen });
   steps.push(
     { title: 'Welcome to QuizSpill!', text: 'Here’s a quick look around. Tap <b>Next</b> to move along, or <b>Skip tour</b> any time.', before: () => { studentJoinOpen = false; studentTab = 'home'; route(); } },
-    { sel: '#studentClassTabs', title: 'Your classes', text: 'Every class you join gets its own tab. Tap <b>Join class</b> to add another one.' },
+    { sel: '#studentNav', title: 'Your classes', text: 'Every class you join gets its own tab here. Tap <b>Join class</b> to add another one.' },
     { sel: '#studentClassInner .tabs', title: 'Class pages', text: '<b>Home</b>, your teacher’s <b>posts</b>, <b>assignments</b>, <b>practice</b> games and <b>my scores</b>.' },
     { sel: '#studentTabBody', title: 'Assignments', text: 'Quizzes from your teacher show up here. Tap <b>Play</b> to start one.', before: () => { studentTab = 'assignments'; renderStudentClass(); } },
     { sel: ['.shquick', '#studentTabBody'], title: 'Play and learn', text: 'Every game uses your class’s questions. Run out of ammo or moves? Answer a question to keep going!', before: () => { studentTab = 'home'; renderStudentClass(); } },

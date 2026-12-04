@@ -669,7 +669,8 @@ test('student tabs: Join class comes first, then each class; Practice and Market
   const errors = await openApp(page);
   await createClass(page, 'Math');
   await becomeStudentAndJoin(page);
-  const tabs = page.locator('#studentClassTabs .ctab');
+  await expect(page.locator('#studentClassTabs')).toBeHidden();              // no pill row at the top any more
+  const tabs = page.locator('#studentNav li.sn-item');
   await expect(tabs.first()).toContainText('Join class');
   await expect(tabs.nth(1)).toContainText('Math');
   await expect(page.locator('[data-student-tab="practice"]')).toHaveCount(0);
@@ -678,7 +679,7 @@ test('student tabs: Join class comes first, then each class; Practice and Market
   expect(errors).toEqual([]);
 });
 
-test('class icon: the teacher picks one (shortlist or search) and it shows for teacher and students', async ({ page }) => {
+test('class icon: the teacher picks one (shortlist or search) and it shows for teacher and students', async ({ page, isMobile }) => {
   const errors = await openApp(page);
   await createClass(page, 'Science');
   await page.click('#gear');
@@ -692,6 +693,19 @@ test('class icon: the teacher picks one (shortlist or search) and it shows for t
   await expect(page.locator('#classView .ctop h1 i.bxs-planet')).toBeVisible();
   await page.evaluate(() => closeModal());
   await becomeStudentAndJoin(page);
-  await expect(page.locator('#studentClassTabs .ctab i.bxs-planet')).toBeVisible();
+  await expect(page.locator(isMobile ? '#bottomBar i.bxs-planet' : '#studentNav li.sn-item i.bxs-planet')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('student menu: tapping Join class and a class switches pages (side menu on computers, bottom bar on phones)', async ({ page, isMobile }) => {
+  const errors = await openApp(page);
+  await createClass(page, 'Math');
+  await becomeStudentAndJoin(page);
+  const item = id => isMobile ? page.locator(`#bottomBar [data-bb="${id}"]`) : page.locator(`#studentNav li[data-student-nav="${id}"] a`);
+  await item('__join').click();
+  await expect(page.locator('#joinCodeInput')).toBeVisible();
+  const id = await page.evaluate(() => joinedIds[0]);
+  await item(id).click();
+  await expect(page.locator('[data-student-tab="assignments"]')).toBeVisible();
   expect(errors).toEqual([]);
 });
