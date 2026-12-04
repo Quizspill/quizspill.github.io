@@ -108,10 +108,12 @@
     .forEach(function (n) { img(n, n + '.png'); });
   ['green', 'blue', 'brown', 'pink', 'purple', 'yellow', 'gray'].forEach(function (b) { img('bg-' + b, 'bg-' + b + '.png'); });
   ['apple', 'bananas', 'cherries', 'kiwi', 'melon', 'orange', 'pineapple', 'strawberry'].forEach(function (f) { img('fruit-' + f, 'fruit-' + f + '.png'); });
-  ['ice/terrain', 'ice/bg', 'ice/flake', 'beach/terrain', 'beach/crab-run', 'beach/crab-dead', 'beach/coin', 'beach/coin-fx', 'beach/chest-idle',
-   'beach/chest-open', 'beach/palm', 'beach/bg', 'beach/clouds', 'beach/reflect'].forEach(function (n) { img(n, n + '.png'); });
+  ['ice/terrain', 'ice/flake', 'beach/crab-run', 'beach/crab-dead', 'beach/coin', 'beach/coin-fx', 'beach/chest-idle',
+   'beach/chest-open', 'beach/palm', 'beach/bg', 'beach/clouds', 'beach/reflect', 'beach/sand', 'beach/water-top', 'beach/water', 'beach/islands',
+   'beach/shell', 'beach/starfish', 'ice/clouds', 'ice/mountains-far', 'ice/mountains-near', 'ice/trees-far', 'ice/pine', 'ice/pine-small',
+   'ice/snowman', 'ice/crystal', 'ice/icicles', 'ice/snowbush', 'ice/water-top', 'ice/water'].forEach(function (n) { img(n, n + '.png'); });
   // where each ground style sits (sheet, column and row in tiles). World 2 ice and world 3 beach have their own sheets.
-  var THEME = { grass: ['terrain', 6, 0], orange: ['terrain', 6, 4], pink: ['terrain', 6, 8], ice: ['ice/terrain', 0, 0], beach: ['beach/terrain', 0, 0] };
+  var THEME = { grass: ['terrain', 6, 0], orange: ['terrain', 6, 4], pink: ['terrain', 6, 8], ice: ['ice/terrain', 0, 0], beach: ['beach/sand', 0, 0] };
   var WORLDS = ['World 1', 'Ice World', 'Beach World'];
   function lvName(n) { return Math.ceil(n / 10) + '-' + ((n - 1) % 10 + 1); }       // level 13 shows as 2-3
 
@@ -278,14 +280,18 @@
   function solidAt(x, y) { return x < 0 || x >= world.W || y >= world.H || (y >= 0 && world.solid[y][x] && PLAT_LEVELS[lvN - 1].map[y][x] === '#'); }
   function draw() {
     var L = world ? PLAT_LEVELS[lvN - 1] : PLAT_LEVELS[0], t = world ? world.t : 0;
-    if (L.bg === 'beach') beachSky(t);
+    var c = world ? cam() : { x: 0, y: 0 };
+    if (L.bg === 'beach') beachSky(t, c);
+    else if (L.bg === 'ice') iceSky(t, c);
     else {                                                     // scrolling tiled background
-      var bg = IMG[L.bg === 'ice' ? 'ice/bg' : 'bg-' + L.bg], off = (t * 0.4) % 64;
+      var bg = IMG['bg-' + L.bg], off = (t * 0.4) % 64;
       for (var by = -64; by < VH + 64; by += 64) for (var bx = 0; bx < VW; bx += 64) if (bg.complete) g.drawImage(bg, bx, Math.round(by + off));
     }
     if (!world) return;
-    var c = cam(); g.save(); g.translate(-c.x, -c.y);
+    g.save(); g.translate(-c.x, -c.y);
+    if (L.bg === 'ice' || L.bg === 'beach') water(L.bg, t, c);
     world.ents.forEach(function (e) { if (e.k === 'deco') frame('beach/palm', 64, 64, Math.floor(t / 8), e.x - 24, e.y + 16 - 64); });
+    scenery(L).forEach(function (d) { if (d.x > c.x - 40 && d.x < c.x + VW + 40) { var im = IMG[d.n]; if (im.complete) g.drawImage(im, d.x, d.y); } });
     var tx0 = Math.floor(c.x / T), tx1 = Math.ceil((c.x + VW) / T), ty0 = Math.floor(c.y / T), ty1 = Math.ceil((c.y + VH) / T);
     var th = THEME[L.theme], ter = IMG[th[0]];
     for (var ty = ty0; ty <= ty1 && ty < world.H; ty++) for (var tx = tx0; tx <= tx1 && tx < world.W; tx++) {
@@ -320,14 +326,74 @@
     g.restore();
     if (L.bg === 'ice') snow(t);
   }
-  // beach: warm sky, slow clouds and the sea, drawn behind everything
-  function beachSky(t) {
+  // draw an image strip repeated across the screen, scrolled by the camera times a depth factor
+  function strip(name, k, y, c, drift) {
+    var im = IMG[name]; if (!im.complete || !im.naturalWidth) return;
+    var w = im.naturalWidth, x0 = -(((c.x * k + (drift || 0)) % w) + w) % w;
+    for (var x = Math.round(x0); x < VW; x += w) g.drawImage(im, x, Math.round(y));
+  }
+  // beach: warm sky, slow clouds, far islands and the sea, drawn behind everything
+  function beachSky(t, c) {
     g.fillStyle = '#ddc6a1'; g.fillRect(0, 0, VW, VH);
-    var bg = IMG['beach/bg'], cl = IMG['beach/clouds'], hy = VH - 128 + 20;
-    if (bg.complete) for (var x = 0; x < VW; x += 384) g.drawImage(bg, x, hy);
-    g.fillStyle = '#92a9ce'; g.fillRect(0, hy + 128, VW, VH);
-    if (cl.complete) { var cx = -((t * 0.15) % 448); g.drawImage(cl, Math.round(cx), hy + 6); g.drawImage(cl, Math.round(cx + 448), hy + 6); }
-    frame('beach/reflect', 170, 10, Math.floor(t / 10), 40, hy + 100);
+    var hy = VH - 176, sea = hy + 86;                       // the pack's picture has its sea line 86px down
+    strip('beach/bg', 0.05, hy, c);
+    strip('beach/clouds', 0.08, sea - 92, c, t * 0.15);
+    g.fillStyle = '#92a9ce'; g.fillRect(0, sea, VW, VH);
+    g.fillStyle = '#f5f1de'; g.fillRect(0, sea, VW, 1);
+    strip('beach/islands', 0.12, sea - 22, c);
+    frame('beach/reflect', 170, 10, Math.floor(t / 10), 40 - Math.round(c.x * 0.12) % 300, sea + 14);
+    frame('beach/reflect', 170, 10, Math.floor(t / 10) + 2, 260 - Math.round(c.x * 0.12) % 300, sea + 30);
+  }
+  // ice: pale sky bands, drifting clouds, two mountain ranges and a far pine forest, each scrolling slower the further back it is
+  function iceSky(t, c) {
+    var bands = ['#b6c9e8', '#c4d4ee', '#d2def2', '#dfe8f6'], gy = VH - 70;
+    for (var i = 0; i < 4; i++) { g.fillStyle = bands[i]; g.fillRect(0, i * gy / 4 | 0, VW, VH); }
+    strip('ice/clouds', 0.04, gy - 150, c, t * 0.12);
+    strip('ice/mountains-far', 0.08, VH - 150, c);
+    strip('ice/mountains-near', 0.16, VH - 110, c);
+    g.fillStyle = '#6c8fb4'; g.fillRect(0, VH - 30, VW, 30);
+    strip('ice/trees-far', 0.3, VH - 64, c);
+  }
+  // water lying in the pits along the bottom of the map; the ground tiles cover it everywhere else
+  function water(kind, t, c) {
+    var top = IMG[kind + '/water-top'], body = IMG[kind + '/water'];
+    if (!top.complete || !body.complete) return;
+    var y = (world.H - 2) * T + 6, x0 = Math.floor(c.x / 96) * 96, f = Math.floor(t / 10) % 4;
+    for (var x = x0; x < c.x + VW + 96; x += 96) {
+      g.drawImage(top, f * 96, 0, 96, 32, x, y, 96, 32);
+      for (var yy = y + 32; yy < world.H * T; yy += 32) g.drawImage(body, x, yy);
+    }
+  }
+  // small scenery picked from the map itself, so the solver-checked levels do not change: pines, snowmen, crystals,
+  // bushes and icicles in the ice world, shells and starfish on the beach. Same spots every time a level loads.
+  var sceneCache = {};
+  function scenery(L) {
+    if (sceneCache[lvN]) return sceneCache[lvN];
+    var out = [], m = L.map, H = m.length, last = -9;
+    function ch(x, y) { return y < 0 || y >= H || x < 0 || x >= m[y].length ? '#' : m[y][x]; }
+    function open(x0, x1, y) { for (var x = x0; x <= x1; x++) if (ch(x, y) !== '.' || ch(x, y + 1) !== '#') return false; return true; }
+    function clear(x0, x1, y) { for (var x = x0; x <= x1; x++) if (ch(x, y) !== '.') return false; return true; }
+    function hash(x, y) { var h = (x * 374761393 + y * 668265263 + lvN * 2246822519) >>> 0; h = ((h ^ (h >>> 13)) * 1274126177) >>> 0; return (h >>> 8) % 100; }
+    for (var y = 1; y < H; y++) for (var x = 0; x < m[y].length; x++) {
+      if (L.bg === 'ice' && ch(x, y) === '#' && ch(x, y + 1) === '.' && y + 1 < H - 2 && hash(x, y + 50) < 40)
+        out.push({ n: 'ice/icicles', x: x * T, y: (y + 1) * T });
+      if (ch(x, y) !== '#' || x - last < 3) continue;
+      var r = hash(x, y), gy = y * T, n = null, w = 0;
+      if (L.bg === 'ice') {
+        if (r < 14 && open(x - 1, x + 1, y - 1) && clear(x - 1, x + 1, y - 2)) { n = 'ice/pine'; w = 32; }
+        else if (r < 24 && open(x - 1, x, y - 1) && clear(x - 1, x, y - 2)) { n = 'ice/pine-small'; w = 24; }
+        else if (r < 28 && open(x - 1, x + 1, y - 1) && clear(x - 1, x + 1, y - 2)) { n = 'ice/snowman'; w = 26; }
+        else if (r < 34 && open(x, x + 1, y - 1)) { n = 'ice/snowbush'; w = 20; }
+        else if (r < 39 && open(x, x + 1, y - 1)) { n = 'ice/crystal'; w = 18; }
+      } else if (L.bg === 'beach') {
+        if (r < 9 && open(x, x, y - 1)) { n = 'beach/shell'; w = 12; }
+        else if (r < 15 && open(x, x, y - 1)) { n = 'beach/starfish'; w = 14; }
+      }
+      if (!n) continue;
+      var h = { 'ice/pine': 48, 'ice/pine-small': 34, 'ice/snowman': 34, 'ice/snowbush': 12, 'ice/crystal': 18, 'beach/shell': 10, 'beach/starfish': 14 }[n];
+      out.push({ n: n, x: x * T + 8 - (w >> 1), y: gy - h + (n === 'beach/shell' || n === 'beach/starfish' ? 1 : 0) }); last = x;
+    }
+    return (sceneCache[lvN] = out);
   }
   // ice: gentle snowfall in front
   var flakes = [];
@@ -387,6 +453,7 @@
   showMenu(); hud();
   // for tests
   window.__plat = { startLevel: startLevel, world: function () { return world; }, save: function () { return save; }, keys: keys,
+                    scenery: function () { return scenery(PLAT_LEVELS[lvN - 1]).reduce(function (a, d) { a[d.n] = (a[d.n] || 0) + 1; return a; }, {}); },
                     state: function () { return { lv: lvN, hearts: hearts, score: score, playing: playing, strikes: K.wrong }; } };
 })();
 </script>

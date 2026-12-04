@@ -84,7 +84,7 @@ test('platformer: finishing a level asks a question that unlocks the next one, a
   await page.click('#playBtn');
   await page.evaluate(() => { const w = __plat.world(), e = w.ents.find(x => x.k === 'end'); w.p.x = e.x; w.p.y = e.y + 16 - 24; });
   await expect(page.locator('#clear')).toBeVisible();
-  await expect(page.locator('#clTitle')).toContainText('Level 1 clear');
+  await expect(page.locator('#clTitle')).toContainText('Level 1-1 clear');
   await page.click('#clBtns button');
   await page.click('.quiz-box .opt[data-opt="0"]');   // wrong: a strike, and another try
   await page.click('.quiz-box .btn');
@@ -93,7 +93,7 @@ test('platformer: finishing a level asks a question that unlocks the next one, a
   await page.click('#clBtns button');
   await page.click('.quiz-box .opt[data-opt="1"]');
   await page.click('.quiz-box .btn');
-  await expect(page.locator('#clTitle')).toContainText('Level 2 unlocked');
+  await expect(page.locator('#clTitle')).toContainText('Level 1-2 unlocked');
   await page.reload();
   await expect(page.locator('#lvGrid button[data-lv="2"]')).not.toHaveClass(/lock/);
   await expect(page.locator('#lvGrid button[data-lv="3"]')).toHaveClass(/lock/);
