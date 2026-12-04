@@ -297,7 +297,7 @@ function dashHtml(c) {
     : 'Students haven\'t played any quizzes yet.';
   const R = 44, C = 2 * Math.PI * R;
   const list = (items, empty) => items.length ? items.slice(0, 3).map(i => `<div class="li"><span>${esc(i.text)}</span><span>${fmt(i.time)}</span></div>`).join('') : `<div class="none">${empty}</div>`;
-  const qsList = qsets.length ? qsets.slice(0, 3).map(q => `<div class="li"><span>${esc(q.title)}</span><span>${q.questions.length} Q</span></div>`).join('') : '<div class="none">No question sets yet. Make one in AI Quiz.</div>';
+  const qsList = qsets.length ? qsets.slice(0, 3).map(q => `<div class="li"><span>${esc(q.title)}</span><span>${q.questions.length} Q</span></div>`).join('') : '<div class="none">No question sets yet. Make one in Quiz Maker.</div>';
   const rosterList = students.length
     ? students.slice(0, 3).map(s => {
         const sc = getStudentScores(c.id, s.id);
@@ -516,7 +516,7 @@ function render() {
     } else {
       body = `<div class="assign-panel">
         <div class="ap-icon"><i class='bx bx-task'></i></div>
-        <div class="ap-info"><b>Assign a quiz</b><small>${qsets.length ? qsets.length + ' question set' + (qsets.length === 1 ? '' : 's') + ' available.' : 'No question sets yet — make one in AI Quiz.'}</small></div>
+        <div class="ap-info"><b>Assign a quiz</b><small>${qsets.length ? qsets.length + ' question set' + (qsets.length === 1 ? '' : 's') + ' available.' : 'No question sets yet — make one in Quiz Maker.'}</small></div>
         <div class="ap-actions">
           <button class="btn" id="assignQuizBtn"><i class='bx bx-plus'></i> Assign quiz</button>
           <button class="btn ghost" id="assignTextBtn"><i class='bx bx-text'></i> Text assignment</button>
@@ -879,7 +879,7 @@ function goNav(v) {                       // teacher: switch page (sidebar or ph
 function paintBottomBar() {               // phone-only tab bar (CSS shows it on small screens)
   const bar = $('#bottomBar'); if (!bar) return;
   const items = uiMode === 'teacher'
-    ? [['classes', 'bxs-graduation', 'Classes'], ['ai', 'bxs-bot', 'AI Quiz'], ['questions', 'bx-list-check', 'Questions'], ['analytics', 'bxs-doughnut-chart', 'Analytics'], ['account', 'bxs-user-circle', 'Account']]
+    ? [['classes', 'bxs-graduation', 'Classes'], ['ai', 'bxs-bot', 'Quiz Maker'], ['questions', 'bx-list-check', 'Questions'], ['analytics', 'bxs-doughnut-chart', 'Analytics'], ['account', 'bxs-user-circle', 'Account']]
     : [['classes', 'bxs-graduation', 'My classes'], ['account', 'bxs-user-circle', 'Account']];
   const on = uiMode === 'teacher' ? nav : 'classes';
   bar.innerHTML = items.map(([id, ic, label]) => `<button data-bb="${id}" class="${id === on ? 'on' : ''}"><i class='bx ${ic}'></i><span>${label}</span></button>`).join('');
@@ -1517,7 +1517,7 @@ const PRESET_QUESTIONS = [
 function renderQuestionSets() {
   const list = $('#qsList');
   if (!qsets.length) {
-    list.innerHTML = `<div class="qb-empty"><i class='bx bx-list-check'></i><h3>No question sets yet</h3><p style="margin:8px 0 16px">Head to the AI Quiz tab and make one — it'll appear here.</p><button class="btn" id="qsEmptyGo">Open AI Quiz</button></div>`;
+    list.innerHTML = `<div class="qb-empty"><i class='bx bx-list-check'></i><h3>No question sets yet</h3><p style="margin:8px 0 16px">Head to the Quiz Maker tab and make one — it'll appear here.</p><button class="btn" id="qsEmptyGo">Open Quiz Maker</button></div>`;
     const b = $('#qsEmptyGo'); if (b) b.onclick = () => goNav('ai');
     return;
   }
@@ -2004,7 +2004,7 @@ async function puterSignIn() {
   showPuterProblem('Almost there', 'Puter signed you in as a guest, and guest accounts can’t use the AI. Choose “Continue with Google” (or create an account) in the Puter window.');
   return false;
 }
-// Step-by-step help shown when a teacher opens AI Quiz without a Puter account.
+// Step-by-step help shown when a teacher opens the AI Question Maker without a Puter account.
 const PUTER_STEPS = [
   { icon: 'bxs-bot', title: 'Turn on the AI quiz maker',
     body: 'QuizSpill uses <b>Puter</b>, a free AI service, to write your quizzes. You need a free Puter account — you only do this once.' },
@@ -2080,14 +2080,9 @@ async function showAICheck() {
   else if (blocked.length) adv.innerHTML = `<b>This network is blocking ${blocked.map(esc).join(' and ')}.</b> Allowing puter.com alone isn't enough. Ask your school's IT to allow <b>puter.com, js.puter.com and api.puter.com</b>, or try a different network.`;
   else { adv.innerHTML = '<b>Everything connects now.</b> You can make quizzes.'; checkPuter(); }
 }
-function openAITab() {                   // AI Quiz page: show the Puter steps only if there's no Puter account yet
+function openAITab() {                   // Quiz Maker page always opens on the two cards (AI or Manual)
   renderChat();
-  setMakerMode(makerMode());
-  checkPuter().then(ok => {
-    if (ok || nav !== 'ai' || tour || makerMode() === 'manual') return;   // Manual mode needs no AI
-    if (authState === 'none') showPuterTutorial();
-    else if (authState === 'failed') showAICheck();            // the AI didn't load: show which address is blocked
-  });
+  showMaker('pick');
 }
 async function puterLogout() {
   if (authState !== 'signed') { toast('Logout only works for a full Puter account.'); return; }
@@ -2211,19 +2206,61 @@ async function generateFromRequest(text) {
   setWaiting(false); updateChips();
 }
 // Manual mode: the teacher writes the questions in the set editor.
-function makerMode() { try { return localStorage.getItem('quizspill_maker_mode') === 'manual' ? 'manual' : 'ai'; } catch (e) { return 'ai'; } }
-function setMakerMode(mode) {
-  const manual = mode === 'manual';
-  try { localStorage.setItem('quizspill_maker_mode', manual ? 'manual' : 'ai'); } catch (e) {}
-  if (manual) closeAuthPopup();
-  $('#modeAI').classList.toggle('on', !manual); $('#modeManual').classList.toggle('on', manual);
-  $('#modeAI').setAttribute('aria-selected', String(!manual)); $('#modeManual').setAttribute('aria-selected', String(manual));
-  $('#manualPanel').hidden = !manual; $('#chatWrap').hidden = manual;
-  $('#aiModeHint').textContent = manual ? 'Write your own questions and answers. No AI needed.' : 'Tell the AI what quiz you want and it makes it. Only generating uses AI credits.';
+// Quiz Maker page: two cards. Both use the same figure (sitting at a laptop, typing, then waving);
+// one is a robot (AI Question Maker), the other a person (Manual Question Maker).
+function makerFigure(kind) {
+  const robot = kind === 'robot';
+  const line = '#3d4656';
+  const body = robot ? '#c3cedb' : '#f2994a';
+  const head = robot
+    ? `<line x1="100" y1="31" x2="100" y2="20" stroke="${line}" stroke-width="2.5"/><circle class="mk-bulb" cx="100" cy="18" r="4" fill="#ff6b6b" stroke="${line}" stroke-width="1.5"/>
+       <circle cx="79" cy="50" r="4.5" fill="#9aa8ba" stroke="${line}" stroke-width="1.5"/><circle cx="121" cy="50" r="4.5" fill="#9aa8ba" stroke="${line}" stroke-width="1.5"/>
+       <rect x="80" y="30" width="40" height="38" rx="11" fill="#dbe3ee" stroke="${line}" stroke-width="2"/>
+       <rect x="85" y="40" width="30" height="15" rx="7.5" fill="#1f2a44"/>
+       <g class="mk-eyes"><rect x="90" y="44.5" width="6" height="7" rx="2" fill="#5ee0ff"/><rect x="104" y="44.5" width="6" height="7" rx="2" fill="#5ee0ff"/></g>
+       <path d="M93 61 Q100 65 107 61" stroke="${line}" stroke-width="2" fill="none" stroke-linecap="round"/>`
+    : `<circle cx="80" cy="51" r="4.5" fill="#e8b26a"/><circle cx="120" cy="51" r="4.5" fill="#e8b26a"/>
+       <circle cx="100" cy="49" r="20" fill="#f1c27d" stroke="${line}" stroke-width="2"/>
+       <path d="M80 47 Q79 27 100 27 Q121 27 120 47 Q115 37 104 36 Q98 41 88 39 Q83 41 80 47Z" fill="#5a3b26" stroke="${line}" stroke-width="2" stroke-linejoin="round"/>
+       <g class="mk-eyes"><ellipse cx="93" cy="50" rx="2.4" ry="3" fill="${line}"/><ellipse cx="107" cy="50" rx="2.4" ry="3" fill="${line}"/></g>
+       <circle cx="88" cy="57" r="2.6" fill="#f4a3a3" opacity=".7"/><circle cx="112" cy="57" r="2.6" fill="#f4a3a3" opacity=".7"/>
+       <path d="M94 58 Q100 63 106 58" stroke="${line}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+  const arm = (x1, y1, x2, y2) => `<line class="mk-sleeve" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="11" stroke-linecap="round"/>`;
+  const hand = (x, y) => `<circle class="mk-handc" cx="${x}" cy="${y}" r="6.5" stroke="${line}" stroke-width="1.5"/>`;
+  return `<svg class="mk-fig mk-${kind}" viewBox="0 0 200 160" role="img" aria-label="${robot ? 'A robot typing on a laptop, then waving' : 'A person typing on a laptop, then waving'}">
+    <circle class="mk-bg" cx="100" cy="84" r="72"/>
+    <g class="mk-bubble"><path d="M22 22 h40 a8 8 0 0 1 8 8 v12 a8 8 0 0 1 -8 8 h-26 l-8 7 v-7 h-6 a8 8 0 0 1 -8 -8 v-12 a8 8 0 0 1 8 -8z" fill="#fff" stroke="${line}" stroke-width="1.5"/>
+      <g class="mk-dots" fill="${line}"><circle cx="34" cy="36" r="2.6"/><circle cx="42" cy="36" r="2.6"/><circle cx="50" cy="36" r="2.6"/></g>
+      <text class="mk-hi" x="42" y="41" text-anchor="middle" font-size="14" font-weight="700" fill="${line}" font-family="Poppins, sans-serif">Hi!</text></g>
+    <rect x="${robot ? 94 : 93}" y="62" width="${robot ? 12 : 14}" height="16" rx="3" fill="${robot ? '#9aa8ba' : '#e8b26a'}" stroke="${line}" stroke-width="1.5"/>
+    <rect x="68" y="74" width="64" height="46" rx="18" fill="${body}" stroke="${line}" stroke-width="2"/>
+    ${robot ? `<circle cx="100" cy="92" r="5" fill="#5ee0ff" stroke="${line}" stroke-width="1.5"/>` : ''}
+    <g class="mk-head">${head}</g>
+    <rect x="76" y="86" width="48" height="31" rx="4" fill="#8d99a8" stroke="${line}" stroke-width="2"/>
+    <circle cx="100" cy="101" r="4.5" fill="#c6ced8"/>
+    <rect x="14" y="118" width="172" height="9" rx="3" fill="#c9a77c" stroke="${line}" stroke-width="2"/>
+    <rect x="68" y="113" width="64" height="6" rx="2" fill="#6f7b8a" stroke="${line}" stroke-width="1.5"/>
+    <g class="mk-armL">${arm(73, 86, 66, 113)}${hand(67, 114)}</g>
+    <g class="mk-armR">${arm(127, 86, 134, 113)}${hand(133, 114)}</g>
+    <g class="mk-wave">${arm(128, 86, 146, 74)}<g class="mk-fore">${arm(146, 74, 152, 50)}${hand(152, 47)}</g></g>
+  </svg>`;
 }
-$('#modeAI').onclick = () => setMakerMode('ai');
-$('#modeManual').onclick = () => { setMakerMode('manual'); newManualSet(); };
-$('#manualStart').onclick = () => newManualSet();
+document.querySelectorAll('#makerPick [data-fig]').forEach(el => { el.innerHTML = makerFigure(el.dataset.fig); });
+function showMaker(view) {                 // 'pick' = the two cards, 'ai' = the AI chat
+  const ai = view === 'ai';
+  $('#aiView').classList.toggle('picking', !ai);
+  $('#aiModeHint').textContent = ai ? 'Tell the AI what quiz you want and it makes it. Only generating uses AI credits.' : 'Pick how you want to make your questions.';
+}
+function openAIMaker() {
+  showMaker('ai'); renderChat();
+  checkPuter().then(ok => {                // show the Puter steps only if there's no Puter account yet
+    if (ok || nav !== 'ai' || tour || $('#aiView').classList.contains('picking')) return;
+    if (authState === 'none') showPuterTutorial();
+    else if (authState === 'failed') showAICheck();            // the AI didn't load: show which address is blocked
+  });
+}
+$('#makerPick').addEventListener('click', e => { const c = e.target.closest('[data-maker]'); if (!c) return; if (c.dataset.maker === 'ai') openAIMaker(); else newManualSet(); });
+$('#makerBack').onclick = () => showMaker('pick');
 function newManualSet() {
   qeState = { qs: { title: '', questions: [blankQuestion()], grade: '', difficulty: '' }, originalId: null, isNew: true, mode: 'edit' };
   ensureQEShell();
@@ -2341,17 +2378,18 @@ function teacherTourSteps() {
     { sel: '#assignQuizBtn', title: 'Assignments', text: '<b>Assign quiz</b>: pick a question set, then choose which game students play it in — or let them pick. Each assignment has a stats button to see how it went.', before: classTab('assignments') },
     { sel: '#assignTextBtn', title: 'Text assignments', text: 'Post a plain to-do (like “Read chapter 4”) without a quiz.' },
     { sel: '#gear', title: 'Class settings', text: 'Turn on the <b>class leaderboard</b>, choose whether students can post, hide the wall, or delete the class.' },
-    // ---- AI Quiz ----
-    { sel: ['#sidebar li[data-view="ai"]', '#bottomBar [data-bb="ai"]'], title: 'AI Quiz', text: 'Next, the AI quiz maker.', before: classTab('activity') },
-    { sel: '.chat-wrap', title: 'Chat with the quiz maker', text: 'It asks four things — <b>topic</b>, <b>grade</b>, <b>how many questions</b> and <b>difficulty</b> — then writes the quiz and saves it to Question sets.', before: page('ai') },
-    { sel: '#chatChips', optional: true, title: 'Quick answers', text: 'Tap a suggestion instead of typing.' },
+    // ---- Quiz Maker ----
+    { sel: ['#sidebar li[data-view="ai"]', '#bottomBar [data-bb="ai"]'], title: 'Quiz Maker', text: 'Next, where you make question sets.', before: classTab('activity') },
+    { sel: '#makerPick', title: 'AI or Manual', text: '<b>AI Question Maker</b>: tell the AI what quiz you want. <b>Manual Question Maker</b>: write the questions yourself, no AI needed.', before: () => { page('ai')(); showMaker('pick'); } },
+    { sel: '.chat-wrap', title: 'AI Question Maker', text: 'Type what you want in your own words, like “make me a 10 question dinosaur quiz for 3rd grade”. It writes the quiz and saves it to Question sets.', before: () => { page('ai')(); showMaker('ai'); } },
+    { sel: '#chatChips', optional: true, title: 'Examples', text: 'Tap an example instead of typing.' },
     { sel: '#aiAttach', title: 'Use your own notes', text: 'Attach a <b>.txt</b> or <b>.pdf</b> (or paste long notes) and the questions come from your material.' },
     { sel: '#authBadge', title: 'AI sign-in', text: 'The AI runs on <b>Puter</b>, a free service. This badge shows if you’re signed in — tap it to sign in the first time.' },
-    { sel: '#aiReset', title: 'Start over', text: '<b>New chat</b> starts a fresh quiz.' },
+    { sel: '#makerBack', title: 'Back to the choices', text: '<b>Back</b> returns to the AI and Manual cards. <b>New chat</b> starts over.' },
     // ---- Questions ----
     { sel: ['#sidebar li[data-view="questions"]', '#bottomBar [data-bb="questions"]'], title: 'Question sets', text: 'Every quiz you make lands here.', before: page('questions') },
     { sel: '#qsList .qset', title: 'A question set', text: 'Play it in any game, or use the buttons: <b>eye</b> shows/hides it in student practice, <b>assign</b> sends it to a class, <b>edit</b> changes questions, <b>trash</b> deletes it.' },
-    { sel: '#qsToAI', title: 'Make a new set', text: 'Jumps to AI Quiz to make another one.' },
+    { sel: '#qsToAI', title: 'Make a new set', text: 'Jumps to Quiz Maker to make another one.' },
     // ---- Analytics ----
     { sel: ['#sidebar li[data-view="analytics"]', '#bottomBar [data-bb="analytics"]'], title: 'Analytics', text: 'How each class is doing.', before: page('analytics') },
     { sel: '#anBody .an-classes', optional: true, title: 'Pick a class', text: 'Switch between your classes here.' },

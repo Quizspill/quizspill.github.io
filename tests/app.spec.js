@@ -475,6 +475,7 @@ test('AI mode: a typed request goes straight to the AI, no step-by-step question
   const prompts = [];
   await page.exposeFunction('__seenPrompt', p => prompts.push(p));
   await page.evaluate(() => { authState = 'signed'; checkPuter = async () => true; const c = puter.ai.chat; puter.ai.chat = async (p, o) => { window.__seenPrompt(p); return c(p, o); }; goNav('ai'); });
+  await page.click('[data-maker="ai"]');
   await page.fill('#aiInput', 'please make me a dinosaur quiz with 12 questions for 3rd grade');
   await page.click('#aiSend');
   await expect.poll(() => page.evaluate(() => qsets.some(q => q.title === 'Dinosaurs'))).toBe(true);
@@ -490,7 +491,7 @@ test('AI mode: a typed request goes straight to the AI, no step-by-step question
 async function writeManualSet(page, withClue, signed) {
   // The test browser has no real Puter, so pretend the AI is (or isn't) connected.
   await page.evaluate(async s => { authState = s ? 'signed' : 'none'; checkPuter = async () => s; goNav('ai'); await new Promise(r => setTimeout(r, 50)); closeAuthPopup(); }, !!signed);
-  await page.click('#modeManual');
+  await page.click('[data-maker="manual"]');
   await expect(page.locator('#qeScrim')).toHaveClass(/show/);
   await expect(page.locator('#qeSaveBtn')).toContainText('Finish');
   await page.fill('#qeTitle', 'My planets');
@@ -513,11 +514,12 @@ test('Manual mode: no clues and no AI asks to save without Hangman or write the 
   await page.click('#modal [data-hm="skip"]');
   await expect.poll(() => page.evaluate(() => { const s = qsets.find(q => q.title === 'My planets'); return s && s.questions.some(q => q.hangmanAnswer); })).toBe(false);
   await expect(page.locator('#qeScrim')).not.toHaveClass(/show/);
-  // Manual is remembered: coming back to the page doesn't pop up the AI sign-in steps
+  // Coming back shows the two cards again, with no AI sign-in popup
   await page.evaluate(() => { goNav('questions'); goNav('ai'); });
   await page.waitForTimeout(300);
   await expect(page.locator('#authScrim')).not.toHaveClass(/show/);
-  await expect(page.locator('#manualPanel')).toBeVisible();
+  await expect(page.locator('#makerPick')).toBeVisible();
+  await expect(page.locator('#chatWrap')).toBeHidden();
   expect(errors).toEqual([]);
 });
 
@@ -534,5 +536,23 @@ test('Manual mode: a set written with its own clues just saves', async ({ page }
   const errors = await openApp(page);
   await writeManualSet(page, true);
   await expect.poll(() => page.evaluate(() => { const s = qsets.find(q => q.title === 'My planets'); return s && s.questions[0].hangmanAnswer; })).toBe('Mars');
+  expect(errors).toEqual([]);
+});
+
+test('Quiz Maker page: two cards; AI opens the chat and Back returns to the cards', async ({ page }) => {
+  const errors = await openApp(page);
+  await expect(page.locator('#sidebar li[data-view="ai"]')).toContainText('Quiz Maker');
+  await page.evaluate(() => { checkPuter = async () => true; goNav('ai'); });
+  await expect(page.locator('#aiView h1')).toHaveText('Quiz Maker');
+  await expect(page.locator('[data-maker="ai"]')).toContainText('AI Question Maker');
+  await expect(page.locator('[data-maker="manual"]')).toContainText('Manual Question Maker');
+  await expect(page.locator('#makerPick svg.mk-robot')).toHaveCount(1);
+  await expect(page.locator('#makerPick svg.mk-human')).toHaveCount(1);
+  await expect(page.locator('#chatWrap')).toBeHidden();
+  await page.click('[data-maker="ai"]');
+  await expect(page.locator('#chatWrap')).toBeVisible();
+  await expect(page.locator('#makerPick')).toBeHidden();
+  await page.click('#makerBack');
+  await expect(page.locator('#makerPick')).toBeVisible();
   expect(errors).toEqual([]);
 });
