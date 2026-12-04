@@ -557,3 +557,28 @@ test('Quiz Maker page: two cards; AI opens the chat and Back returns to the card
   await expect(page.locator('#makerPick')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('confetti: a burst plays over the page and then removes itself', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.evaluate(() => celebrate(true));
+  await expect(page.locator('.confetti.big img')).toBeVisible();
+  await expect(page.locator('.confetti')).toHaveCount(0, { timeout: 7000 });
+  expect(errors).toEqual([]);
+});
+
+test('confetti: the leaderboard cheers once for a new top-3 spot, not on every visit', async ({ page }) => {
+  await openApp(page);
+  const cheers = await page.evaluate(() => {
+    let n = 0; celebrate = () => { n++; };
+    studentIdentity.id = 'me';
+    const box = document.createElement('div'); box.id = 'studentTabBody'; document.body.appendChild(box);
+    const c = { id: 'lbtest', remote: true, leaderboard: [
+      { sid: 'a', name: 'Ann', correct: 9 }, { sid: 'me', name: 'Me', correct: 5 }, { sid: 'b', name: 'Bo', correct: 1 }] };
+    renderStudentLeaderboard(c); renderStudentLeaderboard(c);          // 2nd place, seen twice: one cheer
+    const first = n;
+    c.leaderboard[1].correct = 10; c.leaderboard.sort((x, y) => y.correct - x.correct);
+    renderStudentLeaderboard(c);                                       // moved up to 1st: cheer again
+    return [first, n];
+  });
+  expect(cheers).toEqual([1, 2]);
+});

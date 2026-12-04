@@ -720,3 +720,9 @@ body:not(.dev-on) .seesaw.rock .ss-plank{animation-name:ss-tip-left}
 .pack-reveal h3{margin:10px 0 0}
 .cube.pop{animation:cubePop .55s cubic-bezier(.2,1.6,.4,1) both;position:relative}
 @keyframes cubePop{0%{transform:scale(.2) rotate(-25deg);opacity:0}100%{transform:scale(1) rotate(0);opacity:1}}
+
+/* Confetti burst (see celebrate() in app.js) */
+.confetti{position:fixed;inset:0;z-index:100000;pointer-events:none;display:flex;justify-content:center;align-items:flex-start;padding-top:6vh}
+.confetti img{width:min(70vw,520px);height:auto}
+.confetti.big{align-items:center;padding-top:0}
+.confetti.big img{width:min(100vw,1000px)}

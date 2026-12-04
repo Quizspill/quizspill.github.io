@@ -982,6 +982,22 @@ function leaveStudentClass() {
 }
 document.getElementById('studentLeaveBtn').addEventListener('click', e => { e.preventDefault(); leaveStudentClass(); });
 
+// Confetti burst over the whole page (taps pass through). big = top-3 on the leaderboard, small = finished a game.
+// The file is fetched once; each burst gets its own blob URL so the animation starts from the beginning.
+let confettiBlob = null;
+function celebrate(big) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const go = blob => {
+    const url = URL.createObjectURL(blob), el = document.createElement('div');
+    el.className = 'confetti' + (big ? ' big' : '');
+    el.innerHTML = `<img src="${url}" alt="">`;
+    document.body.appendChild(el);
+    setTimeout(() => { el.remove(); URL.revokeObjectURL(url); }, 4300);
+  };
+  if (confettiBlob) return go(confettiBlob);
+  fetch('media/confetti.webp').then(r => r.ok ? r.blob() : null).then(b => { if (b) { confettiBlob = b; go(b); } }).catch(() => {});
+}
+
 let gameRun = null;        // the game that's open: {game, quizId, answers answered since its last finished round}
 // "Review my mistakes" practice: a set made of missed questions (id starts with review:). Its results aren't
 // scores; a right answer just clears that question from the student's mistake list (kept on this device).
@@ -1000,6 +1016,7 @@ window.addEventListener('message', e => {
   if (!d || typeof d !== 'object' || !gameRun || e.source !== $('#battleFrame').contentWindow) return;
   if (d.type === 'quizAnswer') { gameRun.answers.push({ qIdx: d.qIdx, correct: !!d.correct }); if (d.correct && uiMode === 'student') Market.addPoints(1); return; }
   if (d.type !== 'gameEnd') return;
+  celebrate(false);
   gameRun.answers = [];     // this round gets saved in full just below
   if (uiMode !== 'student' || !studentSession) return;
   if (isReviewRun(gameRun)) { clearMistakes(gameRun, d.answers || []); return; }
@@ -1098,6 +1115,13 @@ function renderStudentLeaderboard(c) {
       return `<div class="lb-row ${r.sid === me ? 'me' : ''}"><div class="lb-rank${podium}">${rank}</div><div class="lb-name">${esc(r.name)}${r.sid === me ? ' <small>(you)</small>' : ''}</div><div class="lb-score"><b>${r.correct}</b><small>correct</small></div></div>`;
     }).join('')}</div>
     <p class="lb-note">Ranked by correct answers across every game. It updates whenever your teacher has QuizSpill open.</p>`;
+  // Big confetti the first time a student sees themselves in a new top-3 spot in this class.
+  let myRank = 0; rank = 0; prev = null;
+  rows.forEach((r, i) => { if (r.correct !== prev) { rank = i + 1; prev = r.correct; } if (r.sid === me && r.correct > 0) myRank = rank; });
+  const key = 'quizspill_lb_cheered_' + c.id;
+  let seen = null; try { seen = localStorage.getItem(key); } catch (e) {}
+  if (myRank && myRank <= 3 && seen !== String(myRank)) { celebrate(true); try { localStorage.setItem(key, String(myRank)); } catch (e) {} }
+  else if (!myRank || myRank > 3) { try { localStorage.removeItem(key); } catch (e) {} }
 }
 
 // Question sets a student can play in one class: that class's sets plus the built-in Preset Quiz.
