@@ -51,7 +51,7 @@ window.addEventListener('load', function () {
   }
 });
 </script>
-<link rel="stylesheet" href="styles.css?v=22">
+<link rel="stylesheet" href="styles.css?v=25">
 </head>
 <body>
 <!-- Loading screen: "QUIZSPILL" writes itself out like a worm (NASA-worm style lettering) while the account, the app and
@@ -147,7 +147,7 @@ window.Splash = (function () {
   <a href="#" class="brand"><span class="brand-logo" data-devtoggle><span class="seesaw" aria-hidden="true"><span class="ss-plank"><i></i><i></i></span><span class="ss-base"></span></span></span><span class="text"><svg class="wordmark" viewBox="-8 -8 929 130" aria-hidden="true"><g><path d="M36,0 L60,0 A36,36 0 0 1 96,36 L96,64 A36,36 0 0 1 60,100 L36,100 A36,36 0 0 1 0,64 L0,36 A36,36 0 0 1 36,0 Z M64,72 L98,104" transform="translate(7,7.0)"/><path d="M0,0 L0,64 A36,36 0 0 0 36,100 L60,100 A36,36 0 0 0 96,64 L96,0" transform="translate(137,7.0)"/><path d="M0,0 L0,100" transform="translate(267,7.0)"/><path d="M0,0 L92,0 L0,100 L92,100" transform="translate(301,7.0)"/><path d="M94,0 L32,0 A25,25 0 0 0 32,50 L64,50 A25,25 0 0 1 64,100 L0,100" transform="translate(427,7.0)"/><path d="M0,100 L0,0 L60,0 A29,29 0 0 1 60,58 L0,58" transform="translate(555,7.0)"/><path d="M0,0 L0,100" transform="translate(678,7.0)"/><path d="M0,0 L0,100 L80,100" transform="translate(712,7.0)"/><path d="M0,0 L0,100 L80,100" transform="translate(826,7.0)"/></g></svg><span class="sr-only">QuizSpill</span></span></a>
   <ul class="side-menu top teacher-menu">
     <li class="active" data-view="classes"><a href="#"><i class='bx bxs-graduation bx-sm'></i><span class="text">Classes</span></a></li>
-    <li data-view="ai"><a href="#"><i class='bx bxs-bot bx-sm'></i><span class="text">AI Quiz</span></a></li>
+    <li data-view="ai"><a href="#"><i class='bx bxs-bot bx-sm'></i><span class="text">Quiz Maker</span></a></li>
     <li data-view="questions"><a href="#"><i class='bx bx-list-check bx-sm'></i><span class="text">Questions</span></a></li>
     <li data-view="analytics"><a href="#"><i class='bx bxs-doughnut-chart bx-sm'></i><span class="text">Analytics</span></a></li>
   </ul>
@@ -186,31 +186,38 @@ window.Splash = (function () {
       <section id="classView"></section>
     </div>
 
-    <div class="view" id="aiView" data-view="ai">
+    <div class="view picking" id="aiView" data-view="ai">
       <div class="pagehead">
         <div>
-          <h1>AI Quiz</h1>
-          <p>Answer four quick questions and I'll generate your quiz. Only the final generation uses AI credits.</p>
+          <h1>Quiz Maker</h1>
+          <p id="aiModeHint">Pick how you want to make your questions.</p>
         </div>
-        <div class="hbtns">
+        <div class="hbtns ai-only">
+          <button class="btn ghost" id="makerBack"><i class='bx bx-arrow-back'></i> Back</button>
           <span class="auth-badge" id="authBadge"><i class='bx bx-loader-alt spin' id="authIcon"></i><span id="authText">Checking…</span></span>
           <button class="btn ghost" id="aiErrorsToggle"><i class='bx bx-bug'></i> Errors <span id="aiErrCount" style="background:#DB504A;color:#fff;font-size:11px;padding:1px 7px;border-radius:20px;margin-left:4px">0</span></button>
           <button class="btn ghost" id="aiReset"><i class='bx bx-refresh'></i> New chat</button>
         </div>
       </div>
+      <div class="maker-pick" id="makerPick">
+        <button class="maker-card mk-ai" data-maker="ai"><span class="mk-art"><video src="media/maker-ai.mp4" poster="media/maker-ai.jpg" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video></span><b>AI Question Maker</b><small>Tell the AI what you want</small></button>
+        <button class="maker-card mk-manual" data-maker="manual"><span class="mk-art"><video src="media/maker-manual.mp4" poster="media/maker-manual.jpg" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video></span><b>Manual Question Maker</b><small>Write the questions yourself</small></button>
+      </div>
+      <div class="ai-only">
       <div class="ai-errors" id="aiErrors" hidden>
         <div class="hd"><i class='bx bx-error-circle'></i> AI error log <span class="count" id="aiErrTotal">0</span><button type="button" id="aiErrorsClear" aria-label="Clear error log">&times;</button></div>
         <ol id="aiErrorList"></ol>
       </div>
-      <div class="chat-wrap">
+      <div class="chat-wrap" id="chatWrap">
         <div class="chat-log" id="chatLog"></div>
         <div class="chat-actions" id="chatChips"></div>
         <div class="chat-composer">
           <button class="iconbtn" id="aiAttach" title="Attach .txt or .pdf" aria-label="Attach a .txt or .pdf file"><i class='bx bx-paperclip'></i></button>
           <input type="file" id="aiFile" accept=".txt,.pdf,text/plain,application/pdf" hidden>
-          <textarea id="aiInput" placeholder="Type your answer…" aria-label="Message to the quiz maker"></textarea>
+          <textarea id="aiInput" placeholder="Ask for any quiz, like: make me a 10 question dinosaur quiz for 3rd grade" aria-label="Message to the quiz maker"></textarea>
           <button class="iconbtn" id="aiSend" aria-label="Send"><i class='bx bx-send'></i></button>
         </div>
+      </div>
       </div>
     </div>
 
@@ -274,7 +281,7 @@ window.Splash = (function () {
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <!-- bump ?v= on these (and app.js in data.js) after changing them, so browsers skip their old cached copy -->
 <script src="auth.js?v=4"></script>
-<script src="data.js?v=34"></script>
+<script src="data.js?v=38"></script>
 <!-- data.js loads app.js after sign-in -->
 </body>
 </html>

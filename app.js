@@ -186,7 +186,7 @@ function makeCode() {
   return code;
 }
 function openModal(html) { const was = $('#scrim').classList.contains('show'); $('#modal').innerHTML = html; $('#scrim').classList.add('show'); if (!was) FX.pop($('#modal'), $('#scrim')); const i = $('#modal input[type=text]'); if (i) i.focus(); }
-function closeModal() { $('#scrim').classList.remove('show'); }
+function closeModal() { $('#scrim').classList.remove('show', 'top'); }
 $('#scrim').addEventListener('click', e => { if (e.target.id === 'scrim') closeModal(); });
 function ask(title, sub, label, cb, initial = '') {
   openModal(`<h3>${title}</h3><p class="sub">${sub}</p><input type="text" id="ask" value="${esc(initial)}" maxlength="120" placeholder="${label}">
@@ -297,7 +297,7 @@ function dashHtml(c) {
     : 'Students haven\'t played any quizzes yet.';
   const R = 44, C = 2 * Math.PI * R;
   const list = (items, empty) => items.length ? items.slice(0, 3).map(i => `<div class="li"><span>${esc(i.text)}</span><span>${fmt(i.time)}</span></div>`).join('') : `<div class="none">${empty}</div>`;
-  const qsList = qsets.length ? qsets.slice(0, 3).map(q => `<div class="li"><span>${esc(q.title)}</span><span>${q.questions.length} Q</span></div>`).join('') : '<div class="none">No question sets yet. Make one in AI Quiz.</div>';
+  const qsList = qsets.length ? qsets.slice(0, 3).map(q => `<div class="li"><span>${esc(q.title)}</span><span>${q.questions.length} Q</span></div>`).join('') : '<div class="none">No question sets yet. Make one in Quiz Maker.</div>';
   const rosterList = students.length
     ? students.slice(0, 3).map(s => {
         const sc = getStudentScores(c.id, s.id);
@@ -516,7 +516,7 @@ function render() {
     } else {
       body = `<div class="assign-panel">
         <div class="ap-icon"><i class='bx bx-task'></i></div>
-        <div class="ap-info"><b>Assign a quiz</b><small>${qsets.length ? qsets.length + ' question set' + (qsets.length === 1 ? '' : 's') + ' available.' : 'No question sets yet — make one in AI Quiz.'}</small></div>
+        <div class="ap-info"><b>Assign a quiz</b><small>${qsets.length ? qsets.length + ' question set' + (qsets.length === 1 ? '' : 's') + ' available.' : 'No question sets yet — make one in Quiz Maker.'}</small></div>
         <div class="ap-actions">
           <button class="btn" id="assignQuizBtn"><i class='bx bx-plus'></i> Assign quiz</button>
           <button class="btn ghost" id="assignTextBtn"><i class='bx bx-text'></i> Text assignment</button>
@@ -879,7 +879,7 @@ function goNav(v) {                       // teacher: switch page (sidebar or ph
 function paintBottomBar() {               // phone-only tab bar (CSS shows it on small screens)
   const bar = $('#bottomBar'); if (!bar) return;
   const items = uiMode === 'teacher'
-    ? [['classes', 'bxs-graduation', 'Classes'], ['ai', 'bxs-bot', 'AI Quiz'], ['questions', 'bx-list-check', 'Questions'], ['analytics', 'bxs-doughnut-chart', 'Analytics'], ['account', 'bxs-user-circle', 'Account']]
+    ? [['classes', 'bxs-graduation', 'Classes'], ['ai', 'bxs-bot', 'Quiz Maker'], ['questions', 'bx-list-check', 'Questions'], ['analytics', 'bxs-doughnut-chart', 'Analytics'], ['account', 'bxs-user-circle', 'Account']]
     : [['classes', 'bxs-graduation', 'My classes'], ['account', 'bxs-user-circle', 'Account']];
   const on = uiMode === 'teacher' ? nav : 'classes';
   bar.innerHTML = items.map(([id, ic, label]) => `<button data-bb="${id}" class="${id === on ? 'on' : ''}"><i class='bx ${ic}'></i><span>${label}</span></button>`).join('');
@@ -1517,7 +1517,7 @@ const PRESET_QUESTIONS = [
 function renderQuestionSets() {
   const list = $('#qsList');
   if (!qsets.length) {
-    list.innerHTML = `<div class="qb-empty"><i class='bx bx-list-check'></i><h3>No question sets yet</h3><p style="margin:8px 0 16px">Head to the AI Quiz tab and make one — it'll appear here.</p><button class="btn" id="qsEmptyGo">Open AI Quiz</button></div>`;
+    list.innerHTML = `<div class="qb-empty"><i class='bx bx-list-check'></i><h3>No question sets yet</h3><p style="margin:8px 0 16px">Head to the Quiz Maker tab and make one — it'll appear here.</p><button class="btn" id="qsEmptyGo">Open Quiz Maker</button></div>`;
     const b = $('#qsEmptyGo'); if (b) b.onclick = () => goNav('ai');
     return;
   }
@@ -1647,7 +1647,7 @@ function ensureQEShell() {
   scrim.addEventListener('click', e => { if (e.target.id === 'qeScrim') closeQuestionEditor(); });
   document.getElementById('qeClose').onclick = closeQuestionEditor;
   document.getElementById('qeCancelBtn').onclick = closeQuestionEditor;
-  document.getElementById('qeSaveBtn').onclick = saveQuestionEditor;
+  document.getElementById('qeSaveBtn').onclick = () => saveQuestionEditor();
   document.getElementById('qeTabEdit').onclick = () => setQEMode('edit');
   document.getElementById('qeTabPreview').onclick = () => setQEMode('preview');
   document.getElementById('qeTitle').addEventListener('input', e => { if (qeState) { qeState.qs.title = e.target.value; markQEDirty(); } });
@@ -1668,6 +1668,7 @@ function editQuiz(qsId) {
   // Deep clone so edits don't commit until Save
   qeState = { qs: JSON.parse(JSON.stringify(qs)), originalId: qs.id, mode: 'edit' };
   ensureQEShell();
+  document.getElementById('qeSaveBtn').innerHTML = "<i class='bx bx-check'></i> Save";
   document.getElementById('qeTitle').value = qeState.qs.title || '';
   const gi = document.getElementById('qeGradeInfo');
   gi.textContent = [qeState.qs.grade, qeState.qs.difficulty].filter(Boolean).join(' · ');
@@ -1831,10 +1832,11 @@ function qePreviewCardHtml(q, qi) {
   </div>`;
 }
 
-function saveQuestionEditor() {
+async function saveQuestionEditor(opts = {}) {
   if (!qeState) return;
   const qs = qeState.qs;
   if (!qs.title || !qs.title.trim()) return toast('Give the set a title');
+  if (qeState.isNew && !qs.questions.length) return toast('Add at least one question');
   // Validate questions
   for (let i = 0; i < qs.questions.length; i++) {
     const q = qs.questions[i];
@@ -1844,6 +1846,13 @@ function saveQuestionEditor() {
     if ((hc || ha) && !hangmanFields(q).hangmanAnswer) return toast('Question ' + (i + 1) + ': Hangman needs both a clue and a 1–5 word answer');
   }
   qs.questions.forEach(q => { const h = hangmanFields(q); delete q.hangmanClue; delete q.hangmanAnswer; Object.assign(q, h); });   // tidy / drop empty
+  // A new hand-written set with questions missing Hangman clues: the AI writes them if it's connected;
+  // if not, the teacher picks between saving with Hangman off for those questions or writing the clues.
+  let aiClues = false;
+  if (qeState.isNew && !opts.skipHangman && qs.questions.some(q => !q.hangmanAnswer)) {
+    if (authState === 'signed' || await checkPuter()) aiClues = true;
+    else return askHangmanChoice(qs);
+  }
   // Commit to the real qsets array
   const real = qsets.find(x => x.id === qeState.originalId);
   if (real) {
@@ -1857,7 +1866,16 @@ function saveQuestionEditor() {
   saveQSets();
   closeQuestionEditor();
   renderQuestionSets();
-  toast('Saved "' + qs.title + '"');
+  toast(aiClues ? 'Saved "' + qs.title + '". The AI is writing the Hangman clues…' : 'Saved "' + qs.title + '"');
+  if (aiClues) addHangmanClues(qs.id);
+}
+function askHangmanChoice(qs) {
+  const n = qs.questions.filter(q => !q.hangmanAnswer).length, all = n === qs.questions.length;
+  openModal(`<h3>No Hangman clues</h3><p class="sub">${all ? 'None of the questions have' : n + ' question' + (n === 1 ? ' doesn’t have' : 's don’t have')} a Hangman clue, and the AI isn’t connected to write ${all || n > 1 ? 'them' : 'it'}.</p>
+    <div class="foot"><button class="btn ghost" data-hm="write">Write the clues myself</button><button class="btn" data-hm="skip">${all ? 'Save without Hangman' : 'Save anyway'}</button></div>`);
+  $('#scrim').classList.add('top');
+  $('#modal [data-hm="write"]').onclick = () => { closeModal(); toast('Fill in the Hangman clue and answer on each question'); const miss = [...document.querySelectorAll('#qeBodyEdit [data-field="hangmanClue"]')].find(i => !i.value.trim()); if (miss) miss.focus(); };
+  $('#modal [data-hm="skip"]').onclick = () => { closeModal(); saveQuestionEditor({ skipHangman: true }); };
 }
 
 function closeQuestionEditor() {
@@ -1870,7 +1888,7 @@ function closeQuestionEditor() {
 /* ===================== Game launcher ===================== */
 /* ---- THE GAMES LIST: to add a game, copy games/_template.html and add ONE line here ---- */
 // bump GAMES_V after changing anything in games/, so phones load the new game instead of an old saved copy
-const GAMES_V = 9;
+const GAMES_V = 10;
 const GAMES = [
   { id: 'battleship', name: 'Battleship',     icon: 'bxs-ship',   color: '#2F65C8', file: 'games/battleship.html' },
   { id: 'bubble',     name: 'Bubble Shooter', icon: 'bxs-circle', color: '#7c3aed', file: 'games/bubble.html' },
@@ -1986,7 +2004,7 @@ async function puterSignIn() {
   showPuterProblem('Almost there', 'Puter signed you in as a guest, and guest accounts can’t use the AI. Choose “Continue with Google” (or create an account) in the Puter window.');
   return false;
 }
-// Step-by-step help shown when a teacher opens AI Quiz without a Puter account.
+// Step-by-step help shown when a teacher opens the AI Question Maker without a Puter account.
 const PUTER_STEPS = [
   { icon: 'bxs-bot', title: 'Turn on the AI quiz maker',
     body: 'QuizSpill uses <b>Puter</b>, a free AI service, to write your quizzes. You need a free Puter account — you only do this once.' },
@@ -2062,13 +2080,9 @@ async function showAICheck() {
   else if (blocked.length) adv.innerHTML = `<b>This network is blocking ${blocked.map(esc).join(' and ')}.</b> Allowing puter.com alone isn't enough. Ask your school's IT to allow <b>puter.com, js.puter.com and api.puter.com</b>, or try a different network.`;
   else { adv.innerHTML = '<b>Everything connects now.</b> You can make quizzes.'; checkPuter(); }
 }
-function openAITab() {                   // AI Quiz page: show the Puter steps only if there's no Puter account yet
+function openAITab() {                   // Quiz Maker page always opens on the two cards (AI or Manual)
   renderChat();
-  checkPuter().then(ok => {
-    if (ok || nav !== 'ai' || tour) return;
-    if (authState === 'none') showPuterTutorial();
-    else if (authState === 'failed') showAICheck();            // the AI didn't load: show which address is blocked
-  });
+  showMaker('pick');
 }
 async function puterLogout() {
   if (authState !== 'signed') { toast('Logout only works for a full Puter account.'); return; }
@@ -2107,22 +2121,34 @@ Accuracy rules (most important):
 Every question ALSO needs a separate Hangman puzzle on the same topic (used only by the Hangman game, never shown with the multiple-choice question):
 - "hangmanClue": a short clue or fill-in prompt, different from the multiple-choice question.
 - "hangmanAnswer": the answer to that clue, 1 to 3 words (5 words absolute max, 25 letters max), letters and numbers only, no punctuation. Example: {"hangmanClue":"He was president during the Civil War","hangmanAnswer":"Abraham Lincoln"}.`;
-const FLOW_ORDER = ['topic', 'grade', 'count', 'difficulty'];
-const FLOW_QUESTIONS = { topic: 'What is your set topic?', grade: 'What grade level?', count: 'How many questions? (1–100)', difficulty: 'Difficulty? Easy, Medium, or Hard.' };
-const FLOW_RETRIES = { topic: 'Try something like "dinosaur questions" or "photosynthesis".', grade: 'Just a grade — "3rd grade", "7th", "high school".', count: 'A number between 1 and 100.', difficulty: 'Pick one: Easy, Medium, or Hard.' };
-const FLOW_PARSERS = {
-  topic: v => { const t = v.trim(); if (t.length < 3 || /^(idk|no|nope)$/i.test(t)) return null; return t; },
-  grade: v => v.trim() ? v.trim().slice(0, 60) : null,
-  count: v => { const m = String(v).match(/\d{1,3}/); if (!m) return null; const n = parseInt(m[0], 10); return n >= 1 && n <= 100 ? n : null; },
-  difficulty: v => { const t = v.toLowerCase(); if (/easy|simple/.test(t)) return 'easy'; if (/medium|normal|med/.test(t)) return 'medium'; if (/hard|difficult|challenging/.test(t)) return 'hard'; return null; }
-};
+// AI mode: whatever the teacher types is the request. The AI gets it straight away (no step-by-step questions).
+// The number of questions, grade and difficulty are read from the text when it says them.
+const AI_EXAMPLES = ['Make me a 10 question dinosaur quiz', 'The water cycle for 5th grade', '15 hard World War II questions', 'Easy quiz on parts of a cell'];
+const DEFAULT_COUNT = 10;
+function parseRequest(text) {
+  const t = String(text);
+  const m = t.match(/(\d{1,3})\s*(?:-\s*)?(?:multiple[- ]choice\s+)?(?:questions?|qs?\b|problems?)/i) || t.match(/\b(?:quiz|test)\s+(?:of|with)\s+(\d{1,3})\b/i);
+  const count = m ? Math.max(1, Math.min(100, parseInt(m[1], 10))) : DEFAULT_COUNT;
+  const g = t.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s*grade\b|\bgrade\s*(\d{1,2})\b|\b(kindergarten|elementary|middle school|high school|college)\b/i);
+  const grade = g ? (g[3] ? g[3].replace(/\b\w/g, c => c.toUpperCase()) : 'Grade ' + (g[1] || g[2])) : '';
+  const d = t.match(/\b(easy|simple|medium|normal|hard|difficult|challenging)\b/i);
+  const difficulty = d ? ({ simple: 'easy', normal: 'medium', difficult: 'hard', challenging: 'hard' }[d[1].toLowerCase()] || d[1].toLowerCase()) : '';
+  return { count, grade, difficulty };
+}
 let chatFlow = null;
-function newChat() { chatFlow = { step: 'topic', notes: '', topic: '', grade: '', count: 5, difficulty: 'medium' }; $('#chatLog').innerHTML = ''; botSay('Let\'s build a quiz. ' + FLOW_QUESTIONS.topic); updateChips(); }
+function newChat() {
+  chatFlow = { notes: '', notesName: '', last: '', waiting: false, failed: false };
+  $('#chatLog').innerHTML = '';
+  botSay('What quiz do you want? Ask in your own words, like "make me a dinosaur quiz" or "15 hard questions on fractions for 6th grade". I make 10 questions unless you say a number. You can also attach notes (.txt or .pdf).');
+  updateChips();
+}
 function renderChat() { if (!chatFlow) newChat(); }
 function updateChips() {
   const el = document.getElementById('chatChips'); if (!el) return;
-  const sets = { topic: ['Dinosaur questions', 'The water cycle', 'World War II', 'Parts of a cell'], grade: ['3rd grade', '5th grade', 'Middle school', 'High school'], count: ['5', '10', '15', '20'], difficulty: ['Easy', 'Medium', 'Hard'], done: [] };
-  el.innerHTML = (sets[chatFlow && chatFlow.step] || []).map(c => `<button class="chip" data-chip="${esc(c)}">${esc(c)}</button>`).join('');
+  let chips = AI_EXAMPLES;
+  if (chatFlow && chatFlow.failed && chatFlow.last) chips = ['Try again'];
+  else if (chatFlow && chatFlow.notes) chips = ['Make a quiz from my notes', 'Make 20 questions from my notes'];
+  el.innerHTML = chips.map(c => `<button class="chip" data-chip="${esc(c)}">${esc(c)}</button>`).join('');
 }
 function botSay(t) { addMsg('bot', t); }
 function userSay(t) { addMsg('user', t); }
@@ -2133,7 +2159,7 @@ $('#chatChips').addEventListener('click', e => { const c = e.target.closest('[da
 $('#aiAttach').onclick = () => $('#aiFile').click();
 $('#aiFile').onchange = async e => {
   const f = e.target.files[0]; if (!f) return; $('#aiFile').value = '';
-  if (!chatFlow) newChat(); userSay('📎 ' + f.name); sysSay('Reading…');
+  if (!chatFlow) newChat(); userSay('Attached ' + f.name); sysSay('Reading…');
   try {
     let text = '';
     if (/\.pdf$/i.test(f.name)) { if (!window.pdfjsLib) { botSay('PDF support failed.'); return; } const buf = await f.arrayBuffer(); const pdf = await pdfjsLib.getDocument({ data: buf }).promise; const parts = []; for (let i = 1; i <= pdf.numPages; i++) { const pg = await pdf.getPage(i); const ct = await pg.getTextContent(); parts.push(ct.items.map(x => x.str).join(' ')); } text = parts.join('\n\n'); }
@@ -2141,41 +2167,74 @@ $('#aiFile').onchange = async e => {
     text = text.replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
     const words = text.split(/\s+/).length;
     if (words < 20) { botSay('No selectable text.'); return; }
-    chatFlow.notes = (chatFlow.notes ? chatFlow.notes + '\n\n' : '') + text;
+    chatFlow.notes = (chatFlow.notes ? chatFlow.notes + '\n\n' : '') + text; chatFlow.notesName = f.name;
     sysSay('Added ~' + words + ' words.');
-    if (chatFlow.step === 'topic') { chatFlow.topic = 'the attached ' + f.name; chatFlow.step = 'grade'; botSay('Got notes. ' + FLOW_QUESTIONS.grade); updateChips(); }
+    botSay('Got your notes. Tell me what quiz to make from them, or tap a button below.'); updateChips();
   } catch (err) { logAIError('File read failed', err); botSay("Couldn't read that file."); }
 };
 $('#aiSend').onclick = async () => {
   if (!chatFlow) newChat(); const v = $('#aiInput').value.trim(); if (!v || chatFlow.waiting) return;
-  $('#aiInput').value = ''; userSay(v); await handleFlowAnswer(v);
+  $('#aiInput').value = ''; userSay(v);
+  if (/^try again$/i.test(v) && chatFlow.last) return generateFromRequest(chatFlow.last);
+  // A long paste with no clear ask is treated as notes to quiz on.
+  if (v.length > 400) { chatFlow.notes = (chatFlow.notes ? chatFlow.notes + '\n\n' : '') + v; return generateFromRequest('Make a quiz from the pasted notes'); }
+  await generateFromRequest(v);
 };
 $('#aiInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#aiSend').click(); } });
 $('#aiReset').onclick = () => { newChat(); };
-async function handleFlowAnswer(text) {
-  if (!chatFlow) newChat();
-  if (chatFlow.step === 'topic' && text.length > 400) { chatFlow.notes = (chatFlow.notes ? chatFlow.notes + '\n\n' : '') + text; chatFlow.topic = 'pasted notes'; chatFlow.step = 'grade'; botSay('Got notes. ' + FLOW_QUESTIONS.grade); updateChips(); return; }
-  const step = chatFlow.step; const parsed = FLOW_PARSERS[step] ? FLOW_PARSERS[step](text) : null;
-  if (parsed == null) { botSay(FLOW_RETRIES[step]); return; }
-  chatFlow[step] = parsed;
-  const idx = FLOW_ORDER.indexOf(step);
-  if (idx < FLOW_ORDER.length - 1) { chatFlow.step = FLOW_ORDER[idx + 1]; botSay(FLOW_QUESTIONS[chatFlow.step]); updateChips(); return; }
-  chatFlow.step = 'done'; updateChips(); await generateFromFlow();
+function titleFromRequest(text) {
+  const t = text.replace(/^(please\s+)?(can you\s+)?(make|create|write|generate|give)\s+(me\s+)?(an?\s+)?/i, '').replace(/[.!?]+$/, '').trim();
+  return (t.charAt(0).toUpperCase() + t.slice(1)).slice(0, 60) || 'Quiz';
 }
-async function generateFromFlow() {
-  setWaiting(true); sysSay('Generating ' + chatFlow.count + ' ' + chatFlow.difficulty + ' questions…');
-  const prompt = AI_PROMPT(chatFlow.count, chatFlow.topic + ' · grade ' + chatFlow.grade + ' · ' + chatFlow.difficulty, chatFlow.notes);
+async function generateFromRequest(text) {
+  const req = parseRequest(text);
+  chatFlow.last = text; chatFlow.failed = false;
+  setWaiting(true); updateChips(); sysSay('Making ' + req.count + ' question' + (req.count === 1 ? '' : 's') + '…');
+  const prompt = AI_PROMPT(req.count, 'whatever the teacher asks for here: "' + text.replace(/"/g, "'") + '". Follow any grade level, difficulty or style they mention', chatFlow.notes);
+  const fail = msg => { if (msg) botSay(msg); chatFlow.failed = true; setWaiting(false); updateChips(); };
   let raw = '';
   try { raw = await aiChat(prompt); } catch (e) {
-    if (e.noPuter) botSay(authState === 'exhausted' ? 'No AI credits left right now.' : 'Sign in to Puter first (follow the steps), then send your answer again.');
-    else { logAIError('AI request failed', e); botSay('AI request failed. See Errors panel.'); } setWaiting(false); chatFlow.step = 'difficulty'; updateChips(); return; }
+    if (e.noPuter) return fail(authState === 'exhausted' ? 'No AI credits left right now.' : 'Sign in to Puter first (follow the steps), then tap Try again.');
+    logAIError('AI request failed', e); return fail('AI request failed. See Errors panel.');
+  }
   let data = null; try { data = parseQuizJSON(raw); } catch (e) {}
-  if (!data || !data.questions.length) { logAIError('Bad JSON', new Error('No questions'), raw.slice(0, 400)); botSay('Invalid JSON. Try again.'); setWaiting(false); chatFlow.step = 'difficulty'; updateChips(); return; }
-  data.title = data.title || chatFlow.topic || 'Quiz';
-  addQuestionSet({ title: data.title, questions: data.questions, grade: chatFlow.grade, difficulty: chatFlow.difficulty });
+  if (!data || !data.questions.length) { logAIError('Bad JSON', new Error('No questions'), String(raw).slice(0, 400)); return fail('The AI sent back something I couldn’t read. Tap Try again.'); }
+  data.title = data.title || titleFromRequest(text);
+  addQuestionSet({ title: data.title, questions: data.questions, grade: req.grade, difficulty: req.difficulty });
   Cloud.trackAI();
-  botSay('Saved "' + data.title + '". Head to Questions tab.');
-  setWaiting(false); chatFlow.step = 'done'; updateChips();
+  botSay('Saved "' + data.title + '" with ' + data.questions.length + ' question' + (data.questions.length === 1 ? '' : 's') + '. It\'s in the Questions tab. Ask for another quiz any time.');
+  setWaiting(false); updateChips();
+}
+// Manual mode: the teacher writes the questions in the set editor.
+// Quiz Maker page: two cards with looping videos. Respect "reduce motion" by pausing them on the first frame.
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('#makerPick video').forEach(v => { v.removeAttribute('autoplay'); v.pause(); });
+function showMaker(view) {                 // 'pick' = the two cards, 'ai' = the AI chat
+  const ai = view === 'ai';
+  $('#aiView').classList.toggle('picking', !ai);
+  if (!ai && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('#makerPick video').forEach(v => { const p = v.play(); if (p) p.catch(() => {}); });
+  $('#aiModeHint').textContent = ai ? 'Tell the AI what quiz you want and it makes it. Only generating uses AI credits.' : 'Pick how you want to make your questions.';
+}
+function openAIMaker() {
+  showMaker('ai'); renderChat();
+  checkPuter().then(ok => {                // show the Puter steps only if there's no Puter account yet
+    if (ok || nav !== 'ai' || tour || $('#aiView').classList.contains('picking')) return;
+    if (authState === 'none') showPuterTutorial();
+    else if (authState === 'failed') showAICheck();            // the AI didn't load: show which address is blocked
+  });
+}
+$('#makerPick').addEventListener('click', e => { const c = e.target.closest('[data-maker]'); if (!c) return; if (c.dataset.maker === 'ai') openAIMaker(); else newManualSet(); });
+$('#makerBack').onclick = () => showMaker('pick');
+function newManualSet() {
+  qeState = { qs: { title: '', questions: [blankQuestion()], grade: '', difficulty: '' }, originalId: null, isNew: true, mode: 'edit' };
+  ensureQEShell();
+  document.getElementById('qeTitle').value = '';
+  document.getElementById('qeGradeInfo').textContent = '';
+  document.getElementById('qeSaveBtn').innerHTML = "<i class='bx bx-check'></i> Finish";
+  clearQEDirty();
+  setQEMode('edit');
+  document.getElementById('qeScrim').classList.add('show');
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => { const t = document.getElementById('qeTitle'), a = document.activeElement; if (t && (!a || a === document.body || !a.closest('#qeScrim'))) t.focus(); }, 50);   // don't steal focus if they already started typing
 }
 async function aiChat(prompt) {
   if (authState !== 'signed' && !(await checkPuter())) { showPuterTutorial(); const e = new Error('Not signed in to Puter'); e.noPuter = true; throw e; }
@@ -2282,17 +2341,18 @@ function teacherTourSteps() {
     { sel: '#assignQuizBtn', title: 'Assignments', text: '<b>Assign quiz</b>: pick a question set, then choose which game students play it in — or let them pick. Each assignment has a stats button to see how it went.', before: classTab('assignments') },
     { sel: '#assignTextBtn', title: 'Text assignments', text: 'Post a plain to-do (like “Read chapter 4”) without a quiz.' },
     { sel: '#gear', title: 'Class settings', text: 'Turn on the <b>class leaderboard</b>, choose whether students can post, hide the wall, or delete the class.' },
-    // ---- AI Quiz ----
-    { sel: ['#sidebar li[data-view="ai"]', '#bottomBar [data-bb="ai"]'], title: 'AI Quiz', text: 'Next, the AI quiz maker.', before: classTab('activity') },
-    { sel: '.chat-wrap', title: 'Chat with the quiz maker', text: 'It asks four things — <b>topic</b>, <b>grade</b>, <b>how many questions</b> and <b>difficulty</b> — then writes the quiz and saves it to Question sets.', before: page('ai') },
-    { sel: '#chatChips', optional: true, title: 'Quick answers', text: 'Tap a suggestion instead of typing.' },
+    // ---- Quiz Maker ----
+    { sel: ['#sidebar li[data-view="ai"]', '#bottomBar [data-bb="ai"]'], title: 'Quiz Maker', text: 'Next, where you make question sets.', before: classTab('activity') },
+    { sel: '#makerPick', title: 'AI or Manual', text: '<b>AI Question Maker</b>: tell the AI what quiz you want. <b>Manual Question Maker</b>: write the questions yourself, no AI needed.', before: () => { page('ai')(); showMaker('pick'); } },
+    { sel: '.chat-wrap', title: 'AI Question Maker', text: 'Type what you want in your own words, like “make me a 10 question dinosaur quiz for 3rd grade”. It writes the quiz and saves it to Question sets.', before: () => { page('ai')(); showMaker('ai'); } },
+    { sel: '#chatChips', optional: true, title: 'Examples', text: 'Tap an example instead of typing.' },
     { sel: '#aiAttach', title: 'Use your own notes', text: 'Attach a <b>.txt</b> or <b>.pdf</b> (or paste long notes) and the questions come from your material.' },
     { sel: '#authBadge', title: 'AI sign-in', text: 'The AI runs on <b>Puter</b>, a free service. This badge shows if you’re signed in — tap it to sign in the first time.' },
-    { sel: '#aiReset', title: 'Start over', text: '<b>New chat</b> starts a fresh quiz.' },
+    { sel: '#makerBack', title: 'Back to the choices', text: '<b>Back</b> returns to the AI and Manual cards. <b>New chat</b> starts over.' },
     // ---- Questions ----
     { sel: ['#sidebar li[data-view="questions"]', '#bottomBar [data-bb="questions"]'], title: 'Question sets', text: 'Every quiz you make lands here.', before: page('questions') },
     { sel: '#qsList .qset', title: 'A question set', text: 'Play it in any game, or use the buttons: <b>eye</b> shows/hides it in student practice, <b>assign</b> sends it to a class, <b>edit</b> changes questions, <b>trash</b> deletes it.' },
-    { sel: '#qsToAI', title: 'Make a new set', text: 'Jumps to AI Quiz to make another one.' },
+    { sel: '#qsToAI', title: 'Make a new set', text: 'Jumps to Quiz Maker to make another one.' },
     // ---- Analytics ----
     { sel: ['#sidebar li[data-view="analytics"]', '#bottomBar [data-bb="analytics"]'], title: 'Analytics', text: 'How each class is doing.', before: page('analytics') },
     { sel: '#anBody .an-classes', optional: true, title: 'Pick a class', text: 'Switch between your classes here.' },

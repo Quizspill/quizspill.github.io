@@ -29,7 +29,8 @@ canvas#game{position:absolute;image-rendering:pixelated;image-rendering:crisp-ed
 
 .start-btn{position:absolute;bottom:14px;right:14px;z-index:40;background:var(--yellow);color:#000;border:3px solid #000;
   font-family:inherit;font-size:12px;padding:12px 20px;cursor:pointer;box-shadow:0 0 0 3px var(--yellow)}
-.build-bar{position:absolute;bottom:10px;left:10px;z-index:40;display:flex;gap:8px}
+.build-bar{position:absolute;bottom:10px;left:10px;right:200px;z-index:40;display:flex;gap:8px;flex-wrap:wrap-reverse;pointer-events:none}
+.build-bar>*{pointer-events:auto}
 .build-btn{background:#000;border:3px solid #fff;color:#fff;font-family:inherit;font-size:8px;padding:5px 7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:62px}
 .build-btn img{width:33px;height:42px;image-rendering:pixelated;object-fit:contain}
 .build-btn .cost{color:var(--yellow)}
@@ -47,7 +48,8 @@ canvas#game{position:absolute;image-rendering:pixelated;image-rendering:crisp-ed
 .info-panel .btns{display:flex;gap:6px;margin-top:8px}
 .info-panel button{flex:1;white-space:nowrap;font-family:inherit;font-size:8px;padding:8px 4px;cursor:pointer;border:3px solid #fff;background:#000;color:#fff}
 .info-panel button.up{background:var(--yellow);border-color:var(--yellow);color:#000}
-.info-panel button.up:disabled{background:#555;border-color:#555;color:#aaa;cursor:default}
+.info-panel button#repairBtn{background:var(--green);border-color:var(--green)}
+.info-panel button.up:disabled,.info-panel button#repairBtn:disabled{background:#555;border-color:#555;color:#aaa;cursor:default}
 @media(max-width:700px){.coin-btn{padding:6px}.build-btn{min-width:50px}.build-btn img{width:22px;height:28px}.tip,.info-panel{bottom:74px}}
 
 .pause-overlay,.overlay{position:absolute;inset:0;z-index:60;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:24px}
@@ -98,7 +100,8 @@ canvas#game{position:absolute;image-rendering:pixelated;image-rendering:crisp-ed
   <div class="info-panel hidden" id="infoPanel">
     <h4 id="infoName">Archer</h4>
     <div id="infoStats"></div>
-    <div class="btns"><button type="button" class="up" id="upgradeBtn">Upgrade</button><button type="button" id="closeInfoBtn">Close</button></div>
+    <div class="btns"><button type="button" class="up" id="upgradeBtn">Upgrade</button><button type="button" class="up" id="repairBtn">Repair</button></div>
+    <div class="btns"><button type="button" id="closeInfoBtn">Close</button></div>
   </div>
 
   <div class="pause-overlay hidden" id="pauseOverlay"><div><div class="big">PAUSED</div><div class="small">Press P or tap to resume</div></div></div>
@@ -196,7 +199,9 @@ var sfx={
   twang:function(){tone({f0:880,f1:440,dur:0.06,type:"triangle",gain:0.04});},
   magic:function(){tone({f0:900,f1:1500,dur:0.12,type:"sine",gain:0.04});},
   cannon:function(){noise({dur:0.18,f0:600,f1:90,gain:0.18});},
-  boom:function(){noise({dur:0.25,f0:1400,f1:80,gain:0.16});}
+  boom:function(){noise({dur:0.25,f0:1400,f1:80,gain:0.16});},
+  fire:function(){noise({dur:0.35,f0:900,f1:300,gain:0.14});},
+  crash:function(){noise({dur:0.4,f0:1800,f1:60,gain:0.25});}
 };
 var CHORDS=[[146.83,174.61,220],[130.81,164.81,196],[116.54,146.83,174.61],[130.81,164.81,196]];   /* calm medieval minor */
 function startMusic(){
@@ -250,6 +255,17 @@ var SPR={
     "kgkbbbkgk",
     "kgkbBbkgk",
     ".kkbbbkk."],
+   ["..kgkgk..","..kgkgk..",".kkk.kkk."],
+   ["..kgkgk..",".kgk.kgk.",".kk...kk."]),
+  gobarcher:frames([
+    "k..kkk..k",
+    "kgkBBBkgk",
+    ".kgrgrgk.",
+    "..kgggk.b",
+    ".kBBBBBkb",
+    "kgkBBBkgb",
+    "kgkBbBkgb",
+    ".kkBBBkkb"],
    ["..kgkgk..","..kgkgk..",".kkk.kkk."],
    ["..kgkgk..",".kgk.kgk.",".kk...kk."]),
   orc:frames([
@@ -325,6 +341,36 @@ var TOWER_SPR={
     "kSSSSSSSSSSSk",
     "ksssksssskssk",
     "kkkkkkkkkkkkk"]),
+  dragon:pic([
+    "...........kkk.",
+    "..k.k.....kRRRk",
+    ".kRkRk...kRRkwk",
+    ".kRRRk..kRRRRRk",
+    "..kRRRk.kRRkkk.",
+    "...kRRRkRRk....",
+    "..kRRRRRRRk....",
+    ".kRRyyyyRRk....",
+    "kRRkyyyyRRk....",
+    "kRk.kyyyRk.....",
+    ".k..kRRRRk.....",
+    "...kRk.kRk.....",
+    "..kkk..kkk.....",
+    "..kssssssk.....",
+    ".kSSSSSSSSk...."]),
+  healer:pic([
+    "...kkk.....",
+    "..kwwwk..k.",
+    "..knknk.kgk",
+    "..knnnk..b.",
+    ".kwwgwwk.b.",
+    ".kwgggwknb.",
+    ".kwwgwwk.b.",
+    ".kwwwwwk.b.",
+    "kwwwwwwwkb.",
+    "kkkkkkkkkk.",
+    ".ksssssssk.",
+    ".kSSSSSSSk.",
+    "kkkkkkkkkkk"]),
   wizard:pic([
     "....k....k.",
     "...kPk..kck",
@@ -408,6 +454,7 @@ var ENEMY={
   slime:     {hp:4, spd:12,harm:1,pts:10,gold:3},
   smallslime:{hp:2, spd:17,harm:1,pts:5, gold:1},
   goblin:    {hp:3, spd:26,harm:1,pts:15,gold:4},
+  gobarcher: {hp:4, spd:20,harm:1,pts:20,gold:5,shoots:true},   /* stops near a defender, shoots it, walks on */
   orc:       {hp:16,spd:9, harm:3,pts:40,gold:10,armor:true},   /* armor: arrows and magic do half damage, cannonballs full */
   knight:    {hp:12,spd:14,harm:2,pts:30,gold:8},
   soldier:   {hp:5, spd:14,harm:1,pts:10,gold:2}
@@ -428,7 +475,7 @@ function killEnemy(e){
   var i=enemies.indexOf(e);if(i<0)return;
   enemies.splice(i,1);
   score+=ENEMY[e.type].pts;coins+=ENEMY[e.type].gold;updateHud();
-  burst(e.x,e.y-4,e.type==="slime"||e.type==="smallslime"?PAL.c:e.type==="orc"?PAL.o:e.type==="goblin"?PAL.g:PAL.s,10);
+  burst(e.x,e.y-4,e.type==="slime"||e.type==="smallslime"?PAL.c:e.type==="orc"?PAL.o:e.type==="goblin"||e.type==="gobarcher"?PAL.g:PAL.s,10);
   sfx.pop();
   if(e.type==="slime"){for(var k=0;k<2;k++)spawnEnemy("smallslime",{d:Math.max(0,e.d-3+k*6),off:k?3:-3});}   /* splits in two */
 }
@@ -441,13 +488,16 @@ function burst(x,y,c,n){for(var i=0;i<n;i++){var a=Math.random()*6.28,v=15+Math.
 var TOWER={
   archer:{name:"Archer",cost:50,dmg:1,range:42,rate:0.7,hp:20,desc:"Fast single arrows"},
   cannon:{name:"Cannon",cost:80,dmg:3,range:38,rate:1.8,hp:30,splash:14,desc:"Splash hits groups. Best vs orcs"},
-  wizard:{name:"Wizard",cost:70,dmg:2,range:40,rate:1.2,hp:18,slow:1.5,desc:"Magic bolts slow enemies"}
+  wizard:{name:"Wizard",cost:70,dmg:2,range:40,rate:1.2,hp:18,slow:1.5,desc:"Magic bolts slow enemies"},
+  dragon:{name:"Dragon",cost:150,dmg:3,range:36,rate:1.5,hp:40,cone:0.55,desc:"Fire breath burns every enemy in front of it"},
+  healer:{name:"Healer",cost:60,dmg:0,range:38,rate:1,hp:15,heal:2,desc:"Heals the defenders around it"}
 };
 var MAX_LVL=4;
 var towers=[],shots=[],buildType=null,selected=null,ghost=null;
 function stats(t){                                   /* a defender's numbers at its current level */
   var c=TOWER[t.type],l=t.lvl-1;
-  return{dmg:c.dmg*(1+0.5*l),range:c.range+4*l,rate:c.rate*Math.pow(0.85,l),hp:c.hp+6*l,splash:c.splash?c.splash+2*l:0,slow:c.slow?c.slow+0.3*l:0};
+  return{dmg:c.dmg*(1+0.5*l),range:c.range+4*l,rate:c.rate*Math.pow(0.85,l),hp:c.hp+6*l,splash:c.splash?c.splash+2*l:0,slow:c.slow?c.slow+0.3*l:0,
+    heal:c.heal?c.heal+1.2*l:0};
 }
 function upgradeCost(t){return Math.round(TOWER[t.type].cost*0.75*t.lvl);}
 function canPlace(x,y){
@@ -483,10 +533,13 @@ function findTarget(t,range){                      /* the enemy in range that is
 function updateTowers(dt){
   for(var i=0;i<towers.length;i++){
     var t=towers[i],st=stats(t);
+    if(t.breath>0)t.breath-=dt;
+    if(t.type==="healer"){healAround(t,st,dt);continue;}
     t.cd-=dt;if(t.cd>0)continue;
     var e=findTarget(t,st.range);if(!e)continue;
     t.cd=st.rate;t.face=e.x<t.x?-1:1;
     var sx=t.x,sy=t.y-(t.type==="archer"?16:t.type==="wizard"?13:11);
+    if(t.type==="dragon"){breathe(t,e,st);continue;}
     if(t.type==="archer"){shots.push({kind:"arrow",x:sx,y:sy,tgt:e,dmg:st.dmg,spd:170});sfx.twang();}
     else if(t.type==="wizard"){shots.push({kind:"bolt",x:sx+3*t.face,y:sy-6,tgt:e,dmg:st.dmg,spd:110,slow:st.slow});sfx.magic();}
     else{                                           /* cannonball: lobbed at where the enemy will be */
@@ -494,6 +547,53 @@ function updateTowers(dt){
       shots.push({kind:"ball",x0:sx+5*t.face,y0:sy,tx:lead.x,ty:lead.y,t:0,dur:0.6,dmg:st.dmg,splash:st.splash,x:sx,y:sy});sfx.cannon();
     }
   }
+}
+/* dragon: a cone of fire toward the target that hurts every enemy inside it */
+function breathe(t,e,st){
+  var hx=t.x+4*t.face,hy=t.y-13,dir=Math.atan2(e.y-4-hy,e.x-hx);
+  t.breath=0.35;t.breathDir=dir;sfx.fire();
+  for(var j=enemies.length-1;j>=0;j--){var en=enemies[j];if(!en)continue;
+    var dx=en.x-hx,dy=en.y-4-hy,d=Math.hypot(dx,dy),da=Math.abs(((Math.atan2(dy,dx)-dir)+Math.PI*3)%(Math.PI*2)-Math.PI);
+    if(d<=st.range&&da<=TOWER.dragon.cone)damageEnemy(en,st.dmg,true);}
+  for(var k=0;k<18;k++){var a=dir+(Math.random()-0.5)*TOWER.dragon.cone*2,v=50+Math.random()*60;
+    particles.push({x:hx,y:hy,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:0.25+Math.random()*0.2,c:Math.random()<0.5?"#ffb040":"#ffd23f",fly:true});}
+}
+/* healer: slowly gives health back to every other defender in range */
+function healAround(t,st,dt){
+  var any=false;
+  for(var j=0;j<towers.length;j++){var o=towers[j];if(o===t||o.hp>=o.maxHp)continue;
+    if(Math.hypot(o.x-t.x,o.y-t.y)<=st.range){o.hp=Math.min(o.maxHp,o.hp+st.heal*dt);any=true;
+      if(Math.random()<dt*4)particles.push({x:o.x+(Math.random()-0.5)*8,y:o.y-8-Math.random()*8,vx:0,vy:-12,life:0.5,c:"#5cc96b",fly:true});}}
+  if(any&&Math.random()<dt*3)particles.push({x:t.x+4,y:t.y-14,vx:0,vy:-10,life:0.5,c:"#5cc96b",fly:true});
+}
+/* goblin archers: when a defender is close, stop, shoot it once, then walk on for a while */
+function enemyShoot(e,dt){
+  if(e.cool>0)e.cool-=dt;
+  if(e.stopT>0){
+    e.stopT-=dt;
+    if(!e.fired&&e.stopT<=0.6){e.fired=true;var tg=nearestTower(e,48);
+      if(tg){shots.push({kind:"earrow",x:e.x,y:e.y-6,tower:tg,dmg:3+Math.floor(wave/4),spd:120});sfx.twang();}}
+    return e.stopT>0;
+  }
+  if(!(e.cool>0)&&nearestTower(e,44)){e.stopT=1.1;e.fired=false;e.cool=3;var tg2=nearestTower(e,44);e.face=tg2.x<e.x?-1:1;return true;}
+  return false;
+}
+function nearestTower(e,r){var best=null,bd=r;for(var i=0;i<towers.length;i++){var d=Math.hypot(towers[i].x-e.x,towers[i].y-e.y);if(d<=bd){bd=d;best=towers[i];}}return best;}
+function damageTower(t,n){
+  if(towers.indexOf(t)<0)return;
+  t.hp-=n;t.flash=0.1;
+  if(t.hp<=0){                                       /* destroyed: gone until you build again */
+    towers.splice(towers.indexOf(t),1);
+    burst(t.x,t.y-6,"#8b5a2b",14);burst(t.x,t.y-6,"#aab2c0",8);sfx.crash();
+    if(selected===t){selected=null;showInfo();}
+    showTip("A "+TOWER[t.type].name+" was destroyed! Build it again, and use a Healer or Repair to keep the others alive.");
+  }else if(selected===t)showInfo();
+}
+function repairCost(t){return Math.ceil((t.maxHp-t.hp)*0.5);}
+function repairTower(t){
+  if(!t||t.hp>=t.maxHp)return false;
+  var c=repairCost(t);if(coins<c){sfx.no();return false;}
+  coins-=c;t.hp=t.maxHp;burst(t.x,t.y-8,"#5cc96b",10);sfx.upgrade();updateHud();showInfo();return true;
 }
 function updateShots(dt){
   for(var i=shots.length-1;i>=0;i--){
@@ -506,6 +606,13 @@ function updateShots(dt){
         for(var j=enemies.length-1;j>=0;j--){var e=enemies[j];if(e&&Math.hypot(e.x-s.tx,e.y-s.ty)<=s.splash)damageEnemy(e,s.dmg,true);}
         burst(s.tx,s.ty,"#ffb040",10);burst(s.tx,s.ty,"#5a5a5a",6);sfx.boom();
       }
+      continue;
+    }
+    if(s.kind==="earrow"){
+      var tw=s.tower;if(towers.indexOf(tw)<0){shots.splice(i,1);continue;}
+      var ex=tw.x-s.x,ey=tw.y-8-s.y,ed=Math.hypot(ex,ey),es=s.spd*dt;
+      if(ed<=es+1){shots.splice(i,1);damageTower(tw,s.dmg);burst(tw.x,tw.y-8,PAL.r,3);}
+      else{s.x+=ex/ed*es;s.y+=ey/ed*es;s.ang=Math.atan2(ey,ex);}
       continue;
     }
     var tg=s.tgt;
@@ -547,14 +654,18 @@ function showInfo(){
   function row(label,v,nv){return '<div class="row"><span>'+label+'</span><b>'+v+(nv!==undefined&&nv!==v?' <i>&gt; '+nv+'</i>':'')+'</b></div>';}
   function r1(v){return Math.round(v*10)/10;}
   document.getElementById("infoName").textContent=c.name+"  LV "+t.lvl;
-  var h=row("Damage",r1(st.dmg),nx&&r1(nx.dmg))+row("Range",st.range,nx&&nx.range)+row("Shots / sec",r1(1/st.rate),nx&&r1(1/nx.rate))+
-    row("Health",Math.ceil(t.hp)+"/"+t.maxHp,nx&&nx.hp);
+  var h=c.heal?row("Heals / sec",r1(st.heal),nx&&r1(nx.heal))+row("Range",st.range,nx&&nx.range)
+    :row("Damage",r1(st.dmg),nx&&r1(nx.dmg))+row("Range",st.range,nx&&nx.range)+row(t.type==="dragon"?"Breaths / sec":"Shots / sec",r1(1/st.rate),nx&&r1(1/nx.rate));
+  h+=row("Health",Math.ceil(t.hp)+"/"+t.maxHp,nx&&nx.hp);
   if(c.splash)h+=row("Splash",st.splash,nx&&nx.splash);
   if(c.slow)h+=row("Slow (sec)",r1(st.slow),nx&&r1(nx.slow));
   document.getElementById("infoStats").innerHTML=h;
   var ub=document.getElementById("upgradeBtn");
   if(t.lvl>=MAX_LVL){ub.textContent="Max level";ub.disabled=true;}
   else{var cost=upgradeCost(t);ub.textContent="Upgrade "+cost;ub.disabled=coins<cost;}
+  var rb=document.getElementById("repairBtn");
+  if(t.hp>=t.maxHp){rb.textContent="Full health";rb.disabled=true;}
+  else{var rc=repairCost(t);rb.textContent="Repair "+rc;rb.disabled=coins<rc;}
   el.classList.remove("hidden");
 }
 function toMap(ev){var r=canvas.getBoundingClientRect();return{x:(ev.clientX-r.left)/r.width*MW,y:(ev.clientY-r.top)/r.height*MH};}
@@ -571,6 +682,7 @@ canvas.addEventListener("pointerdown",function(ev){
   selected=towerAt(m.x,m.y);showInfo();if(selected)sfx.ui();
 });
 document.getElementById("upgradeBtn").addEventListener("click",function(){upgradeTower(selected);});
+document.getElementById("repairBtn").addEventListener("click",function(){repairTower(selected);});
 document.getElementById("closeInfoBtn").addEventListener("click",function(){selected=null;showInfo();});
 
 /* ============ WAVES ============ */
@@ -584,6 +696,7 @@ function buildWave(n){
   for(var i=0;i<count;i++){
     var r=Math.random(),type="slime";
     if(n>=2&&r<0.4)type="goblin";
+    if(n>=3&&r>=0.4&&r<0.58)type="gobarcher";
     if(n>=3&&r>0.85)type="orc";
     q.push({type:type,wait:gap});
   }
@@ -678,13 +791,15 @@ function update(dt){
     var e=enemies[i];
     e.t+=dt;if(e.flash>0)e.flash-=dt;
     if(e.slowT>0)e.slowT-=dt;
+    if(ENEMY[e.type].shoots&&enemyShoot(e,dt))continue;         /* standing still to shoot */
     e.d+=e.spd*(e.slowT>0?0.55:1)*dt;
     if(e.d>=PATH_LEN){enemies.splice(i,1);loseHearts(ENEMY[e.type].harm,e);if(phase==="over")return;continue;}
     placeEnemy(e);
   }
   updateTowers(dt);updateShots(dt);
+  if(selected&&Math.random()<dt*4)showInfo();
   if(tipT>0){tipT-=dt;if(tipT<=0)document.getElementById("tip").classList.add("hidden");}
-  for(var p=particles.length-1;p>=0;p--){var pa=particles[p];pa.life-=dt;pa.x+=pa.vx*dt;pa.y+=pa.vy*dt;pa.vy+=90*dt;if(pa.life<=0)particles.splice(p,1);}
+  for(var p=particles.length-1;p>=0;p--){var pa=particles[p];pa.life-=dt;pa.x+=pa.vx*dt;pa.y+=pa.vy*dt;if(!pa.fly)pa.vy+=90*dt;if(pa.life<=0)particles.splice(p,1);}
   if(phase==="wave"&&!queue.length&&!enemies.length)waveCleared();
   if(shake>0)shake=Math.max(0,shake-dt*12);
   if(hurtFlash>0)hurtFlash=Math.max(0,hurtFlash-dt*3);
@@ -713,12 +828,13 @@ function drawTower(t){
   ctx.fillStyle="rgba(0,0,0,.25)";ctx.fillRect(x,t.y+2,sp.width,2);
   if(t.face<0&&t.type!=="archer"){ctx.save();ctx.translate(x+sp.width,y);ctx.scale(-1,1);ctx.drawImage(sp,0,0);ctx.restore();}
   else ctx.drawImage(sp,x,y);
+  if(t.flash>0){t.flash-=1/60;ctx.globalAlpha=0.5;ctx.fillStyle="#ef5b4c";ctx.fillRect(x,y,sp.width,sp.height-3);ctx.globalAlpha=1;}
   for(var l=0;l<t.lvl;l++){ctx.fillStyle=PAL.k;ctx.fillRect(x+l*3-1+Math.round((sp.width-t.lvl*3)/2),t.y+4,3,3);ctx.fillStyle=PAL.y;ctx.fillRect(x+l*3+Math.round((sp.width-t.lvl*3)/2),t.y+5,1,1);}
   if(t.hp<t.maxHp){var bw=sp.width-2,bx=x+1,by=y-4;ctx.fillStyle=PAL.k;ctx.fillRect(bx-1,by-1,bw+2,4);ctx.fillStyle="#333";ctx.fillRect(bx,by,bw,2);
     ctx.fillStyle="#3cc0d6";ctx.fillRect(bx,by,Math.max(1,Math.round(bw*t.hp/t.maxHp)),2);}
 }
 function drawShot(s){
-  if(s.kind==="arrow"){var ca=Math.cos(s.ang||0),sa=Math.sin(s.ang||0);
+  if(s.kind==="arrow"||s.kind==="earrow"){var ca=Math.cos(s.ang||0),sa=Math.sin(s.ang||0);
     ctx.fillStyle="#8b5a2b";for(var i=1;i<4;i++)ctx.fillRect(Math.round(s.x-ca*i),Math.round(s.y-sa*i),1,1);
     ctx.fillStyle="#fff8e6";ctx.fillRect(Math.round(s.x),Math.round(s.y),1,1);}
   else if(s.kind==="bolt"){ctx.fillStyle=PAL.p;ctx.fillRect(Math.round(s.x)-1,Math.round(s.y)-1,3,3);ctx.fillStyle="#fff";ctx.fillRect(Math.round(s.x),Math.round(s.y),1,1);}
@@ -769,7 +885,7 @@ addEventListener("keydown",function(e){
   else if(e.key==="m"||e.key==="M")toggleMute();
   else if(e.key===" "&&phase==="build"&&!quizOpen&&!document.getElementById("startBtn").classList.contains("hidden")){e.preventDefault();startWave();}
   else if(e.key==="Escape"){setBuild(null);selected=null;showInfo();}
-  else if(e.key>="1"&&e.key<="3"){var k=Object.keys(TOWER)[+e.key-1];setBuild(buildType===k?null:k);}
+  else if(e.key>="1"&&e.key<="5"){var k=Object.keys(TOWER)[+e.key-1];setBuild(buildType===k?null:k);}
 });
 document.addEventListener("pointerdown",function(){initAudio();if(AC&&AC.state==="suspended")AC.resume();},{once:true});
 updateMuteIcon();
@@ -785,7 +901,8 @@ window.__td={info:function(){return{wave:wave,hearts:hearts,coins:coins,score:sc
   setCoins:function(n){coins=n;updateHud();},quizOpen:function(){return quizOpen;},
   place:function(type,x,y){return placeTower(type,x,y);},canPlace:canPlace,
   upgrade:function(i){return upgradeTower(towers[i]);},
-  towers:function(){return towers.map(function(t){var s=stats(t);return{type:t.type,x:t.x,y:t.y,lvl:t.lvl,dmg:s.dmg,range:s.range,hp:t.hp};});},
+  towers:function(){return towers.map(function(t){var s=stats(t);return{type:t.type,x:t.x,y:t.y,lvl:t.lvl,dmg:s.dmg,range:s.range,hp:t.hp,maxHp:t.maxHp};});},
+  hurtTower:function(i,n){damageTower(towers[i],n);},repair:function(i){return repairTower(towers[i]);},
   enemyList:function(){return enemies.map(function(e){return{type:e.type,x:e.x,y:e.y,hp:e.hp,slow:e.slowT>0};});}};
 buildBar();
 

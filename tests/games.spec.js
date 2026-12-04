@@ -162,7 +162,7 @@ test('castle defense: losing every heart ends the game and reports the score to 
 test('castle defense: build defenders off the road with coins, upgrade them, and they defeat enemies for coins', async ({ page }) => {
   const errors = await openGame(page, 'towerdefense');
   const td = () => page.evaluate(() => window.__td.info());
-  await expect(page.locator('.build-btn')).toHaveCount(3);
+  await expect(page.locator('.build-btn')).toHaveCount(5);   // archer, cannon, wizard, dragon, healer
   expect(await page.evaluate(() => window.__td.canPlace(78, 100))).toBe(false);          // on the road
   // tap-to-build: pick the Archer, then tap open grass next to the first bend of the road
   const spot = await page.evaluate(() => { for (let y = 90; y < 140; y++) for (let x = 50; x < 66; x++) if (window.__td.canPlace(x, y)) return { x, y }; });
@@ -233,5 +233,43 @@ test('castle defense: Get coins pauses the wave for one question', async ({ page
   expect(await page.evaluate(() => window.__td.enemyList()[0].x)).toBe(frozen);   // nothing moves while the question is open
   await page.locator('.quiz-box .opt[data-opt="0"]').click(); await page.locator('.quiz-box .btn').click();
   expect((await page.evaluate(() => window.__td.info())).coins).toBe(125);
+  expect(errors).toEqual([]);
+});
+
+// finds an open spot near the road's first bend and builds there
+async function buildNear(page, type) {
+  return page.evaluate(t => { for (let x = 90; x < 125; x++) for (let y = 92; y < 140; y++) if (window.__td.place(t, x, y)) return { x, y }; return null; }, type);
+}
+
+test('castle defense: goblin archers stop to shoot defenders; Repair costs coins; a destroyed defender is gone', async ({ page }) => {
+  const errors = await openGame(page, 'towerdefense');
+  await page.evaluate(() => window.__td.setCoins(500));
+  expect(await buildNear(page, 'cannon')).not.toBeNull();
+  await page.evaluate(() => window.__td.spawn('gobarcher', 120));
+  await expect.poll(() => page.evaluate(() => window.__td.towers()[0].hp), { timeout: 5000 }).toBeLessThan(30);   // it got shot
+  const t = (await page.evaluate(() => window.__td.towers()))[0];
+  const coins = (await page.evaluate(() => window.__td.info())).coins;
+  expect(await page.evaluate(() => window.__td.repair(0))).toBe(true);
+  expect((await page.evaluate(() => window.__td.towers()))[0].hp).toBe(t.maxHp);
+  expect((await page.evaluate(() => window.__td.info())).coins).toBe(coins - Math.ceil((t.maxHp - t.hp) * 0.5));
+  await page.evaluate(() => window.__td.hurtTower(0, 999));
+  expect(await page.evaluate(() => window.__td.towers().length)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('castle defense: the Healer heals nearby defenders and the Dragon burns a group at once', async ({ page }) => {
+  const errors = await openGame(page, 'towerdefense');
+  await page.evaluate(() => window.__td.setCoins(1000));
+  await buildNear(page, 'archer');
+  const h = await page.evaluate(() => { const a = window.__td.towers()[0];
+    for (let dx = -30; dx <= 30; dx++) for (let dy = -30; dy <= 30; dy++) if (Math.hypot(dx, dy) < 30 && window.__td.place('healer', a.x + dx, a.y + dy)) return true; return false; });
+  expect(h).toBe(true);
+  await page.evaluate(() => window.__td.hurtTower(0, 10));
+  await expect.poll(() => page.evaluate(() => window.__td.towers()[0].hp), { timeout: 8000 }).toBe(20);   // healed back to full
+  // dragon: three orcs bunched together all get hurt by its fire (clear the archer and healer first)
+  await page.evaluate(() => { window.__td.hurtTower(0, 999); window.__td.hurtTower(0, 999); });
+  expect(await buildNear(page, 'dragon')).not.toBeNull();
+  await page.evaluate(() => { for (let i = 0; i < 3; i++) window.__td.spawn('orc', 115 + i * 2); });
+  await expect.poll(() => page.evaluate(() => window.__td.enemyList().filter(e => e.hp < 16).length), { timeout: 6000 }).toBe(3);
   expect(errors).toEqual([]);
 });
