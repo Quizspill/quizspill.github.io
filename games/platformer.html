@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Platformer</title>
+<style>
+  /* Platformer: 10 levels drawn with the Pixel Adventure art pack (games/platformer/). Rules: platformer-engine.js,
+     levels: platformer-levels.js. Questions come at checkpoints, when hearts run out, and to unlock the next level. */
+  *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+  body{background:#211f30;color:#fff;display:flex;flex-direction:column;align-items:center;touch-action:none}
+  .hud{display:flex;gap:14px;font-size:10px;padding:12px 64px 8px 12px;flex-wrap:wrap;justify-content:center;align-items:center;width:100%}
+  .hud b{color:#f6d743}.hud .hearts b{color:#ff6b6b}
+  .hud .lvbtn{background:none;border:none;cursor:pointer;display:flex}
+  .hud .lvbtn img{width:42px;height:44px}
+  .stage{flex:1;width:100%;display:flex;align-items:center;justify-content:center;min-height:0;position:relative}
+  canvas{display:block;background:#000}
+  .tip{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(0,0,0,.75);padding:8px 12px;font-size:9px;
+    max-width:90%;text-align:center;line-height:1.6;pointer-events:none;transition:opacity .6s}
+  .pad{display:none;width:100%;justify-content:space-between;padding:10px 14px calc(14px + env(safe-area-inset-bottom));gap:12px}
+  .coarse .pad{display:flex}
+  .pad .grp{display:flex;gap:12px}
+  .pad .btn{--px-line:#fff;width:72px;height:60px;background:#000;color:#fff;font-size:16px;cursor:pointer;touch-action:none}
+  .pad .btn.on{background:#333}
+  .pad .jump{width:110px;font-size:12px}
+  .screen{position:fixed;inset:0;background:rgba(15,14,26,.94);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px;overflow-y:auto}
+  .screen.hidden{display:none}
+  .card{max-width:560px;width:100%;text-align:center}
+  .card h1{font-size:20px;margin-bottom:6px;color:#f6d743}
+  .card h2{font-size:12px;margin:18px 0 10px;color:#9fb3c8}
+  .card p{font-size:10px;line-height:1.8;color:#cbd5e1}
+  .levels{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;max-width:360px;margin:0 auto}
+  .levels button{background:none;border:none;cursor:pointer;padding:4px;display:flex;flex-direction:column;align-items:center;gap:4px;font:inherit;color:#9fb3c8;font-size:8px}
+  .levels img{width:57px;height:51px}
+  .levels button.lock{cursor:default}
+  .levels button.lock img{filter:grayscale(1) brightness(.45)}
+  .levels button.pick img{outline:3px solid #f6d743;outline-offset:2px}
+  .chars{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .chars button{background:#000;border:none;cursor:pointer;padding:8px 6px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;font:inherit;color:#fff;font-size:7px;width:84px;
+    box-shadow:0 -3px 0 #555,0 3px 0 #555,-3px 0 0 #555,3px 0 0 #555}
+  .chars button.on{box-shadow:0 -3px 0 #f6d743,0 3px 0 #f6d743,-3px 0 0 #f6d743,3px 0 0 #f6d743}
+  .chars canvas{width:64px;height:64px;background:transparent}
+  .chars button.lock{cursor:default;color:#777}
+  .chars button.lock canvas{filter:brightness(0);opacity:.55}
+  .big{margin-top:22px;padding:14px 26px;background:#f6d743;color:#000;font-size:12px;cursor:pointer;--px-line:#000}
+  .row2{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+  .ghost{background:#000;color:#fff;--px-line:#fff}
+</style>
+</head>
+<body class="px">
+<div class="hud">
+  <button class="lvbtn" id="toLevels" title="Levels"><img class="pxi" src="platformer/btn-levels.png" alt="Levels"></button>
+  <span>Level <b id="hLv">1</b></span><span class="hearts">Hearts <b id="hHp">3</b></span>
+  <span>Fruit <b id="hFr">0</b></span><span>Score <b id="hSc">0</b></span><span>Strikes <b id="hSt">0</b>/3</span>
+</div>
+<div class="stage"><canvas id="cv" width="320" height="180"></canvas><div class="tip" id="tip"></div></div>
+<div class="pad">
+  <div class="grp"><button class="btn" id="bL">◀</button><button class="btn" id="bR">▶</button></div>
+  <button class="btn jump" id="bJ">JUMP</button>
+</div>
+
+<div class="screen" id="menu"><div class="card">
+  <h1>Platformer</h1>
+  <p>Reach the trophy at the end of each level.<br>Checkpoints and new levels ask a question.</p>
+  <h2>Pick a level</h2><div class="levels" id="lvGrid"></div>
+  <h2>Character</h2><div class="chars" id="chGrid"></div>
+  <button class="btn big" id="playBtn">Play</button>
+</div></div>
+
+<div class="screen hidden" id="clear"><div class="card">
+  <h1 id="clTitle">Level clear!</h1>
+  <p id="clText"></p>
+  <div class="row2" id="clBtns"></div>
+</div></div>
+
+<script src="quiz-modal.js?v=3"></script>
+<script src="pixel.js?v=3"></script>
+<script src="platformer-engine.js?v=1"></script>
+<script src="platformer-levels.js?v=1"></script>
+<script>
+(function () {
+  'use strict';
+  var E = PlatEngine, T = E.T, VW = 320, VH = 180;      // the view in art pixels; narrower and taller on an upright phone
+  var $ = function (i) { return document.getElementById(i); };
+  var cv = $('cv'), g = cv.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('coarse');
+
+  // ---------- art ----------
+  var CHARS = [
+    { id: 'frog', name: 'Ninja Frog', unlock: 0 }, { id: 'pink', name: 'Pink Man', unlock: 3 },
+    { id: 'mask', name: 'Mask Dude', unlock: 6 }, { id: 'virtual', name: 'Virtual Guy', unlock: 9 }
+  ];
+  var ANIMS = { idle: 11, run: 12, jump: 1, fall: 1, 'double-jump': 6, 'wall-jump': 5, hit: 7 };
+  var IMG = {};
+  function img(name, src) { var i = new Image(); i.src = 'platformer/' + src; IMG[name] = i; return i; }
+  CHARS.forEach(function (c) { Object.keys(ANIMS).forEach(function (a) { img(c.id + '/' + a, 'chars/' + c.id + '/' + a + '.png'); }); });
+  ['terrain', 'appear', 'disappear', 'spikes', 'saw', 'chain', 'fire-off', 'fire-on', 'fire-hit', 'tramp', 'tramp-jump', 'plat',
+   'fall-on', 'fall-off', 'cp-noflag', 'cp-out', 'cp-idle', 'end-idle', 'end-pressed', 'start', 'fruit-collected']
+    .forEach(function (n) { img(n, n + '.png'); });
+  ['green', 'blue', 'brown', 'pink', 'purple', 'yellow', 'gray'].forEach(function (b) { img('bg-' + b, 'bg-' + b + '.png'); });
+  ['apple', 'bananas', 'cherries', 'kiwi', 'melon', 'orange', 'pineapple', 'strawberry'].forEach(function (f) { img('fruit-' + f, 'fruit-' + f + '.png'); });
+  var THEME = { grass: [6, 0], orange: [6, 4], pink: [6, 8] };   // where each ground style sits in terrain.png (in tiles)
+
+  function frame(name, fw, fh, i, x, y, flip) {
+    var im = IMG[name]; if (!im || !im.complete || !im.naturalWidth) return;
+    var n = Math.max(1, Math.floor(im.naturalWidth / fw)); i = ((i % n) + n) % n;
+    x = Math.round(x); y = Math.round(y);
+    if (flip) { g.save(); g.translate(x + fw, y); g.scale(-1, 1); g.drawImage(im, i * fw, 0, fw, fh, 0, 0, fw, fh); g.restore(); }
+    else g.drawImage(im, i * fw, 0, fw, fh, x, y, fw, fh);
+  }
+
+  // ---------- saved progress (this device) ----------
+  var SAVE_KEY = 'quizspill-platformer';
+  var save = { unlocked: 1, pick: 'frog', beaten: 0 };
+  try { var sv = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (sv && sv.unlocked) save = Object.assign(save, sv); } catch (e) {}
+  function store() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+  function charOpen(c) { return save.beaten >= c.unlock; }
+
+  // ---------- questions ----------
+  var hearts = 3, score = 0, qIdx = 0, qOpen = false;
+  var K = GameKit({ id: 'platformer', ammo: 3, gainCorrect: 3, gainWrong: 1, maxWrong: 3, onUpdate: hud,
+                    getScore: function () { return score; }, restart: restart });
+  function quiz(o) {
+    return makeQuizModal({
+      title: o.title, sub: o.sub, feedback: o.feedback, gainCorrect: o.right, gainWrong: o.wrong,
+      isOpen: function () { return qOpen; }, setOpen: function (v) { qOpen = v; },
+      getIdx: function () { return qIdx; }, setIdx: function (v) { qIdx = v; },
+      getAmmo: o.get, setAmmo: o.set, onUpdate: hud,
+      onAnswer: function (q, c) { K.answers.push({ qIdx: q, correct: c }); if (!c) K.wrong++; }
+    });
+  }
+  var getScore = function () { return score; }, setScore = function (v) { score = v; };
+  var heartQ = quiz({ title: 'Out of hearts!', sub: 'Right = <b>3 hearts</b> &nbsp;·&nbsp; Wrong = 1 heart and a strike', right: 3, wrong: 1,
+    get: function () { return hearts; }, set: function (v) { hearts = v; },
+    feedback: function (ok) { return ok ? '<b style="color:#f0c14b">+3 hearts</b>' : '+1 heart'; } });
+  var cpQ = quiz({ title: 'Checkpoint!', sub: 'Right = <b>+50 points</b>. Your spot is saved either way.', right: 50, wrong: 0,
+    get: getScore, set: setScore, feedback: function (ok) { return ok ? '<b style="color:#f0c14b">+50 points</b>' : 'Wrong answers are strikes.'; } });
+  var lvQ = quiz({ title: 'Unlock the next level', sub: 'Answer right to open it. <b>+100 points</b>', right: 100, wrong: 0,
+    get: getScore, set: setScore, feedback: function (ok) { return ok ? '<b style="color:#f0c14b">+100 points</b>' : 'Wrong answers are strikes.'; } });
+  function ask(q, then) { q(function (ok) { hud(); if (K.wrong >= 3) { playing = false; K.end(false); } else then(ok); }); }
+
+  // ---------- game state ----------
+  var lvN = 1, world = null, playing = false, appear = 0, endT = 0, pick = save.pick, menuLv = Math.min(save.unlocked, 10);
+  var keys = { l: false, r: false, j: false }, prevJ = false, tipT = 0;
+  function hud() {
+    $('hLv').textContent = lvN; $('hHp').textContent = hearts; $('hFr').textContent = world ? world.fruit : 0;
+    $('hSc').textContent = score; $('hSt').textContent = K.wrong;
+  }
+  function startLevel(n) {
+    lvN = n; var L = PLAT_LEVELS[n - 1];
+    world = E.load(L); appear = 21; endT = 0; playing = true;
+    $('menu').classList.add('hidden'); $('clear').classList.add('hidden');
+    var tip = $('tip'), tipText = n === 1 && document.body.classList.contains('coarse') ? 'Tap the arrows to run and JUMP to jump' : L.tip || ''; tip.textContent = tipText; tip.style.opacity = tipText ? 1 : 0; tipT = 300;
+    hud();
+  }
+  function restart() { hearts = 3; score = 0; world = null; playing = false; showMenu(); hud(); }
+
+  // ---------- menu ----------
+  function showMenu() {
+    playing = false; $('clear').classList.add('hidden'); $('menu').classList.remove('hidden');
+    var lg = $('lvGrid'); lg.innerHTML = '';
+    for (var i = 1; i <= 10; i++) (function (n) {
+      var open = n <= save.unlocked, b = document.createElement('button');
+      b.className = (open ? '' : 'lock') + (n === menuLv ? ' pick' : ''); b.dataset.lv = n;
+      b.innerHTML = '<img class="pxi" src="platformer/levels/' + (n < 10 ? '0' : '') + n + '.png" alt="Level ' + n + '">' + (open ? '' : 'Locked');
+      b.onclick = function () { if (!open) return; menuLv = n; showMenu(); };
+      lg.appendChild(b);
+    })(i);
+    var cg = $('chGrid'); cg.innerHTML = '';
+    CHARS.forEach(function (c) {
+      var open = charOpen(c), b = document.createElement('button');
+      b.className = (open ? '' : 'lock') + (c.id === pick ? ' on' : ''); b.dataset.char = c.id;
+      var cc = document.createElement('canvas'); cc.width = 32; cc.height = 32; b.appendChild(cc);
+      var lab = document.createElement('span'); lab.textContent = open ? c.name : 'Beat level ' + c.unlock; b.appendChild(lab);
+      var im = IMG[c.id + '/idle'], paint = function () { cc.getContext('2d').drawImage(im, 0, 0, 32, 32, 0, 0, 32, 32); };
+      if (im.complete) paint(); else im.addEventListener('load', paint);
+      b.onclick = function () { if (!open) return; pick = c.id; save.pick = pick; store(); showMenu(); };
+      cg.appendChild(b);
+    });
+  }
+  $('playBtn').onclick = function () { startLevel(menuLv); };
+  $('toLevels').onclick = function () { if (!qOpen && !K.over) { menuLv = lvN; showMenu(); } };
+
+  // ---------- level finished ----------
+  function finished() {
+    playing = false;
+    var newChar = null;
+    if (lvN > save.beaten) { save.beaten = lvN; CHARS.forEach(function (c) { if (c.unlock === lvN) newChar = c; }); store(); }
+    clearScreen('Level ' + lvN + ' clear!', 'Fruit ' + world.fruit + '.' + (newChar ? ' New character: ' + newChar.name + '!' : '') +
+      (lvN < 10 ? ' Answer a question to unlock level ' + (lvN + 1) + '.' : ' One last question to win!'),
+      [[lvN < 10 ? 'Unlock level ' + (lvN + 1) : 'Final question', unlockNext]]);
+  }
+  function unlockNext() {
+    $('clear').classList.add('hidden');
+    ask(lvQ, function (ok) {
+      if (!ok) return clearScreen('Not quite', 'That one was wrong. Try another question.', [['Try again', unlockNext]]);
+      if (lvN >= 10) { K.end(true); return; }
+      save.unlocked = Math.max(save.unlocked, lvN + 1); store(); menuLv = lvN + 1;
+      clearScreen('Level ' + (lvN + 1) + ' unlocked!', 'Score ' + score + '.', [['Next level', function () { startLevel(lvN + 1); }], ['Levels', showMenu, 'ghost']]);
+    });
+  }
+  function clearScreen(title, text, btns) {
+    $('clTitle').textContent = title; $('clText').textContent = text;
+    var box = $('clBtns'); box.innerHTML = '';
+    btns.forEach(function (b) { var el = document.createElement('button'); el.className = 'btn big ' + (b[2] || ''); el.textContent = b[0]; el.onclick = b[1]; box.appendChild(el); });
+    $('clear').classList.remove('hidden');
+  }
+
+  // ---------- each frame ----------
+  function update() {
+    if (!playing || qOpen || K.over || !world) return;
+    if (tipT > 0 && --tipT === 0) $('tip').style.opacity = 0;
+    if (appear > 0) { appear--; return; }          // arriving: nothing moves yet
+    var dir = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), press = keys.j && !prevJ; prevJ = keys.j;
+    var ev = E.step(world, { dir: dir, jump: keys.j, press: press });
+    if (ev.indexOf('fruit') >= 0) { score += 10; hud(); }
+    if (ev.indexOf('checkpoint') >= 0) { keys.j = false; ask(cpQ, function () { hud(); }); }
+    if (ev.indexOf('hurt') >= 0) { hearts--; hud(); }
+    if (world.p.dead > 42) {                                  // hit, then vanish, then back at the checkpoint
+      if (hearts <= 0) { world.p.dead = 1; ask(heartQ, function () { E.respawn(world); appear = 21; hud(); }); }
+      else { E.respawn(world); appear = 21; }
+    }
+    if (world.done && ++endT === 50) finished();
+  }
+
+  function cam() {
+    var p = world.p, mw = world.W * T, mh = world.H * T;
+    return { x: Math.max(0, Math.min(mw - VW, Math.round(p.x + 8 - VW / 2))), y: Math.max(0, Math.min(mh - VH, Math.round(p.y + 12 - VH * 0.55))) };
+  }
+  function solidAt(x, y) { return x < 0 || x >= world.W || y >= world.H || (y >= 0 && world.solid[y][x] && PLAT_LEVELS[lvN - 1].map[y][x] === '#'); }
+  function draw() {
+    var L = world ? PLAT_LEVELS[lvN - 1] : PLAT_LEVELS[0], t = world ? world.t : 0;
+    // scrolling tiled background
+    var bg = IMG['bg-' + L.bg], off = (t * 0.4) % 64;
+    for (var by = -64; by < VH + 64; by += 64) for (var bx = 0; bx < VW; bx += 64) if (bg.complete) g.drawImage(bg, bx, Math.round(by + off));
+    if (!world) return;
+    var c = cam(); g.save(); g.translate(-c.x, -c.y);
+    var tx0 = Math.floor(c.x / T), tx1 = Math.ceil((c.x + VW) / T), ty0 = Math.floor(c.y / T), ty1 = Math.ceil((c.y + VH) / T);
+    var th = THEME[L.theme], ter = IMG.terrain;
+    for (var ty = ty0; ty <= ty1 && ty < world.H; ty++) for (var tx = tx0; tx <= tx1 && tx < world.W; tx++) {
+      if (L.map[ty][tx] !== '#') continue;
+      var col = !solidAt(tx - 1, ty) ? 0 : !solidAt(tx + 1, ty) ? 2 : 1, row = ty === 0 || !solidAt(tx, ty - 1) ? 0 : !solidAt(tx, ty + 1) ? 2 : 1;
+      if (ter.complete) g.drawImage(ter, (th[0] + col) * T, (th[1] + row) * T, T, T, tx * T, ty * T, T, T);
+    }
+    world.ents.forEach(function (e) {
+      if (e.x < c.x - 64 || e.x > c.x + VW + 64) return;
+      var f = Math.floor(t / 3);
+      switch (e.k) {
+        case 'fruit': if (!e.got) frame('fruit-' + L.fruit, 32, 32, f, e.x - 8, e.y - 8 + (Math.sin((t + e.x) / 12) > 0 ? 1 : 0));
+                      else if (t - e.gotT < 18) frame('fruit-collected', 32, 32, Math.floor((t - e.gotT) / 3), e.x - 8, e.y - 8); break;
+        case 'spike': frame('spikes', 16, 16, 0, e.x, e.y); break;
+        case 'saw': frame('saw', 38, 38, f, e.x - 19, e.y - 19); break;
+        case 'fire': var fs = E.fireState(world, e); frame(fs === 2 ? 'fire-on' : fs === 1 ? 'fire-hit' : 'fire-off', 16, 32, f, e.x, e.y); break;
+        case 'tramp': frame(e.t < 24 ? 'tramp-jump' : 'tramp', 28, 28, e.t < 24 ? Math.floor(e.t / 3) : 0, e.x - 6, e.y - 12); break;
+        case 'plat': frame('plat', 32, 8, f, e.x, e.y); break;
+        case 'fall': frame(e.state === 2 ? 'fall-off' : 'fall-on', 32, 10, f, e.x + (e.state === 1 ? (t % 4 < 2 ? 1 : -1) : 0), e.y); break;
+        case 'cp': if (!e.on) frame('cp-noflag', 64, 64, 0, e.x - 16, e.y - 48);
+                   else if (e.t < 78) frame('cp-out', 64, 64, Math.floor(e.t / 3), e.x - 16, e.y - 48);
+                   else frame('cp-idle', 64, 64, f, e.x - 16, e.y - 48); break;
+        case 'end': frame(e.hit && e.t < 24 ? 'end-pressed' : 'end-idle', 64, 64, Math.floor(e.t / 3), e.x - 24, e.y - 48); break;
+      }
+    });
+    if (world.start) frame('start', 64, 64, 0, world.start.x - 40, world.start.y + E.PH - 64 + 16);
+    drawPlayer();
+    g.restore();
+  }
+  function drawPlayer() {
+    var p = world.p, sx = p.x + E.PW / 2 - 16, sy = p.y + E.PH - 32, ch = pick, f = Math.floor(world.t / 3), name;
+    if (appear > 0) { frame('appear', 96, 96, Math.floor((21 - appear) / 3), sx - 32, sy - 32); return; }
+    if (p.dead) {
+      if (p.dead < 21) frame(ch + '/hit', 32, 32, Math.floor(p.dead / 3), sx, sy, p.face < 0);
+      else if (p.dead < 42) frame('disappear', 96, 96, Math.floor((p.dead - 21) / 3), sx - 32, sy - 32);
+      return;
+    }
+    if (p.wall && p.vy > 0) name = 'wall-jump';
+    else if (p.dj) name = 'double-jump';
+    else if (!p.onG) name = p.vy < 0 ? 'jump' : 'fall';
+    else name = Math.abs(p.vx) > 0.1 ? 'run' : 'idle';
+    frame(ch + '/' + name, 32, 32, f, sx, sy, p.wall ? p.wall > 0 : p.face < 0);
+  }
+
+  // fixed 60 steps a second, drawn whenever the screen refreshes
+  var acc = 0, last = 0;
+  function loop(now) {
+    acc += Math.min(100, now - (last || now)); last = now;
+    while (acc >= 1000 / 60) { update(); acc -= 1000 / 60; }
+    draw(); requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // fit the 320 x 180 screen into the space, keeping pixels square
+  function fit() {
+    var st = cv.parentElement, w = st.clientWidth - 8, h = st.clientHeight - 8;
+    if (w / h < 1.2) { VW = 200; VH = Math.max(150, Math.min(224, Math.floor(VW * h / w))); } else { VW = 320; VH = 180; }
+    if (cv.width !== VW || cv.height !== VH) { cv.width = VW; cv.height = VH; g.imageSmoothingEnabled = false; }
+    var s = Math.min(w / VW, h / VH);
+    if (s >= 2) s = Math.floor(s);
+    cv.style.width = Math.round(VW * s) + 'px'; cv.style.height = Math.round(VH * s) + 'px';
+  }
+  addEventListener('resize', fit); fit();
+
+  // ---------- controls ----------
+  var KEYMAP = { ArrowLeft: 'l', a: 'l', A: 'l', ArrowRight: 'r', d: 'r', D: 'r', ArrowUp: 'j', w: 'j', W: 'j', ' ': 'j' };
+  addEventListener('keydown', function (e) { var k = KEYMAP[e.key]; if (k && !qOpen) { keys[k] = true; e.preventDefault(); } });
+  addEventListener('keyup', function (e) { var k = KEYMAP[e.key]; if (k) keys[k] = false; });
+  addEventListener('blur', function () { keys.l = keys.r = keys.j = false; });
+  [['bL', 'l'], ['bR', 'r'], ['bJ', 'j']].forEach(function (b) {
+    var el = $(b[0]);
+    var on = function (e) { e.preventDefault(); keys[b[1]] = true; el.classList.add('on'); };
+    var off = function () { keys[b[1]] = false; el.classList.remove('on'); };
+    el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off);
+  });
+
+  showMenu(); hud();
+  // for tests
+  window.__plat = { startLevel: startLevel, world: function () { return world; }, save: function () { return save; }, keys: keys,
+                    state: function () { return { lv: lvN, hearts: hearts, score: score, playing: playing, strikes: K.wrong }; } };
+})();
+</script>
+</body>
+</html>
