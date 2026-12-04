@@ -2206,12 +2206,14 @@ async function generateFromRequest(text) {
   setWaiting(false); updateChips();
 }
 // Manual mode: the teacher writes the questions in the set editor.
-// Quiz Maker page: two cards with looping videos. Respect "reduce motion" by pausing them on the first frame.
-if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('#makerPick video').forEach(v => { v.removeAttribute('autoplay'); v.pause(); });
+// Quiz Maker page: one animated scene. Tap the robot for the AI maker, the person for the manual maker.
+// "Reduce motion" stops the scene's animation.
+const REDUCE_MOTION = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mkScene = document.querySelector('#makerPick .mk-scene');
+if (mkScene) mkScene.addEventListener('load', () => { try { if (REDUCE_MOTION) mkScene.contentDocument.documentElement.pauseAnimations(); } catch (e) {} });
 function showMaker(view) {                 // 'pick' = the two cards, 'ai' = the AI chat
   const ai = view === 'ai';
   $('#aiView').classList.toggle('picking', !ai);
-  if (!ai && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('#makerPick video').forEach(v => { const p = v.play(); if (p) p.catch(() => {}); });
   $('#aiModeHint').textContent = ai ? 'Tell the AI what quiz you want and it makes it. Only generating uses AI credits.' : 'Pick how you want to make your questions.';
 }
 function openAIMaker() {

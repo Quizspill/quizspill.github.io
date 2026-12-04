@@ -176,18 +176,20 @@ main{padding:28px 24px;color:var(--dark)}
 /* Quiz Maker: two cards (AI and Manual), each with a figure that types, then waves */
 #aiView.picking .ai-only{display:none!important}
 #aiView:not(.picking) #makerPick{display:none}
-.maker-pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;max-width:860px;margin:8px auto 0}
 #aiView.picking .pagehead{justify-content:center;text-align:center}
-.maker-card{aspect-ratio:1/1;background:var(--light);border:2px solid transparent;border-radius:20px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:18px 16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;font:inherit;color:var(--dark);transition:transform .15s,border-color .15s,box-shadow .15s}
-.maker-card:hover,.maker-card:focus-visible{transform:translateY(-3px);box-shadow:0 8px 22px rgba(0,0,0,.12);outline:none}
-.maker-card.mk-ai:hover,.maker-card.mk-ai:focus-visible{border-color:#3C91E6}
-.maker-card.mk-manual:hover,.maker-card.mk-manual:focus-visible{border-color:#f2994a}
-.maker-card .mk-art{width:100%;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
-.maker-card .mk-art{background:#fff;border-radius:14px;overflow:hidden}
-.maker-card .mk-art video{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
-.maker-card b{font-size:20px;font-weight:600;margin-top:6px}
-.maker-card small{font-size:13px;color:var(--dark-grey)}
-@media (max-width:560px){.maker-pick{grid-template-columns:1fr;max-width:340px;margin:0 auto}.maker-card b{font-size:18px}}
+.maker-pick{position:relative;max-width:900px;margin:8px auto 0;background:#fff;border-radius:20px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:16px 16px 84px;overflow:hidden}
+.maker-pick::after{content:"";position:absolute;left:50%;top:24px;bottom:24px;width:1px;background:#e3e6ee;pointer-events:none}
+.maker-pick .mk-scene{display:block;width:100%;aspect-ratio:990/485;pointer-events:none;position:relative;z-index:1}
+.mk-spot{position:absolute;top:0;bottom:0;width:50%;border:0;background:transparent;cursor:pointer;font:inherit;color:#1f2a44;display:flex;align-items:flex-end;justify-content:center;padding:0 8px 22px;transition:background .15s}
+.mk-spot.mk-ai{left:0}
+.mk-spot.mk-manual{right:0}
+.mk-spot span{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+.mk-spot b{font-size:19px;font-weight:600;white-space:nowrap;line-height:1.3}
+.mk-spot small{font-size:13px;color:#7a8194;white-space:nowrap}
+.mk-spot:hover,.mk-spot:focus-visible{outline:none;background:#f6f8fc}
+.mk-spot.mk-ai:hover b,.mk-spot.mk-ai:focus-visible b{color:#3C91E6}
+.mk-spot.mk-manual:hover b,.mk-spot.mk-manual:focus-visible b{color:#c94bbf}
+@media (max-width:560px){.maker-pick{padding:10px 10px 64px}.mk-spot{padding-bottom:16px}.mk-spot b{font-size:13px}.mk-spot small{font-size:11px}}
 .ai-errors{background:#fde8e6;border:1px solid #f2c1bd;border-radius:10px;margin:0 0 12px;overflow:hidden}
 .ai-errors[hidden]{display:none}
 .ai-errors .hd{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#f8d5d2;color:#8a2721;font-weight:600;font-size:14px}
