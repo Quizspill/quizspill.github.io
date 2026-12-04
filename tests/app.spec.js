@@ -582,3 +582,18 @@ test('confetti: the leaderboard cheers once for a new top-3 spot, not on every v
   });
   expect(cheers).toEqual([1, 2]);
 });
+
+test('AI mode: a loading animation shows while the AI makes questions, then goes away', async ({ page }) => {
+  const reply = JSON.stringify({ title: 'Planets', questions: [{ question: 'Which planet is red?', options: ['Mars', 'Venus', 'Earth', 'Jupiter'], answer: 'Mars', correct: 0, hangmanClue: 'The red planet', hangmanAnswer: 'Mars' }] });
+  const errors = await openApp(page, { aiReply: reply });
+  await page.evaluate(() => { authState = 'signed'; checkPuter = async () => true; const c = puter.ai.chat;
+    puter.ai.chat = (p, o) => new Promise(r => setTimeout(() => r(c(p, o)), 1500)); goNav('ai'); });
+  await page.click('[data-maker="ai"]');
+  await page.fill('#aiInput', 'a planets quiz');
+  await page.click('#aiSend');
+  await expect(page.locator('#aiLoader')).toContainText('Making 10 questions');
+  await expect(page.locator('#aiLoader .ai-loader-anim')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => qsets.some(q => q.title === 'Planets'))).toBe(true);
+  await expect(page.locator('#aiLoader')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

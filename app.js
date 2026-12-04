@@ -2178,7 +2178,30 @@ function botSay(t) { addMsg('bot', t); }
 function userSay(t) { addMsg('user', t); }
 function sysSay(t) { addMsg('sys', t); }
 function addMsg(kind, text) { const log = $('#chatLog'); const el = document.createElement('div'); el.className = 'msg ' + kind; el.textContent = text; log.appendChild(el); log.scrollTop = log.scrollHeight; }
-function setWaiting(w) { if (!chatFlow) chatFlow = {}; chatFlow.waiting = w; $('#aiSend').innerHTML = w ? "<i class='bx bx-loader-alt spin'></i>" : "<i class='bx bx-send'></i>"; $('#aiSend').disabled = w; }
+// "Loading questions" animation in the chat while the AI writes. Uses the Lottie player from cdnjs (loaded the
+// first time it's needed); if that can't load, or motion is reduced, it falls back to a plain spinner.
+let lottieReady = null;
+function loadLottie() {
+  if (!lottieReady) lottieReady = window.lottie ? Promise.resolve(window.lottie) : new Promise(res => {
+    const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_light.min.js';
+    sc.onload = () => res(window.lottie || null); sc.onerror = () => res(null); document.head.appendChild(sc);
+  });
+  return lottieReady;
+}
+function showAILoader(text) {
+  const log = $('#chatLog'); hideAILoader();
+  const el = document.createElement('div'); el.className = 'msg sys ai-loader'; el.id = 'aiLoader';
+  el.innerHTML = `<div class="ai-loader-anim"><i class='bx bx-loader-alt spin'></i></div><span></span>`;
+  el.querySelector('span').textContent = text;
+  log.appendChild(el); log.scrollTop = log.scrollHeight;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  loadLottie().then(L => {
+    const box = el.querySelector('.ai-loader-anim'); if (!L || !el.isConnected) return;
+    box.innerHTML = ''; el._anim = L.loadAnimation({ container: box, renderer: 'svg', loop: true, autoplay: true, path: 'media/loading-questions.json' });
+  });
+}
+function hideAILoader() { const el = document.getElementById('aiLoader'); if (!el) return; if (el._anim) el._anim.destroy(); el.remove(); }
+function setWaiting(w) { if (!w) hideAILoader(); if (!chatFlow) chatFlow = {}; chatFlow.waiting = w; $('#aiSend').innerHTML = w ? "<i class='bx bx-loader-alt spin'></i>" : "<i class='bx bx-send'></i>"; $('#aiSend').disabled = w; }
 $('#chatChips').addEventListener('click', e => { const c = e.target.closest('[data-chip]'); if (!c) return; $('#aiInput').value = c.dataset.chip; $('#aiSend').click(); });
 $('#aiAttach').onclick = () => $('#aiFile').click();
 $('#aiFile').onchange = async e => {
@@ -2213,7 +2236,7 @@ function titleFromRequest(text) {
 async function generateFromRequest(text) {
   const req = parseRequest(text);
   chatFlow.last = text; chatFlow.failed = false;
-  setWaiting(true); updateChips(); sysSay('Making ' + req.count + ' question' + (req.count === 1 ? '' : 's') + '…');
+  setWaiting(true); updateChips(); showAILoader('Making ' + req.count + ' question' + (req.count === 1 ? '' : 's') + '…');
   const prompt = AI_PROMPT(req.count, 'whatever the teacher asks for here: "' + text.replace(/"/g, "'") + '". Follow any grade level, difficulty or style they mention', chatFlow.notes);
   const fail = msg => { if (msg) botSay(msg); chatFlow.failed = true; setWaiting(false); updateChips(); };
   let raw = '';
