@@ -41,10 +41,11 @@ test('the quiz question pop-up keeps the normal, easy-to-read font', async ({ pa
 // ---- Platformer ----
 const platLoad = async page => { await page.addScriptTag({ url: '/games/platformer-engine.js' }); await page.addScriptTag({ url: '/games/platformer-levels.js' }); };
 
-test('platformer: 10 levels, all rows the same width, each with a start, a finish and a checkpoint', async ({ page }) => {
+test('platformer: 30 levels in 3 worlds, all rows the same width, each with a start, a finish and a checkpoint', async ({ page }) => {
   await page.goto('/games/platformer.html');
   const info = await page.evaluate(() => PLAT_LEVELS.map(L => ({ w: new Set(L.map.map(r => r.length)).size, s: L.map.join('').split('S').length - 1, e: L.map.join('').split('E').length - 1, c: L.map.join('').includes('C') })));
-  expect(info).toHaveLength(10);
+  expect(info).toHaveLength(30);
+  expect(await page.evaluate(() => PLAT_LEVELS.map(L => L.world).join(','))).toBe(Array(10).fill('normal').concat(Array(10).fill('ice'), Array(10).fill('beach')).join(','));
   for (const l of info) expect(l).toEqual({ w: 1, s: 1, e: 1, c: true });
 });
 
@@ -83,7 +84,7 @@ test('platformer: finishing a level asks a question that unlocks the next one, a
   await page.click('#playBtn');
   await page.evaluate(() => { const w = __plat.world(), e = w.ents.find(x => x.k === 'end'); w.p.x = e.x; w.p.y = e.y + 16 - 24; });
   await expect(page.locator('#clear')).toBeVisible();
-  await expect(page.locator('#clTitle')).toContainText('Level 1 clear');
+  await expect(page.locator('#clTitle')).toContainText('Level 1-1 clear');
   await page.click('#clBtns button');
   await page.click('.quiz-box .opt[data-opt="0"]');   // wrong: a strike, and another try
   await page.click('.quiz-box .btn');
@@ -92,7 +93,7 @@ test('platformer: finishing a level asks a question that unlocks the next one, a
   await page.click('#clBtns button');
   await page.click('.quiz-box .opt[data-opt="1"]');
   await page.click('.quiz-box .btn');
-  await expect(page.locator('#clTitle')).toContainText('Level 2 unlocked');
+  await expect(page.locator('#clTitle')).toContainText('Level 1-2 unlocked');
   await page.reload();
   await expect(page.locator('#lvGrid button[data-lv="2"]')).not.toHaveClass(/lock/);
   await expect(page.locator('#lvGrid button[data-lv="3"]')).toHaveClass(/lock/);
@@ -109,6 +110,63 @@ test('platformer: characters unlock by beating levels 3, 6 and 9', async ({ page
   await expect(page.locator('#chGrid [data-char="mask"]')).toHaveClass(/on/);
   await page.click('#chGrid [data-char="virtual"]');                                  // still locked
   await expect(page.locator('#chGrid [data-char="virtual"]')).not.toHaveClass(/on/);
+  expect(errors).toEqual([]);
+});
+
+test('platformer: Skip asks 3 questions; all 3 right skips the level, a wrong one does not (and is not a strike)', async ({ page }) => {
+  const errors = await openGame(page, 'platformer');
+  await page.click('#playBtn');
+  await page.click('#skipBtn');
+  await page.click('.quiz-box .opt[data-opt="1"]'); await page.click('.quiz-box .btn');
+  await page.click('.quiz-box .opt[data-opt="0"]'); await page.click('.quiz-box .btn');      // wrong on the 2nd
+  await expect(page.locator('#clTitle')).toContainText('No skip');
+  expect(await page.evaluate(() => [__plat.state().strikes, __plat.save().unlocked])).toEqual([0, 1]);
+  await page.click('#clBtns button');                                                       // keep playing
+  await expect(page.locator('#clear')).toBeHidden();
+  await page.click('#skipBtn');
+  for (let i = 0; i < 3; i++) { await page.click('.quiz-box .opt[data-opt="1"]'); await page.click('.quiz-box .btn'); }
+  await expect(page.locator('#clTitle')).toContainText('Level skipped');
+  expect(await page.evaluate(() => __plat.save().unlocked)).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test('platformer: the Ice and Beach worlds open after world 1 and world 2', async ({ page }) => {
+  const errors = await openGame(page, 'platformer');
+  await expect(page.locator('#wTabs [data-world="2"]')).toHaveClass(/lock/);
+  await page.evaluate(() => localStorage.setItem('quizspill-platformer', JSON.stringify({ unlocked: 10, beaten: 9, pick: 'frog' })));
+  await page.reload();
+  await page.click('#playBtn');                                       // level 1-10
+  await page.evaluate(() => { const w = __plat.world(), e = w.ents.find(x => x.k === 'end'); w.p.x = e.x; w.p.y = e.y + 16 - 24; });
+  await expect(page.locator('#clTitle')).toContainText('World 1 complete');
+  await expect(page.locator('#clText')).toContainText('Ice World');
+  await page.click('#clBtns button');
+  await page.click('.quiz-box .opt[data-opt="1"]'); await page.click('.quiz-box .btn');
+  await expect(page.locator('#clTitle')).toContainText('2-1 unlocked');
+  await page.click('#clBtns button');                                 // next level: ice
+  expect(await page.evaluate(() => [__plat.state().lv, __plat.world().ice])).toEqual([11, true]);
+  await page.click('#toLevels');
+  await expect(page.locator('#wTabs [data-world="2"]')).toHaveClass(/on/);
+  await expect(page.locator('#lvGrid button[data-lv="11"]')).not.toHaveClass(/lock/);
+  await expect(page.locator('#wTabs [data-world="3"]')).toHaveClass(/lock/);
+  expect(errors).toEqual([]);
+});
+
+test('platformer: ice is slippery and crabs can be stomped', async ({ page }) => {
+  const errors = await openGame(page, 'platformer');
+  const slide = await page.evaluate(() => {
+    const w = PlatEngine.load(PLAT_LEVELS[10]);                       // 2-1, ice
+    for (let i = 0; i < 60; i++) PlatEngine.step(w, { dir: 1, jump: false, press: false });
+    const x = w.p.x; for (let i = 0; i < 10; i++) PlatEngine.step(w, { dir: 0, jump: false, press: false });
+    return w.p.x - x;
+  });
+  expect(slide).toBeGreaterThan(5);                                   // keeps sliding after letting go
+  const stomp = await page.evaluate(() => {
+    const w = PlatEngine.load(PLAT_LEVELS[20]), c = w.ents.find(e => e.k === 'crab'), ev = [];   // 3-1, beach
+    w.p.x = c.x + 3; w.p.y = c.y - 30; w.p.vy = 2;
+    for (let i = 0; i < 20 && !c.dead; i++) ev.push(...PlatEngine.step(w, { dir: 0, jump: false, press: false }));
+    return { dead: !!c.dead, hurt: ev.includes('hurt'), stomp: ev.includes('stomp') };
+  });
+  expect(stomp).toEqual({ dead: true, hurt: false, stomp: true });
   expect(errors).toEqual([]);
 });
 
