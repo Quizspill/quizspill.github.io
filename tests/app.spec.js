@@ -546,13 +546,54 @@ test('Quiz Maker page: two cards; AI opens the chat and Back returns to the card
   await expect(page.locator('#aiView h1')).toHaveText('Quiz Maker');
   await expect(page.locator('[data-maker="ai"]')).toContainText('AI Question Maker');
   await expect(page.locator('[data-maker="manual"]')).toContainText('Manual Question Maker');
-  await expect(page.locator('[data-maker="ai"] video')).toHaveAttribute('src', 'media/maker-ai.mp4?v=2');
-  await expect(page.locator('[data-maker="manual"] video')).toHaveAttribute('src', 'media/maker-manual.mp4');
+  await expect(page.locator('#makerPick .mk-scene')).toHaveAttribute('data', 'media/maker-scene.svg');
+  await expect(page.locator('[data-maker="ai"]')).toContainText('AI Question Maker');
+  await expect(page.locator('[data-maker="manual"]')).toContainText('Manual Question Maker');
   await expect(page.locator('#chatWrap')).toBeHidden();
   await page.click('[data-maker="ai"]');
   await expect(page.locator('#chatWrap')).toBeVisible();
   await expect(page.locator('#makerPick')).toBeHidden();
   await page.click('#makerBack');
   await expect(page.locator('#makerPick')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('confetti: a burst plays over the page and then removes itself', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.evaluate(() => celebrate(true));
+  await expect(page.locator('.confetti.big img')).toBeVisible();
+  await expect(page.locator('.confetti')).toHaveCount(0, { timeout: 7000 });
+  expect(errors).toEqual([]);
+});
+
+test('confetti: the leaderboard cheers once for a new top-3 spot, not on every visit', async ({ page }) => {
+  await openApp(page);
+  const cheers = await page.evaluate(() => {
+    let n = 0; celebrate = () => { n++; };
+    studentIdentity.id = 'me';
+    const box = document.createElement('div'); box.id = 'studentTabBody'; document.body.appendChild(box);
+    const c = { id: 'lbtest', remote: true, leaderboard: [
+      { sid: 'a', name: 'Ann', correct: 9 }, { sid: 'me', name: 'Me', correct: 5 }, { sid: 'b', name: 'Bo', correct: 1 }] };
+    renderStudentLeaderboard(c); renderStudentLeaderboard(c);          // 2nd place, seen twice: one cheer
+    const first = n;
+    c.leaderboard[1].correct = 10; c.leaderboard.sort((x, y) => y.correct - x.correct);
+    renderStudentLeaderboard(c);                                       // moved up to 1st: cheer again
+    return [first, n];
+  });
+  expect(cheers).toEqual([1, 2]);
+});
+
+test('AI mode: a loading animation shows while the AI makes questions, then goes away', async ({ page }) => {
+  const reply = JSON.stringify({ title: 'Planets', questions: [{ question: 'Which planet is red?', options: ['Mars', 'Venus', 'Earth', 'Jupiter'], answer: 'Mars', correct: 0, hangmanClue: 'The red planet', hangmanAnswer: 'Mars' }] });
+  const errors = await openApp(page, { aiReply: reply });
+  await page.evaluate(() => { authState = 'signed'; checkPuter = async () => true; const c = puter.ai.chat;
+    puter.ai.chat = (p, o) => new Promise(r => setTimeout(() => r(c(p, o)), 1500)); goNav('ai'); });
+  await page.click('[data-maker="ai"]');
+  await page.fill('#aiInput', 'a planets quiz');
+  await page.click('#aiSend');
+  await expect(page.locator('#aiLoader')).toContainText('Making 10 questions');
+  await expect(page.locator('#aiLoader .ai-loader-anim')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => qsets.some(q => q.title === 'Planets'))).toBe(true);
+  await expect(page.locator('#aiLoader')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
