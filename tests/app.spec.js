@@ -546,7 +546,7 @@ test('Quiz Maker page: two cards; AI opens the chat and Back returns to the card
   await expect(page.locator('#aiView h1')).toHaveText('Quiz Maker');
   await expect(page.locator('[data-maker="ai"]')).toContainText('AI Question Maker');
   await expect(page.locator('[data-maker="manual"]')).toContainText('Manual Question Maker');
-  await expect(page.locator('[data-maker="ai"] video')).toHaveAttribute('src', 'media/maker-ai.mp4');
+  await expect(page.locator('[data-maker="ai"] video')).toHaveAttribute('src', 'media/maker-ai.mp4?v=2');
   await expect(page.locator('[data-maker="manual"] video')).toHaveAttribute('src', 'media/maker-manual.mp4');
   await expect(page.locator('#chatWrap')).toBeHidden();
   await page.click('[data-maker="ai"]');
