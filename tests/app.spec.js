@@ -423,7 +423,7 @@ test('market: points from right answers buy a pack; the cube is kept, equipped, 
   const errors = await openApp(page);
   await createClass(page);
   await becomeStudentAndJoin(page);
-  await page.click('[data-student-tab="market"]');
+  await page.evaluate(() => renderMarket());          // the Market tab is hidden for now; its code stays
   await expect(page.locator('#mkPoints')).toHaveText('0');
   await expect(page.locator('#mkOpen')).toBeDisabled();
   await expect(page.locator('.mk-item.locked')).toHaveCount(14);
@@ -661,5 +661,37 @@ test('AI chat: if the quiz writer refuses an unsuitable topic, nothing is saved'
   await page.click('#aiSend');
   await expect(page.locator('#chatLog .msg.bot').last()).toContainText("can't make a quiz on that topic");
   expect(await page.evaluate(() => qsets.length)).toBe(before);
+  expect(errors).toEqual([]);
+});
+
+
+test('student tabs: Join class comes first, then each class; Practice and Market are gone', async ({ page }) => {
+  const errors = await openApp(page);
+  await createClass(page, 'Math');
+  await becomeStudentAndJoin(page);
+  const tabs = page.locator('#studentClassTabs .ctab');
+  await expect(tabs.first()).toContainText('Join class');
+  await expect(tabs.nth(1)).toContainText('Math');
+  await expect(page.locator('[data-student-tab="practice"]')).toHaveCount(0);
+  await expect(page.locator('[data-student-tab="market"]')).toHaveCount(0);
+  await expect(page.locator('[data-student-tab="assignments"]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('class icon: the teacher picks one (shortlist or search) and it shows for teacher and students', async ({ page }) => {
+  const errors = await openApp(page);
+  await createClass(page, 'Science');
+  await page.click('#gear');
+  await page.click('#si');
+  await expect(page.locator('#ipGrid [data-icon="bxs-flask"]')).toBeVisible();
+  await page.fill('#ipSearch', 'planet');
+  await expect(page.locator('#ipGrid [data-icon="bxs-planet"]')).toBeVisible();
+  await page.click('#ipGrid [data-icon="bxs-planet"]');
+  await expect(page.locator('#modal')).toContainText('Teacher settings');      // back to settings
+  expect(await page.evaluate(() => classes[0].settings.icon)).toBe('bxs-planet');
+  await expect(page.locator('#classView .ctop h1 i.bxs-planet')).toBeVisible();
+  await page.evaluate(() => closeModal());
+  await becomeStudentAndJoin(page);
+  await expect(page.locator('#studentClassTabs .ctab i.bxs-planet')).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -221,6 +221,7 @@ function showSettings() {
   <div class="set"><div>Allow students to post<small>Students can write on the wall</small></div><label class="sw"><input type="checkbox" id="s1" ${s.studentsCanPost ? 'checked' : ''}><span></span></label></div>
   <div class="set"><div>Show posts wall<small>Students can see the wall</small></div><label class="sw"><input type="checkbox" id="s2" ${s.wallVisible ? 'checked' : ''}><span></span></label></div>
   <div class="set"><div>Class leaderboard<small>Students see the whole class ranked by correct answers and can compete</small></div><label class="sw"><input type="checkbox" id="s3" ${s.leaderboard ? 'checked' : ''}><span></span></label></div>
+  <div class="set"><div>Class icon<small>Shown next to the class name for you and your students</small></div><button class="btn ghost icon-btn" id="si"><i class='bx ${classIcon(c)}'></i> Change</button></div>
   <div class="set"><div>Students<small>${(c.students || []).length} in this class — rename or remove</small></div><button class="btn ghost" id="sr">Manage</button></div>
   <div class="set"><div>Join code<small>${c.code}</small></div><button class="btn ghost" id="sc">Show</button></div>
   <div class="foot" style="margin-top:20px"><button class="btn danger" id="dc">Delete class</button><button class="btn" id="sv">Done</button></div>`);
@@ -228,11 +229,45 @@ function showSettings() {
   $('#s2').onchange = e => { s.wallVisible = e.target.checked; save(); render(); };
   $('#s3').onchange = e => { s.leaderboard = e.target.checked; save(); render(); toast(s.leaderboard ? 'Leaderboard on for students' : 'Leaderboard hidden'); };
   $('#sc').onclick = showCode;
+  $('#si').onclick = () => pickClassIcon(c);
   $('#sr').onclick = () => { if ((c.students || []).length || (c.blocked || []).length) showRoster(); else toast('No students yet — share the join code'); };
   $('#sv').onclick = closeModal;
   $('#dc').onclick = () => { if (confirm('Delete "' + c.name + '"? This cannot be undone.')) {
     if (!c.remote) Cloud.deleteClass(c.code).catch(() => {});
     classes = classes.filter(x => x.id !== c.id); activeId = classes.length ? classes[0].id : null; save(); closeModal(); render(); } };
+}
+// Class icons come from Boxicons, the icon set the app already uses. A school-subject shortlist shows first;
+// the search box looks through the whole library (names list in media/class-icons.json, loaded on first search).
+const CLASS_ICONS = ['bxs-graduation', 'bxs-school', 'bxs-book', 'bxs-book-open', 'bxs-book-reader', 'bxs-book-alt', 'bxs-pencil', 'bxs-edit',
+  'bxs-notepad', 'bxs-quote-alt-left', 'bxs-news', 'bxs-chat', 'bx-calculator', 'bx-math', 'bx-abacus', 'bxs-ruler', 'bx-shape-triangle', 'bxs-pie-chart-alt-2',
+  'bxs-bar-chart-alt-2', 'bx-infinite', 'bxs-flask', 'bx-test-tube', 'bxs-vial', 'bx-atom', 'bx-dna', 'bxs-magnet', 'bxs-bolt', 'bxs-leaf',
+  'bxs-tree', 'bxs-florist', 'bxs-bug', 'bxs-dog', 'bxs-cat', 'bxs-sun', 'bxs-cloud-rain', 'bxs-thermometer', 'bxs-planet', 'bxs-rocket',
+  'bx-globe', 'bx-world', 'bxs-map', 'bxs-map-alt', 'bxs-compass', 'bxs-landscape', 'bxs-bank', 'bxs-landmark', 'bxs-castle', 'bxs-flag-alt',
+  'bxs-shield', 'bxs-crown', 'bxs-palette', 'bxs-paint', 'bxs-brush', 'bxs-color', 'bxs-camera', 'bxs-movie', 'bxs-music', 'bxs-guitar-amp',
+  'bxs-microphone', 'bx-headphone', 'bxs-megaphone', 'bx-run', 'bxs-basketball', 'bx-football', 'bx-dumbbell', 'bx-swim', 'bx-cycling', 'bxs-heart',
+  'bxs-first-aid', 'bx-health', 'bxs-capsule', 'bxs-virus', 'bxs-pizza', 'bxs-bowl-hot', 'bxs-coffee', 'bxs-cookie', 'bx-code-alt', 'bxs-terminal',
+  'bxs-chip', 'bxs-keyboard', 'bxs-joystick', 'bxs-cog', 'bxs-wrench', 'bxs-coin', 'bxs-dollar-circle', 'bxs-briefcase', 'bxs-store', 'bxs-group',
+  'bxs-user-voice', 'bxs-trophy', 'bxs-medal', 'bxs-star', 'bxs-bulb', 'bx-library', 'bxs-calendar', 'bxs-time', 'bxs-plane', 'bxs-train'];
+const classIcon = c => { const i = c && c.settings && c.settings.icon; return /^bx[s]?-[a-z0-9-]+$/.test(i || '') ? i : 'bxs-graduation'; };
+let allIconNames = null;
+function pickClassIcon(c) {
+  const grid = list => list.slice(0, 160).map(n => `<button class="ip-i ${n === classIcon(c) ? 'on' : ''}" data-icon="${n}" title="${n.replace(/^bxs?-/, '').replace(/-/g, ' ')}" aria-label="${n.replace(/^bxs?-/, '').replace(/-/g, ' ')}"><i class='bx ${n}'></i></button>`).join('') || '<p class="sub">No icons match that word.</p>';
+  openModal(`<h3>Class icon</h3><p class="sub">${esc(c.name)}</p>
+    <input type="search" id="ipSearch" class="ip-search" placeholder="Search all icons, like: science, music, globe" autocomplete="off">
+    <div class="ip-grid" id="ipGrid">${grid(CLASS_ICONS)}</div>
+    <div class="foot" style="margin-top:16px"><button class="btn ghost" id="ipBack">Back</button></div>`);
+  $('#ipBack').onclick = showSettings;
+  $('#ipGrid').onclick = e => { const b = e.target.closest('[data-icon]'); if (!b) return;
+    c.settings.icon = b.dataset.icon; save(); render(); toast('Class icon updated'); showSettings(); };
+  $('#ipSearch').oninput = async e => {
+    const q = e.target.value.trim().toLowerCase().replace(/\s+/g, '-');
+    if (!q) { $('#ipGrid').innerHTML = grid(CLASS_ICONS); return; }
+    if (!allIconNames) { try { allIconNames = await (await fetch('media/class-icons.json')).json(); } catch (err) { allIconNames = CLASS_ICONS; } }
+    if ($('#ipSearch') !== e.target) return;
+    const hits = allIconNames.filter(n => n.replace(/^bxs?-/, '').includes(q));
+    hits.sort((a, b) => (CLASS_ICONS.includes(b) - CLASS_ICONS.includes(a)) || (b.startsWith('bxs-') - a.startsWith('bxs-')));
+    $('#ipGrid').innerHTML = grid(hits);
+  };
 }
 function addPost(text) { const c = cur(); if (!text.trim()) return; c.posts.unshift({ id: Clock.now(), by: (Cloud.profile && Cloud.profile.displayName) || 'Teacher', text: text.trim(), time: Clock.now() }); save(); render(); }
 // Due dates are stored as the end of the chosen day (local time); empty = no due date.
@@ -489,7 +524,7 @@ function render() {
   $('#classes').classList.toggle('railclosed', !railOpen);
   const own = classes.filter(x => !x.remote);
   if (!cur() && own.length) activeId = own.slice().sort((a, b) => (b.opened || 0) - (a.opened || 0))[0].id;   // never land on a joined class
-  const btn = c => `<button class="cls ${c.id === activeId ? 'on' : ''}" data-id="${c.id}">${esc(c.name)}</button>`;
+  const btn = c => `<button class="cls ${c.id === activeId ? 'on' : ''}" data-id="${c.id}"><i class='bx ${classIcon(c)}'></i>${esc(c.name)}</button>`;
   $('#ownedList').innerHTML = own.length ? own.map(btn).join('') : '<div class="hint">No classes yet</div>';
   $('#ownedList').classList.toggle('closed', !ownOpen);
   $('#ownBtn').classList.toggle('closed', !ownOpen);
@@ -525,7 +560,7 @@ function render() {
       body += listHtml(c.assignments, 'assignments', 'No assignments yet. Use "Assign quiz" above to add one.', { showStats: true });
     }
     const picker = `<div class="classpick"><select id="classPick" aria-label="Switch class">${own.map(x => `<option value="${x.id}" ${x.id === activeId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}<option value="__new">+ Create class</option></select></div>`;
-    v.innerHTML = `${picker}<div class="ctop"><h1>${esc(c.name)}</h1><div class="tools"><button class="codechip" id="joinBtn" title="Show and copy the join code"><small>Join code</small><b>${esc(c.code)}</b><i class='bx bx-copy'></i></button><i class='bx bx-list-check' id="qsShortcut" title="Question sets" tabindex="0" style="cursor:pointer"></i><i class='bx bx-cog' id="gear" title="Teacher settings" tabindex="0"></i></div></div>
+    v.innerHTML = `${picker}<div class="ctop"><h1><i class='bx ${classIcon(c)} cls-icon'></i>${esc(c.name)}</h1><div class="tools"><button class="codechip" id="joinBtn" title="Show and copy the join code"><small>Join code</small><b>${esc(c.code)}</b><i class='bx bx-copy'></i></button><i class='bx bx-list-check' id="qsShortcut" title="Question sets" tabindex="0" style="cursor:pointer"></i><i class='bx bx-cog' id="gear" title="Teacher settings" tabindex="0"></i></div></div>
       <div class="row"><div class="tabs">${['activity','dashboard','assignments'].map(t => `<button data-tab="${t}" class="${tab === t ? 'on' : ''}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div></div><div class="tabbody">${body}</div>`;
   }
   paintNotifs();
@@ -1028,9 +1063,9 @@ function renderStudentTabs() {
   box.hidden = !joinedIds.length;
   if (!joinedIds.length) return;
   const active = studentJoinOpen || !studentSession ? '__join' : studentSession.classId;
-  box.innerHTML = joinedIds.map(id => { const c = classes.find(x => x.id === id);
-      return `<button class="ctab ${active === id ? 'on' : ''}" data-class-tab="${esc(id)}"><i class='bx bxs-graduation'></i>${esc(c ? c.name : 'Class unavailable')}</button>`; }).join('')
-    + `<button class="ctab add ${active === '__join' ? 'on' : ''}" data-class-tab="__join"><i class='bx bx-plus'></i>Join class</button>`;
+  box.innerHTML = `<button class="ctab add ${active === '__join' ? 'on' : ''}" data-class-tab="__join"><i class='bx bx-plus'></i>Join class</button>`
+    + joinedIds.map(id => { const c = classes.find(x => x.id === id);
+      return `<button class="ctab ${active === id ? 'on' : ''}" data-class-tab="${esc(id)}"><i class='bx ${classIcon(c)}'></i>${esc(c ? c.name : 'Class unavailable')}</button>`; }).join('');
   box.querySelectorAll('[data-class-tab]').forEach(b => { b.onclick = () => {
     if (devOpen) setDev(false);
     if (b.dataset.classTab === '__join') studentJoinOpen = true; else { openStudentClass(b.dataset.classTab); cloudWatchStudent(); }
@@ -1071,12 +1106,10 @@ function renderStudentClass() {
     { id: 'home', label: 'Home', icon: 'bxs-graduation' },
     { id: 'posts', label: 'Posts', icon: 'bxs-message-rounded' },
     { id: 'assignments', label: 'Assignments', icon: 'bx-task' },
-    { id: 'practice', label: 'Practice', icon: 'bxs-book' },
     { id: 'mistakes', label: 'Mistakes', icon: 'bx-revision' },
-    { id: 'scores', label: 'My scores', icon: 'bxs-bar-chart-alt-2' },
-    { id: 'market', label: 'Market', icon: 'bxs-store' }
+    { id: 'scores', label: 'My scores', icon: 'bxs-bar-chart-alt-2' }
   ];
-  if (c.settings && c.settings.leaderboard) tabs.splice(4, 0, { id: 'leaderboard', label: 'Leaderboard', icon: 'bxs-trophy' });
+  if (c.settings && c.settings.leaderboard) tabs.splice(3, 0, { id: 'leaderboard', label: 'Leaderboard', icon: 'bxs-trophy' });
   const activeTab = tabs.find(t => t.id === studentTab) ? studentTab : 'home';
 
   inner.innerHTML = `
@@ -1380,7 +1413,7 @@ function renderMarket() {
 
 function renderStudentScores(c, scores) {
   const body = document.getElementById('studentTabBody');
-  if (!scores.length) { body.innerHTML = `<div class="card"><div class="student-empty"><i class='bx bxs-bar-chart-alt-2' style="font-size:42px;color:var(--blue);display:block;margin-bottom:12px"></i>No games played yet. Try one from Practice!</div></div>`; return; }
+  if (!scores.length) { body.innerHTML = `<div class="card"><div class="student-empty"><i class='bx bxs-bar-chart-alt-2' style="font-size:42px;color:var(--blue);display:block;margin-bottom:12px"></i>No games played yet. Play an assignment and your scores show up here.</div></div>`; return; }
   const wins = scores.filter(s => s.won).length;
   let total = 0, correct = 0;
   scores.forEach(s => (s.answers || []).forEach(a => { total++; if (a.correct) correct++; }));
