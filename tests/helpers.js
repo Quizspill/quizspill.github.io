@@ -2,21 +2,25 @@
 // so tests never touch the real database and run the same every time.
 const { expect } = require('@playwright/test');
 
-async function openApp(page, { aiReply } = {}) {
+// aiReply: what the AI sends back when asked to write something. classify: its answer when asked to sort a
+// chat message (quiz / other / blocked); by default every message counts as a quiz request.
+async function openApp(page, { aiReply, classify } = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('dialog', d => d.accept());
   await page.route(/gstatic\.com\/firebasejs/, r => r.abort());
   await page.route(/js\.puter\.com/, r => r.abort());
   await page.route(/cdn\.jsdelivr\.net\/npm\/motion/, r => r.abort());
-  await page.addInitScript(reply => {
+  await page.addInitScript(([reply, sorted]) => {
     localStorage.setItem('adminhub_tour_done_teacher', '1');
     localStorage.setItem('adminhub_tour_done_student', '1');
     window.puter = {
       auth: { isSignedIn: async () => !!reply, getUser: async () => (reply ? { username: 'test' } : null), signIn: async () => {} },
-      ai: { chat: async () => reply || '' }
+      ai: { chat: async p => String(p).startsWith('CLASSIFY')
+        ? (sorted || JSON.stringify({ intent: 'quiz', topic: 'test topic', grade: '', count: 0, difficulty: '' }))
+        : (reply || '') }
     };
-  }, aiReply || null);
+  }, [aiReply || null, classify || null]);
   await page.goto('/index.html');
   await page.waitForFunction(() => typeof render === 'function' && document.querySelector('#classView').children.length > 0);
   await page.waitForSelector('#splash', { state: 'detached' });     // loading screen gone

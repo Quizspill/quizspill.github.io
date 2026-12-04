@@ -479,8 +479,9 @@ test('AI mode: a typed request goes straight to the AI, no step-by-step question
   await page.fill('#aiInput', 'please make me a dinosaur quiz with 12 questions for 3rd grade');
   await page.click('#aiSend');
   await expect.poll(() => page.evaluate(() => qsets.some(q => q.title === 'Dinosaurs'))).toBe(true);
-  expect(prompts[0]).toContain('EXACTLY 12 questions');
-  expect(prompts[0]).toContain('dinosaur quiz');
+  expect(prompts[0]).toMatch(/^CLASSIFY/);                    // the AI only sorts the message first
+  expect(prompts[1]).toContain('EXACTLY 12 questions');
+  expect(prompts[1]).toContain('dinosaur quiz');
   const set = await page.evaluate(() => qsets.find(q => q.title === 'Dinosaurs'));
   expect(set.grade).toBe('Grade 3');
   await expect(page.locator('#chatLog')).not.toContainText('What grade level');
@@ -589,11 +590,75 @@ test('AI mode: a loading animation shows while the AI makes questions, then goes
   await page.evaluate(() => { authState = 'signed'; checkPuter = async () => true; const c = puter.ai.chat;
     puter.ai.chat = (p, o) => new Promise(r => setTimeout(() => r(c(p, o)), 1500)); goNav('ai'); });
   await page.click('[data-maker="ai"]');
-  await page.fill('#aiInput', 'a planets quiz');
+  await page.fill('#aiInput', 'a planets quiz for 4th grade with 10 questions');
   await page.click('#aiSend');
   await expect(page.locator('#aiLoader')).toContainText('Making 10 questions');
   await expect(page.locator('#aiLoader .ai-loader-anim')).toBeVisible();
   await expect.poll(() => page.evaluate(() => qsets.some(q => q.title === 'Planets'))).toBe(true);
   await expect(page.locator('#aiLoader')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+
+test('AI chat: hi and thanks get a pre-written reply without using the AI', async ({ page }) => {
+  const errors = await openApp(page);
+  const calls = await page.evaluate(async () => {
+    authState = 'signed'; checkPuter = async () => true; let n = 0; const c = puter.ai.chat; puter.ai.chat = (p, o) => { n++; return c(p, o); };
+    goNav('ai'); showMaker('ai');
+    for (const t of ['hi', 'Hello there!', 'thanks']) { $('#aiInput').value = t; $('#aiSend').click(); }
+    return n;
+  });
+  expect(calls).toBe(0);
+  await expect(page.locator('#chatLog .msg.bot')).toHaveCount(4);   // intro + 3 replies
+  expect(errors).toEqual([]);
+});
+
+test('AI chat: a non-quiz message is turned down and nothing is made', async ({ page }) => {
+  const errors = await openApp(page, { aiReply: 'Paris is the capital of France.', classify: JSON.stringify({ intent: 'other', topic: '', grade: '', count: 0, difficulty: '' }) });
+  await page.evaluate(() => { authState = 'signed'; checkPuter = async () => true; goNav('ai'); showMaker('ai'); });
+  const before = await page.evaluate(() => qsets.length);
+  await page.fill('#aiInput', 'what is the capital of France?');
+  await page.click('#aiSend');
+  await expect(page.locator('#chatLog .msg.bot').last()).toContainText(/only (make|for making) quizzes|outside what I do/);
+  await expect(page.locator('#chatLog')).not.toContainText('Paris');
+  expect(await page.evaluate(() => qsets.length)).toBe(before);
+  expect(errors).toEqual([]);
+});
+
+test('AI chat: missing topic, grade and count are asked one at a time, then the quiz is made', async ({ page }) => {
+  const reply = JSON.stringify({ title: 'Volcanoes', questions: [{ question: 'What comes out of a volcano?', options: ['Lava', 'Snow', 'Sand', 'Milk'], answer: 'Lava', correct: 0, hangmanClue: 'Melted rock', hangmanAnswer: 'Lava' }] });
+  const errors = await openApp(page, { aiReply: reply, classify: JSON.stringify({ intent: 'quiz', topic: '', grade: '', count: 0, difficulty: '' }) });
+  const prompts = [];
+  await page.exposeFunction('__seenPrompt', p => prompts.push(p));
+  await page.evaluate(() => { authState = 'signed'; checkPuter = async () => true; const c = puter.ai.chat; puter.ai.chat = async (p, o) => { window.__seenPrompt(p); return c(p, o); }; goNav('ai'); showMaker('ai'); });
+  const say = async t => { await page.fill('#aiInput', t); await page.click('#aiSend'); };
+  await say('make me a quiz');
+  await expect(page.locator('#chatLog .msg.bot').last()).toHaveText('What topic should the quiz be on?');
+  await say('volcanoes');
+  await expect(page.locator('#chatLog .msg.bot').last()).toHaveText('What grade is it for?');
+  await say('hello');                                                   // small talk mid-way: greets and re-asks
+  await expect(page.locator('#chatLog .msg.bot').last()).toContainText('What grade is it for?');
+  await page.click('[data-chip="5th"]');
+  await expect(page.locator('#chatLog .msg.bot').last()).toHaveText('How many questions?');
+  await say('banana');                                                  // not a number: asks again
+  await expect(page.locator('#chatLog .msg.bot').last()).toContainText("didn't catch a number");
+  await page.click('[data-chip="15"]');
+  await expect.poll(() => page.evaluate(() => qsets.some(q => q.title === 'Volcanoes'))).toBe(true);
+  const gen = prompts.find(p => !p.startsWith('CLASSIFY'));
+  expect(gen).toContain('EXACTLY 15 questions');
+  expect(gen).toContain('volcanoes');
+  expect(gen).toContain('Grade 5');
+  expect(prompts.filter(p => p.startsWith('CLASSIFY'))).toHaveLength(1);
+  expect(await page.evaluate(() => qsets.find(q => q.title === 'Volcanoes').grade)).toBe('Grade 5');
+  expect(errors).toEqual([]);
+});
+
+test('AI chat: a topic not fit for school is turned down', async ({ page }) => {
+  const errors = await openApp(page, { classify: JSON.stringify({ intent: 'blocked', topic: 'x', grade: '', count: 0, difficulty: '' }) });
+  await page.evaluate(() => { authState = 'signed'; checkPuter = async () => true; goNav('ai'); showMaker('ai'); });
+  await page.fill('#aiInput', 'quiz about something not for school');
+  await page.click('#aiSend');
+  await expect(page.locator('#chatLog .msg.bot').last()).toContainText(/can't make a quiz on that|isn't one I can make/);
+  await expect(page.locator('#chatChips')).toContainText('dinosaur');      // back to the examples
   expect(errors).toEqual([]);
 });
