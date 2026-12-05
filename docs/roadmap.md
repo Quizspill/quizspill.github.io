@@ -71,7 +71,7 @@ The owner's idea: each student plays their own single-player game at the same ti
 - This needs new Firebase data (a live game session per class) and new security rules: ask the owner before changing rules or the data layout.
 
 ### Open questions (TBD)
-1. Where the leaderboard shows: the teacher's screen (projected), each student's screen, or both.
+1. Where the leaderboard shows: **decided** - the full live board on the teacher's screen (projected for the class); each student sees only their own place (for example "4th of 28").
 2. What the leaderboard ranks: game score, number of right answers, or a mix.
 3. How a game is run: the teacher starts it, picks a game (or lets students pick), sets a timer, and ends it?
 4. Whether all students must play the same game in one session.
