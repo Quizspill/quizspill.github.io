@@ -89,7 +89,12 @@ The owner wants an RPG that mixes all of these: a farming / life-sim home base, 
 - **Farm RPG FREE 16x16 Tiny Asset Pack** (Emanuelle, emanuelledev.itch.io/farm-rpg): farmer with idle/walk in 4 directions and a portrait, chickens, cows, a house plus interior furniture, maple tree, fences, path, stones, chest, 4 crops with growth stages, spring grass tiles. No license file inside; check the itch page. The paid full version reportedly adds a village, UI, slime enemies and more.
 - **Grass-Water Tileset** (16x16 and 32x32, 6 animation frames): pond and river edges. Its grass is a darker blue-green than the farm pack's lime grass, so recolor its grass to the farm greens. No license file inside; check where it came from.
 - **Cute Fantasy RPG, free version** (Kenmi, kenmi-art.itch.io/cute-fantasy-rpg): player with walk and action animations, green slime and skeleton enemies, chicken, cow, pig, sheep, water, cliff, beach, path and farmland tiles, oak trees, a blue house, a bridge, fences, a chest. Style is close to the farm pack (chibi, dark outline, soft shading); its water is a brighter blue. **License (read_me.txt): free version is for non-commercial projects only; may be modified; may not be redistributed or resold.** If QuizSpill ever charges money (Pro plan idea), buy the paid version or replace these sprites first.
-- Still wanted: more enemies (the Cute Fantasy free set has only a slime and a skeleton). Candidate: "Monsters & Creatures - FREE 16x16 Top-Down RPG Enemy & Boss Pack" on itch (40 monsters plus bosses); check its style and license.
+- Cute Fantasy **Premium** (pay at least $3.99 on the same page) allows commercial use (still no resale or redistribution) and adds more animation frames, a customizable player, 3-hit attack combos and 4 skeleton enemies (normal, sword, archer, mage).
+- Still wanted: more enemies. The owner rejected "Monsters & Creatures" as low quality. Candidates compared from their itch preview images (Dec 2026):
+  - Pixel Monster Pack Vol.1 by TheTogi (thetogi.itch.io/pixel-monster-pack-vol1): 12 monster types x 3 colours (36), 1px dark outline; was $2.24 on sale. Closest style match among the add-ons.
+  - Free Animated Slime Enemy Sprites by atelier-10e: 8 cute slime colours, name your own price.
+  - Monster Pack Vol.2 by Maru: goblin, bat, spider, 4.99 EUR.
+  - Not a fit: kibbitz Monster Sprites (smooth cartoon, not pixel art); Gridwright (very small and plain); Cryptkin (dungeon style).
 
 ## More ideas
 (Add later ideas here as the owner brings them up.)
