@@ -83,7 +83,7 @@ The owner's idea: each student plays their own single-player game at the same ti
 4. Whether all students must play the same game in one session.
 
 ## Idea 3: an RPG game (planning)
-**Decided (latest):** a cozy game with **farming and town quests only. No fighting for now** (monster battles are shelved; enemy packs aren't needed yet). It has a **save system** so a student's farm and progress carry over between plays, which the owner compares to Blooket's Tower Defense. **Decided:** progress is saved to the student's QuizSpill account, so it works on any device. This needs a new place in Firebase for each student's save: ask the owner before changing the data layout or rules. Whether a student has one farm for everything or one per class is TBD. Questions power the game (details TBD). Nothing is built yet; ask the owner how it plays, one topic at a time, before building.
+**Decided (latest):** a cozy game with **farming and town quests only. No fighting for now** (monster battles are shelved; enemy packs aren't needed yet). It has a **save system** so a student's farm and progress carry over between plays, which the owner compares to Blooket's Tower Defense. **Decided:** progress is saved to the student's QuizSpill account, so it works on any device. This needs a new place in Firebase for each student's save: ask the owner before changing the data layout or rules. **Decided:** one farm per student that keeps growing all year, whatever class or quiz they play it with. Questions power the game (details TBD). Nothing is built yet; ask the owner how it plays, one topic at a time, before building.
 (Earlier idea, now paused: adventure areas with monster battles.)
 
 ### Art packs the owner has uploaded (not in the repo yet)
