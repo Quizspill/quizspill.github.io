@@ -414,6 +414,12 @@ async function answer(page, right) {                         // the test questio
   await page.locator('.quiz-box .opt[data-opt="' + (right ? 1 : 0) + '"]').click();
   await page.locator('.quiz-box .btn').click();
 }
+async function openMarket(page) {                          // stand on the path below the market stand and use it
+  await page.evaluate(() => __farm.put(8, 13, 'up'));
+  await expect(page.locator('#prompt')).toContainText('Open the market');
+  await page.keyboard.press('Space');
+  await expect(page.locator('.panel h2')).toHaveText('Market');
+}
 async function openFarm(page) {
   const errors = await openGame(page, 'farm');
   await page.evaluate(() => localStorage.removeItem('farm.save'));
@@ -464,7 +470,7 @@ test('farm: walking uses 25 energy a second, standing uses none, and running out
   await page.keyboard.down('ArrowRight'); await page.waitForTimeout(1000); await page.keyboard.up('ArrowRight');
   const used = 500 - await en();
   expect(used).toBeGreaterThan(15); expect(used).toBeLessThan(35);
-  await page.evaluate(() => { __farm.state().energy = 3; });
+  await page.evaluate(() => { __farm.state().energy = 3; __farm.put(6, 15, 'right'); });   // open grass to the right
   await page.keyboard.down('ArrowRight'); await page.waitForTimeout(400); await page.keyboard.up('ArrowRight');
   await expect(page.locator('.quiz-box h3')).toHaveText('Out of energy!');
   await answer(page, true);
@@ -489,7 +495,7 @@ test('farm: watered crops grow a stage at a time; harvest goes in the bag and on
   expect(s.bag.leek).toBe(1);
   expect(s.coins).toBe(10);                                                  // harvesting pays nothing
   expect(s.harvested).toBe(1);
-  await page.locator('#shopBtn').click();
+  await openMarket(page);
   await page.locator('[data-sell="leek"]').click();
   await expect(page.locator('[data-sell="leek"]')).toBeDisabled();
   s = await page.evaluate(() => __farm.state());
@@ -498,9 +504,9 @@ test('farm: watered crops grow a stage at a time; harvest goes in the bag and on
   expect(errors).toEqual([]);
 });
 
-test('farm: the shop sells seeds for coins, and the farm is still there after a reload', async ({ page }) => {
+test('farm: the market stand sells seeds for coins, and the farm is still there after a reload', async ({ page }) => {
   const errors = await openFarm(page);
-  await page.locator('#shopBtn').click();
+  await openMarket(page);
   await page.locator('[data-buy="potato"]').click();
   await expect(page.locator('[data-buy="potato"]')).toBeDisabled();           // 10 - 8 = 2 coins left
   await page.locator('.panel .close').click();
@@ -526,7 +532,7 @@ test('farm: Done reports the coins earned and the answers to the app', async ({ 
   await page.keyboard.press('Space');
   await answer(page, false);
   await answer(page, true);
-  await page.locator('#shopBtn').click();
+  await openMarket(page);
   await page.locator('[data-sell="straw"]').click();
   await page.locator('[data-sell="straw"]').click();
   await page.locator('.panel .close').click();
@@ -548,5 +554,69 @@ test('farm: walking moves the player, and trees and the pond block the way', asy
   await page.evaluate(() => __farm.put(21, 6, 'right'));                     // the pond starts at x 22
   await page.keyboard.down('ArrowRight'); await page.waitForTimeout(400); await page.keyboard.up('ArrowRight');
   expect((await pos())[0]).toBeLessThan(22 * 16);
+  expect(errors).toEqual([]);
+});
+
+test('farm: the watering can holds 5 waters and is refilled at the pond for 100 energy', async ({ page }) => {
+  const errors = await openFarm(page);
+  await expect(page.locator('#can')).toHaveText('5/5');
+  await page.evaluate(() => { const s = __farm.state(); s.plots['13,7'] = { c: 'straw', s: 0, w: 0 }; s.can = 1; __farm.put(12, 7, 'right'); });
+  await page.keyboard.press('Space');
+  await expect.poll(() => page.evaluate(() => __farm.state().plots['13,7'].w)).toBeGreaterThan(0);
+  await expect(page.locator('#can')).toHaveText('0/5');
+  await page.evaluate(() => { __farm.state().plots['13,7'].w = 0; });
+  await expect(page.locator('#prompt')).toContainText('Watering can is empty');
+  await page.evaluate(() => __farm.put(21, 6, 'right'));                     // the pond is just to the right
+  await expect(page.locator('#prompt')).toContainText('Fill the watering can');
+  const e0 = await page.evaluate(() => __farm.state().energy);
+  await page.keyboard.press('Space');
+  await expect(page.locator('#can')).toHaveText('5/5');
+  expect(await page.evaluate(() => __farm.state().energy)).toBe(e0 - 100);
+  await expect(page.locator('#prompt')).toContainText('Watering can is full');
+  expect(errors).toEqual([]);
+});
+
+test('farm: go into the house through the door and walk back out', async ({ page }) => {
+  const errors = await openFarm(page);
+  await page.evaluate(() => __farm.put(5, 10, 'up'));
+  await expect(page.locator('#prompt')).toContainText('Go inside');
+  await page.keyboard.press('Space');
+  await expect.poll(() => page.evaluate(() => __farm.state().scene)).toBe('house');
+  await expect.poll(() => page.evaluate(() => __farm.fading())).toBe(false);
+  await page.evaluate(() => __farm.put(4, 9, 'down'));
+  await page.keyboard.down('ArrowDown'); await page.waitForTimeout(700); await page.keyboard.up('ArrowDown');
+  await expect.poll(() => page.evaluate(() => __farm.state().scene)).toBe('farm');
+  const s = await page.evaluate(() => __farm.state());
+  expect(Math.floor(s.x / 16)).toBe(5); expect(Math.floor(s.y / 16)).toBe(10);
+  expect(errors).toEqual([]);
+});
+
+test('farm: the chest in the house stores crops, and they are still there after a reload', async ({ page }) => {
+  const errors = await openFarm(page);
+  await page.evaluate(() => { __farm.state().bag.potato = 2; __farm.put(6, 4, 'up', 'house'); });
+  await expect(page.locator('#prompt')).toContainText('Open the chest');
+  await page.keyboard.press('Space');
+  await expect(page.locator('.panel h2')).toHaveText('Chest');
+  await expect(page.locator('[data-take="potato"]')).toBeDisabled();
+  await page.locator('[data-store="potato"]').click();
+  await page.locator('.panel .close').click();
+  await page.reload();
+  await page.waitForFunction(() => window.__farm);
+  const s = await page.evaluate(() => __farm.state());
+  expect(s.scene).toBe('house');
+  expect(s.bag.potato).toBe(1); expect(s.chest.potato).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('farm: sleeping in the bed saves the farm and reports to the app', async ({ page }) => {
+  const errors = await openFarm(page);
+  await page.evaluate(() => { window.sent = []; window.parent.postMessage = m => window.sent.push(m); });
+  await page.evaluate(() => __farm.put(1, 5, 'up', 'house'));
+  await expect(page.locator('#prompt')).toContainText('Sleep');
+  await page.keyboard.press('Space');
+  await expect(page.locator('.panel h2')).toHaveText('Good night');
+  const end = await page.evaluate(() => window.sent.filter(m => m.type === 'gameEnd'));
+  expect(end).toHaveLength(1);
+  expect(end[0]).toMatchObject({ game: 'farm', won: true });
   expect(errors).toEqual([]);
 });
