@@ -8,7 +8,8 @@
 /* Farm: a cozy farm. Walk around, till the field, plant, water and harvest. Everything runs on energy: walking uses
    25 a second, each action (till, plant, water, harvest) uses 100, standing still uses none. When energy runs out a
    question from the teacher's quiz pops up: right = +500 energy, wrong = nothing lost, another question.
-   Harvested crops go in the bag; selling them at the shop is the only way to earn coins.
+   Harvested crops go in the bag; selling them at the market stand is the only way to earn coins. Watering uses the
+   watering can (5 waters), refilled at the pond (100 energy). The house has a storage chest and a bed that saves.
    The farm is saved on this device (localStorage) for now. Art credits: games/farm/CREDITS.txt */
 :root{--yellow:#ffd23f;--green:#5cc96b}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -16,11 +17,14 @@ html,body{margin:0;padding:0;overflow:hidden;height:100%;overscroll-behavior:non
 body{background:#2f5a2a;color:#fff;user-select:none;-webkit-user-select:none}
 canvas#game{position:fixed;left:0;top:0;touch-action:none}
 .hidden{display:none!important}
-.hud-top{position:fixed;top:10px;left:10px;right:10px;z-index:30;display:flex;align-items:flex-start;gap:8px;pointer-events:none}
+.hud-top{position:fixed;top:10px;left:10px;right:90px;z-index:30;display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;pointer-events:none}
+#doneBtn{position:fixed;top:10px;right:10px}
 .chip{background:#000;border:3px solid #fff;padding:6px 10px;font-size:10px;white-space:nowrap}
 .chip.coins{background:var(--yellow);border-color:var(--yellow);color:#000}
 .chip.energy{border-color:#7de07d;color:#7de07d}
 .chip.energy.low{background:#7a1f1f;border-color:#ff8a8a;color:#fff}
+.chip.can{border-color:#6cc4ff;color:#6cc4ff}
+.chip.can.low{background:#7a1f1f;border-color:#ff8a8a;color:#fff}
 .hud-top .sp{flex:1}
 .hud-top button{pointer-events:auto;background:#000;border:3px solid #fff;padding:7px 12px;color:#fff;font-family:inherit;font-size:9px;cursor:pointer}
 .hud-top button:active,.seed:active,.act-btn:active,.pad button:active{transform:translateY(3px)}
@@ -44,7 +48,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
 .row img{width:32px;height:32px;flex:none}
 .row .info{flex:1;font-size:9px;line-height:1.8}
 .row .info small{display:block;font-size:7px;opacity:.75}
-.row button+button{background:#7de07d}
+.row button.alt{background:#7de07d}
 .row button,.panel .close{background:var(--yellow);color:#000;border:3px solid #000;font-family:inherit;font-size:9px;padding:8px 10px;cursor:pointer}
 .row button:disabled{background:#555;color:#999;cursor:default}
 .panel .close{display:block;margin:12px auto 0;background:#fff}
@@ -64,8 +68,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
 <div class="hud-top">
   <span class="chip coins">Coins <b id="coins">0</b></span>
   <span class="chip energy" id="energyChip">Energy <b id="energy">0</b></span>
-  <span class="sp"></span>
-  <button id="shopBtn" type="button">Shop</button>
+  <span class="chip can" id="canChip">Water <b id="can">0</b></span>
   <button id="doneBtn" type="button">Done</button>
 </div>
 <div class="bottom">
@@ -88,6 +91,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   var T = 16, MW = 30, MH = 20;
   var GROW = 20000;                           // ms a watered crop takes to reach its next stage
   var ENERGY_ANSWER = 500, ENERGY_ACTION = 100, ENERGY_WALK = 25;   // a right answer gives; an action costs; walking costs a second
+  var CAN_SIZE = 5;                           // waterings per full watering can
   var SAVE_KEY = 'farm.save';
 
   /* ---- crops: row in crops.png, the column of each growth stage (first = just planted), seed price, sell price ---- */
@@ -100,56 +104,117 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   var CROP_IDS = ['straw', 'leek', 'potato', 'onion'];
 
   /* ---- images ---- */
-  var IMG = {}, toLoad = ['player', 'player-actions', 'grass', 'farmland', 'path', 'water', 'house', 'oak', 'decor', 'crops'];
+  var IMG = {}, toLoad = ['player', 'player-actions', 'grass', 'farmland', 'path', 'water', 'house', 'oak', 'decor', 'crops',
+                          'interior', 'fences', 'maple', 'chest', 'bridge'];
   var loaded = 0;
   toLoad.forEach(function (n) {
     var im = new Image(); im.onload = function () { if (++loaded === toLoad.length) ready(); }; im.src = 'farm/' + n + '.png'; IMG[n] = im;
   });
 
-  /* ---- the map ---- */
-  var HOUSE = { x: 3, y: 2 };                                   // house.png is 6x8 tiles; its door is at column x+2..x+3
-  var FIELD = { x: 11, y: 5, w: 9, h: 7 };                      // the only place you can till
-  var POND = { x: 22, y: 4, w: 5, h: 6 };
-  var SIGN = { x: 8, y: 12 };                                   // the seed shop sign
-  var PATHS = [{ x: 5, y: 10, w: 2, h: 5 }, { x: 5, y: 13, w: 17, h: 2 }];
-  var TREES = [];
-  function inRect(r, x, y) { return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }
-  function isPath(x, y) { return PATHS.some(function (r) { return inRect(r, x, y); }); }
-  function isWater(x, y) { return inRect(POND, x, y); }
-  function inField(x, y) { return inRect(FIELD, x, y); }
-  (function trees() {                                         // a ring of oaks around the farm, plus a few inside
-    for (var x = 1; x < MW; x += 3) { TREES.push({ x: x, y: 1 }); TREES.push({ x: x + 1, y: MH - 1 }); }
-    for (var y = 4; y < MH - 1; y += 3) { TREES.push({ x: 0, y: y }); TREES.push({ x: MW - 1, y: y + 1 }); }
-    [{ x: 10, y: 3 }, { x: 21, y: 12 }, { x: 25, y: 15 }, { x: 3, y: 16 }, { x: 15, y: 17 }].forEach(function (t) { TREES.push(t); });
-  })();
   function hash(x, y) { var h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
-  var DECOR = [];                                             // flowers and stones from decor.png [sx, sy]
-  var DECOR_KINDS = [[0, 16], [16, 16], [32, 16], [0, 0], [16, 0], [16, 32], [32, 112], [0, 128], [16, 128], [16, 144]];
-  function blocked(x, y) {
-    if (x < 0 || y < 0 || x >= MW || y >= MH) return true;
-    if (isWater(x, y)) return true;
-    if (x >= HOUSE.x && x < HOUSE.x + 6 && y >= HOUSE.y + 3 && y < HOUSE.y + 8) return true;
-    if (x === SIGN.x && y === SIGN.y) return true;
-    return TREES.some(function (t) { return t.x === x && t.y === y; });
+  function inRect(r, x, y) { return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }
+
+  /* ================= the farm map ================= */
+  var HOUSE = { x: 3, y: 2 };                                   // house.png is 6x8 tiles
+  var DOOR = { x: 5, y: 9 };                                    // the house door (face it from below to go in)
+  var FIELD = { x: 11, y: 5, w: 9, h: 7 };                      // the only place you can till
+  var FENCE = { x: 10, y: 4, w: 11, h: 9 };                     // a fence around the field...
+  var GATE = { x: 15, y: 12 };                                  // ...with a gap at the bottom
+  var PONDS = [{ x: 22, y: 4, w: 6, h: 5 }, { x: 23, y: 9, w: 4, h: 2 }];
+  var DOCK = { x: 24, y: 9, w: 2, h: 2 };                       // a wooden dock you can stand on, over the water
+  var STAND = { x: 7, y: 10, w: 3, h: 3 };                      // the market stand (buy seeds, sell crops)
+  var PATHS = [{ x: 5, y: 10, w: 2, h: 5 }, { x: 5, y: 13, w: 18, h: 2 }];
+  function isPath(x, y) { return PATHS.some(function (r) { return inRect(r, x, y); }); }
+  function isWater(x, y) { return PONDS.some(function (r) { return inRect(r, x, y); }); }
+  function inField(x, y) { return inRect(FIELD, x, y); }
+  function isFence(x, y) {
+    if (x === GATE.x && y === GATE.y) return false;
+    return inRect(FENCE, x, y) && !inRect({ x: FENCE.x + 1, y: FENCE.y + 1, w: FENCE.w - 2, h: FENCE.h - 2 }, x, y);
   }
-  function free(x, y) { return !blocked(x, y) && !inField(x, y) && !isPath(x, y) && !(x >= HOUSE.x - 1 && x < HOUSE.x + 7 && y >= HOUSE.y && y < HOUSE.y + 9); }
+  function inStand(x, y) { return x >= STAND.x && x < STAND.x + 3 && y >= STAND.y + 1 && y < STAND.y + 3; }
+  var TREES = [];                                               // {x, y, k}: the trunk tile; k = 'oak' or 'maple'
+  (function trees() {
+    for (var x = 1; x < MW; x += 3) { TREES.push({ x: x, y: 1, k: 'oak' }); TREES.push({ x: x + 1, y: MH - 1, k: 'oak' }); }
+    for (var y = 4; y < MH - 1; y += 3) { TREES.push({ x: 0, y: y, k: 'oak' }); TREES.push({ x: MW - 1, y: y + 1, k: 'oak' }); }
+    [[9, 2], [17, 16], [3, 16], [14, 17], [27, 14]].forEach(function (t) { TREES.push({ x: t[0], y: t[1], k: 'oak' }); });
+    [[2, 12], [12, 2], [19, 2], [8, 17], [20, 16], [25, 17], [27, 11], [11, 15], [1, 9]].forEach(function (t) { TREES.push({ x: t[0], y: t[1], k: 'maple' }); });
+  })();
+  function treeAt(x, y) { return TREES.some(function (t) { return t.x === x && t.y === y; }); }
+  function houseAt(x, y) { return x >= HOUSE.x && x < HOUSE.x + 6 && y >= HOUSE.y + 3 && y < HOUSE.y + 8; }
+  function farmBlocked(x, y) {
+    if (x < 0 || y < 0 || x >= MW || y >= MH) return true;
+    if (inRect(DOCK, x, y)) return false;
+    return isWater(x, y) || houseAt(x, y) || inStand(x, y) || isFence(x, y) || treeAt(x, y);
+  }
+  // open grass, where nature can grow
+  function openGrass(x, y) {
+    return !farmBlocked(x, y) && !inRect(FENCE, x, y) && !isPath(x, y) && !inRect(DOCK, x, y) &&
+      !(x >= HOUSE.x - 1 && x < HOUSE.x + 7 && y >= HOUSE.y && y < HOUSE.y + 9) &&
+      !(x >= STAND.x - 1 && x <= STAND.x + 3 && y >= STAND.y - 1 && y <= STAND.y + 3);
+  }
+  function nearWater(x, y) { return isWater(x - 1, y) || isWater(x + 1, y) || isWater(x, y - 1) || isWater(x, y + 1); }
+  function underCanopy(x, y) { return TREES.some(function (t) { return Math.abs(t.x - x) < 2 && t.y >= y && t.y - y < 4; }); }
+  // nature: flowers and stones from decor.png, saplings and stumps from maple.png, reeds by the pond, grass tufts
+  var DECOR = [], REEDS = [], TUFTS = [], LILIES = [];
+  var FLOWERS = [[0, 16], [16, 16], [32, 16], [0, 128], [16, 128], [32, 128], [48, 128], [0, 144], [16, 144], [32, 144]];
+  var THINGS = [[16, 32], [32, 32], [32, 112]];                 // stones and a mushroom
   for (var dy = 2; dy < MH - 1; dy++) for (var dx = 1; dx < MW - 1; dx++) {
-    var h = hash(dx, dy);
-    if (h < 0.07 && free(dx, dy) && !TREES.some(function (t) { return Math.abs(t.x - dx) < 2 && t.y >= dy && t.y - dy < 4; }))
-      DECOR.push({ x: dx, y: dy, k: DECOR_KINDS[Math.floor(hash(dy, dx) * DECOR_KINDS.length)] });
+    var h1 = hash(dx, dy), h2 = hash(dy * 7 + 3, dx * 5 + 1);
+    if (isWater(dx, dy) && !inRect(DOCK, dx, dy) && !nearWater2(dx, dy) && h1 < 0.3) LILIES.push({ x: dx, y: dy, o: Math.floor(h2 * 6) });
+    if (!openGrass(dx, dy) || underCanopy(dx, dy)) continue;
+    if (nearWater(dx, dy) && h1 < 0.75) { REEDS.push({ x: dx, y: dy, o: Math.floor(h2 * 8) }); continue; }
+    if (h1 < 0.11) DECOR.push({ x: dx, y: dy, k: FLOWERS[Math.floor(h2 * FLOWERS.length)], sway: true });
+    else if (h1 < 0.14) DECOR.push({ x: dx, y: dy, k: THINGS[Math.floor(h2 * THINGS.length)] });
+    else if (h1 < 0.15) DECOR.push({ x: dx, y: dy, maple: h2 < 0.5 ? [40, 32, 14, 16] : [136, 32, 16, 16] });   // a sapling or a stump
+    else if (h1 < 0.36) TUFTS.push({ x: dx, y: dy, o: Math.floor(h2 * 9), n: 2 + Math.floor(h2 * 3) });
+  }
+  function nearWater2(x, y) { return !isWater(x - 1, y) || !isWater(x + 1, y) || !isWater(x, y - 1) || !isWater(x, y + 1); }
+
+  /* ================= the house inside ================= */
+  var IW = 10, IH = 10, ROOM_DOOR = [4, 5];                     // floor rows 3..9; the door is in the bottom wall
+  var FURN = [                                                  // [sx, sy, w, h] in interior.png, drawn at (x, y), blocks tiles [x0, y0, x1, y1]
+    { id: 'rug',  src: [81, 81, 46, 46],   x: 81,  y: 92,  flat: true },
+    { id: 'mat',  src: [80, 53, 32, 22],   x: 64,  y: 146, flat: true },
+    { id: 'win1', src: [103, 9, 18, 18],   x: 68,  y: 10,  flat: true },
+    { id: 'win2', src: [103, 9, 18, 18],   x: 100, y: 10,  flat: true },
+    { id: 'frame', src: [240, 160, 16, 16], x: 132, y: 4,  flat: true },
+    { id: 'bed',  src: [177, 37, 46, 59],  x: 6,   y: 22, block: [0, 2, 2, 4] },
+    { id: 'shelf', src: [160, 128, 32, 48], x: 128, y: 16, block: [8, 2, 9, 3] },
+    { id: 'table', src: [192, 128, 48, 48], x: 80,  y: 92, block: [5, 6, 7, 7] },
+    { id: 'chair', src: [130, 2, 28, 30],  x: 2,   y: 114, block: [0, 7, 1, 8] },
+    { id: 'plant', src: [224, 97, 16, 31], x: 144, y: 116, block: [9, 8, 9, 8] }
+  ];
+  var CHEST = { x: 6, y: 3 };
+  function furnAt(x, y) {
+    for (var i = 0; i < FURN.length; i++) { var b = FURN[i].block; if (b && x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) return FURN[i]; }
+    return null;
+  }
+  function houseBlocked(x, y) {
+    if (y === IH && ROOM_DOOR.indexOf(x) >= 0) return false;  // the doorway out
+    if (x < 0 || y < 3 || x >= IW || y >= IH) return true;
+    if (x === CHEST.x && y === CHEST.y) return true;
+    return !!furnAt(x, y);
   }
 
   /* ---- save ---- */
   var st;
-  function fresh() { return { v: 1, coins: 10, seeds: { straw: 3, leek: 0, potato: 0, onion: 0 }, sel: 'straw', plots: {}, x: (HOUSE.x + 3) * T, y: (HOUSE.y + 8) * T + 10, dir: 'down', harvested: 0, energy: ENERGY_ANSWER, bag: {} }; }
+  function fresh() { return { v: 1, coins: 10, seeds: { straw: 3, leek: 0, potato: 0, onion: 0 }, sel: 'straw', plots: {}, x: (HOUSE.x + 3) * T, y: (HOUSE.y + 8) * T + 10, dir: 'down', harvested: 0, energy: ENERGY_ANSWER, bag: {}, chest: {}, can: CAN_SIZE, scene: 'farm' }; }
   function load() {
-    try { var s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 1 && s.plots && s.seeds) { if (typeof s.energy !== 'number') s.energy = ENERGY_ANSWER; if (!s.bag) s.bag = {}; return s; } } catch (e) {}
+    try {
+      var s = JSON.parse(localStorage.getItem(SAVE_KEY));
+      if (s && s.v === 1 && s.plots && s.seeds) {
+        var f = fresh();
+        ['energy', 'bag', 'chest', 'can', 'scene'].forEach(function (k) { if (s[k] === undefined) s[k] = f[k]; });
+        return s;
+      }
+    } catch (e) {}
     return fresh();
   }
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(st)); } catch (e) {} }
   st = load();
   var earned = 0;                                             // coins earned since this game was opened (the score sent to the app)
   var answers = [];
+  function blocked(x, y) { return st.scene === 'house' ? houseBlocked(x, y) : farmBlocked(x, y); }
 
   /* ---- questions ---- */
   if (window.parent === window && !QUESTIONS.length)          // opened on its own for testing
@@ -193,7 +258,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   /* ---- input ---- */
   var keys = {};
   var KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
-  function busy() { return quizOpen || !!document.querySelector('.panel-bg'); }
+  function busy() { return quizOpen || !!document.querySelector('.panel-bg') || !!fade; }
   addEventListener('keydown', function (e) {
     if (busy()) return;
     if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); }
@@ -211,6 +276,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
 
   /* ---- player ---- */
   var anim = null;                                            // a running tool swing: {kind, t, done}
+  var fade = null;                                            // going through a door: {t, mid}
   var walkT = 0, moving = false;
   function solidAt(px, py) { return blocked(Math.floor(px / T), Math.floor(py / T)); }
   function canStand(x, y) { return !solidAt(x - 5, y - 4) && !solidAt(x + 5, y - 4) && !solidAt(x - 5, y) && !solidAt(x + 5, y); }
@@ -225,15 +291,33 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   function plotAt(x, y) { return st.plots[x + ',' + y]; }
   function ripe(p) { return p && p.c && p.s >= CROPS[p.c].stages.length - 1; }
 
+  function goTo(scene, x, y, dir) {                           // through a door, with a short fade
+    keys = {};
+    fade = { t: 0, mid: function () { st.scene = scene; st.x = x; st.y = y; st.dir = dir; save(); buildGround(); } };
+  }
+
   /* what the action key would do on the tile in front: {label, run} or {label, msg} */
   function whatHere() {
-    var t = target(), p = plotAt(t.x, t.y);
-    if (t.x === SIGN.x && t.y === SIGN.y) return { label: 'Open the shop', run: openShop };
+    var t = target();
+    if (st.scene === 'house') {
+      if (t.x === CHEST.x && t.y === CHEST.y) return { label: 'Open the chest', run: openChest };
+      var f = furnAt(t.x, t.y);
+      if (f && f.id === 'bed') return { label: 'Sleep (saves your farm)', run: sleep };
+      return null;
+    }
+    if (t.x === DOOR.x && t.y === DOOR.y) return { label: 'Go inside', run: function () { goTo('house', 4.5 * T + 8, (IH - 1) * T + 10, 'up'); } };
+    if (inStand(t.x, t.y)) return { label: 'Open the market', run: openShop };
+    if (isWater(t.x, t.y) && !inRect(DOCK, t.x, t.y)) {
+      if (st.can >= CAN_SIZE) return { label: 'Watering can is full', msg: 'Your watering can is already full.' };
+      return { label: 'Fill the watering can', run: function () { spend(ENERGY_ACTION, function () { st.can = CAN_SIZE; save(); hud();
+        fx.push({ x: t.x * T + 8, y: t.y * T, txt: 'Full', t: 0, col: '#9fd8ff' }); }); } };
+    }
     if (!inField(t.x, t.y)) return null;
+    var p = plotAt(t.x, t.y);
     if (!p) return { label: 'Till the soil', run: function () { spend(ENERGY_ACTION, function () { swing('hoe', function () { st.plots[t.x + ',' + t.y] = { c: null, s: 0, w: 0 }; save(); }); }); } };
     if (!p.c) {
       var c = st.sel;
-      if (!st.seeds[c]) return { label: 'No ' + CROPS[c].name + ' seeds', msg: 'Buy ' + CROPS[c].name + ' seeds at the shop' };
+      if (!st.seeds[c]) return { label: 'No ' + CROPS[c].name + ' seeds', msg: 'Buy ' + CROPS[c].name + ' seeds at the market' };
       return { label: 'Plant ' + CROPS[c].name, run: function () { spend(ENERGY_ACTION, function () {
         st.seeds[c]--; p.c = c; p.s = 0; p.w = 0; save(); bar();
       }); } };
@@ -243,7 +327,9 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
       fx.push({ x: t.x * T + 8, y: t.y * T - 2, txt: '+1', t: 0, col: '#fff' });
     }); } };
     if (p.w) return { label: CROPS[p.c].name + ': growing (' + Math.max(1, Math.ceil((GROW - (now() - p.w)) / 1000)) + 's)', msg: 'Already watered. Come back soon.' };
+    if (st.can <= 0) return { label: 'Watering can is empty', msg: 'Your watering can is empty. Fill it at the pond.' };
     return { label: 'Water ' + CROPS[p.c].name, run: function () { spend(ENERGY_ACTION, function () {
+      st.can--; hud();
       swing('water', function () { p.w = now(); save(); });
     }); } };
   }
@@ -266,7 +352,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     if (changed) save();
   }
 
-  /* ---- coins, effects ---- */
+  /* ---- effects ---- */
   var fx = [];
   function flyUp(t, c) { fx.push({ x: t.x * T, y: t.y * T, crop: c, t: 0 }); }
   var toastT = null;
@@ -279,6 +365,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   function hud() {
     $('coins').textContent = st.coins; $('energy').textContent = Math.floor(st.energy);
     $('energyChip').classList.toggle('low', st.energy < ENERGY_ACTION);
+    $('can').textContent = st.can + '/' + CAN_SIZE; $('canChip').classList.toggle('low', st.can <= 0);
   }
   function icon(col, row) {
     var c = document.createElement('canvas'); c.width = c.height = 16;
@@ -304,54 +391,130 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     $('prompt').innerHTML = w ? (w.run ? '<span class="k">SPACE</span> ' : '') + escHtml(txt) : '';
     $('actBtn').textContent = w && w.run ? w.label.split(' ')[0] : 'Act';
   }
-
-  /* ---- shop ---- */
   function n(k, w) { k = k || 0; return k + ' ' + w + (k === 1 ? '' : 's'); }
-  function openShop() {
+  function panel(title, sub, fill) {                          // a pop-up panel with rows; fill(box) redraws the rows
     keys = {};
     var bg = document.createElement('div'); bg.className = 'panel-bg';
-    bg.innerHTML = '<div class="panel"><h2>Shop</h2><p class="sub">Buy seeds with coins. Sell the crops you harvest for coins.</p><div id="shopRows"></div><button class="close" type="button">Close</button></div>';
+    bg.innerHTML = '<div class="panel"><h2>' + title + '</h2><p class="sub">' + sub + '</p><div class="rows"></div><button class="close" type="button">Close</button></div>';
     document.body.appendChild(bg);
-    function rows() {
-      var box = bg.querySelector('#shopRows'); box.innerHTML = '';
-      CROP_IDS.forEach(function (id) {
-        var c = CROPS[id], r = document.createElement('div'); r.className = 'row';
-        r.innerHTML = '<img class="pxi" alt="" src="' + icon(c.item, c.row) + '"><div class="info">' + c.name + '<small>Seeds cost ' + c.seed + '. Sells for ' + c.sell + '. You have ' + n(st.seeds[id], 'seed') + ' and ' + n(st.bag[id], 'crop') + '.</small></div>';
-        var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Buy ' + c.seed; b.dataset.buy = id;
-        b.disabled = st.coins < c.seed;
-        b.onclick = function () { if (st.coins < c.seed) return; st.coins -= c.seed; st.seeds[id] = (st.seeds[id] || 0) + 1; save(); hud(); bar(); rows(); };
-        var sl = document.createElement('button'); sl.type = 'button'; sl.textContent = 'Sell ' + c.sell; sl.dataset.sell = id;
-        sl.disabled = !st.bag[id];
-        sl.onclick = function () { if (!st.bag[id]) return; st.bag[id]--; st.coins += c.sell; earned += c.sell; save(); hud(); rows(); };
-        r.appendChild(b); r.appendChild(sl); box.appendChild(r);
-      });
-    }
-    rows();
+    var box = bg.querySelector('.rows');
+    function redraw() { box.innerHTML = ''; if (fill) fill(box, redraw); }
+    redraw();
     bg.querySelector('.close').onclick = function () { bg.remove(); };
+    return bg;
   }
-  $('shopBtn').onclick = function () { if (!busy()) openShop(); };
+  function row(box, id, text, small, buttons) {
+    var c = CROPS[id], r = document.createElement('div'); r.className = 'row';
+    r.innerHTML = '<img class="pxi" alt="" src="' + icon(c.item, c.row) + '"><div class="info">' + text + '<small>' + small + '</small></div>';
+    buttons.forEach(function (bt) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = bt.label; b.dataset[bt.data] = id;
+      b.disabled = !bt.ok; if (bt.alt) b.className = 'alt';
+      b.onclick = function () { if (bt.ok) bt.run(); };
+      r.appendChild(b);
+    });
+    box.appendChild(r);
+  }
 
-  /* ---- Done: report this visit to the app; the farm stays saved ---- */
-  $('doneBtn').onclick = function () {
-    if (busy()) return;
+  /* ---- market stand ---- */
+  function openShop() {
+    panel('Market', 'Buy seeds with coins. Sell the crops you harvest for coins.', function (box, redraw) {
+      CROP_IDS.forEach(function (id) {
+        var c = CROPS[id];
+        row(box, id, c.name, 'Seeds cost ' + c.seed + '. Sells for ' + c.sell + '. You have ' + n(st.seeds[id], 'seed') + ' and ' + n(st.bag[id], 'crop') + '.', [
+          { label: 'Buy ' + c.seed, data: 'buy', ok: st.coins >= c.seed, run: function () { st.coins -= c.seed; st.seeds[id] = (st.seeds[id] || 0) + 1; save(); hud(); bar(); redraw(); } },
+          { label: 'Sell ' + c.sell, data: 'sell', alt: true, ok: !!st.bag[id], run: function () { st.bag[id]--; st.coins += c.sell; earned += c.sell; save(); hud(); redraw(); } }
+        ]);
+      });
+    });
+  }
+  /* ---- storage chest (in the house) ---- */
+  function openChest() {
+    panel('Chest', 'Keep crops here to sell later.', function (box, redraw) {
+      CROP_IDS.forEach(function (id) {
+        row(box, id, CROPS[id].name, 'Bag ' + (st.bag[id] || 0) + ', chest ' + (st.chest[id] || 0) + '.', [
+          { label: 'Store', data: 'store', ok: !!st.bag[id], run: function () { st.bag[id]--; st.chest[id] = (st.chest[id] || 0) + 1; save(); redraw(); } },
+          { label: 'Take', data: 'take', alt: true, ok: !!st.chest[id], run: function () { st.chest[id]--; st.bag[id] = (st.bag[id] || 0) + 1; save(); redraw(); } }
+        ]);
+      });
+    });
+  }
+
+  /* ---- Done and the bed: report this visit to the app; the farm stays saved ---- */
+  function report(title) {
     save();
     try { window.parent.postMessage({ type: 'gameEnd', game: 'farm', quizId: QUIZ_ID, won: true, score: earned, answers: answers }, '*'); } catch (e) {}
     answers = []; earned = 0;
-    var bg = document.createElement('div'); bg.className = 'panel-bg';
-    bg.innerHTML = '<div class="panel"><h2>Farm saved</h2><p class="sub">Your farm will be here next time. Coins: ' + st.coins + '. Energy: ' + Math.floor(st.energy) + '. Crops harvested: ' + st.harvested + '.</p><button class="close" type="button">Keep farming</button></div>';
-    document.body.appendChild(bg);
-    bg.querySelector('.close').onclick = function () { bg.remove(); };
-  };
+    panel(title, 'Your farm will be here next time. Coins: ' + st.coins + '. Energy: ' + Math.floor(st.energy) + '. Crops harvested: ' + st.harvested + '.', null)
+      .querySelector('.close').textContent = 'Keep farming';
+  }
+  function sleep() { report('Good night'); }
+  $('doneBtn').onclick = function () { if (!busy()) report('Farm saved'); };
 
-  /* ---- drawing ---- */
-  // 3x3 edge tiles (farmland, path, water) drawn as four 8px corners, so any shape gets the right edges
-  function autotile(img, x, y, same) {
+  /* ================= drawing ================= */
+  // 3x3 edge tiles (farmland, path, water) drawn as four 8px corners, so any shape gets the right edges.
+  // Inner corners come from the 2x2 "island" under the 3x3 block (rows 3-4 of path.png and water.png).
+  function autotile(g, img, x, y, same, inner) {
     var U = same(x, y - 1), D = same(x, y + 1), L = same(x - 1, y), R = same(x + 1, y);
     for (var qy = 0; qy < 2; qy++) for (var qx = 0; qx < 2; qx++) {
-      var hz = qx ? R : L, vt = qy ? D : U;
-      var col = hz ? 1 : (qx ? 2 : 0), row = vt ? 1 : (qy ? 2 : 0);
-      cx.drawImage(img, col * 16 + qx * 8, row * 16 + qy * 8, 8, 8, x * T + qx * 8, y * T + qy * 8, 8, 8);
+      var hz = qx ? R : L, vt = qy ? D : U, sx, sy;
+      if (inner && hz && vt && !same(x + (qx ? 1 : -1), y + (qy ? 1 : -1))) { sx = (1 - qx) * 24; sy = 48 + (1 - qy) * 24; }
+      else { sx = (hz ? 1 : (qx ? 2 : 0)) * 16 + qx * 8; sy = (vt ? 1 : (qy ? 2 : 0)) * 16 + qy * 8; }
+      g.drawImage(img, sx, sy, 8, 8, x * T + qx * 8, y * T + qy * 8, 8, 8);
     }
+  }
+  // the ground never changes, so it is drawn once into its own canvas
+  var ground = document.createElement('canvas'), gx = ground.getContext('2d');
+  function buildGround() {
+    if (st.scene === 'house') {
+      ground.width = IW * T; ground.height = IH * T + 8; gx.imageSmoothingEnabled = false;
+      for (var y = 3; y < IH; y++) for (var x = 0; x < IW; x++) gx.drawImage(IMG.interior, 112, 32, 16, 16, x * T, y * T, 16, 16);
+      for (var wx = 0; wx < IW; wx++) gx.drawImage(IMG.interior, wx === 0 ? 0 : wx === IW - 1 ? 32 : 16, 0, 16, 48, wx * T, 0, 16, 48);
+      ROOM_DOOR.forEach(function (dx) { gx.drawImage(IMG.interior, 112, 32, 16, 16, dx * T, IH * T, 16, 8); });
+      return;
+    }
+    ground.width = MW * T; ground.height = MH * T; gx.imageSmoothingEnabled = false;
+    for (var gy = 0; gy < MH; gy++) for (var gxx = 0; gxx < MW; gxx++) {
+      if (isWater(gxx, gy)) { autotile(gx, IMG.water, gxx, gy, isWater, true); continue; }
+      if (isPath(gxx, gy)) { autotile(gx, IMG.path, gxx, gy, isPath, true); continue; }
+      gx.drawImage(IMG.grass, gxx * T, gy * T);
+      for (var k = 0; k < 4; k++) {                           // a little texture so the grass isn't flat
+        var hx = hash(gxx * 4 + k, gy * 3 + k * 7), hy = hash(gy * 5 + k, gxx * 2 + k * 3);
+        gx.fillStyle = k % 2 ? 'rgba(20,60,10,.22)' : 'rgba(230,255,170,.16)';
+        gx.fillRect(gxx * T + Math.floor(hx * 14), gy * T + Math.floor(hy * 14), k % 2 ? 2 : 1, 1);
+      }
+    }
+    // the dock over the pond
+    gx.drawImage(IMG.bridge, 58, 21, 28, 38, DOCK.x * T + 2, DOCK.y * T - 4, 28, 38);
+  }
+  function fencePiece(x, y) {                                 // which 16x16 piece of fences.png fits this fence tile
+    var U = isFence(x, y - 1), D = isFence(x, y + 1), L = isFence(x - 1, y), R = isFence(x + 1, y);
+    var col = L && R ? 2 : R ? 1 : L ? 3 : 0, row = U && D ? 2 : D ? 1 : U ? 3 : 0;
+    if (!col && !row) return [0, 3];
+    if (!col) return [0, row - 1];
+    return [col, row];
+  }
+  // stand: a hand-drawn market stall in the same style (dark outline, striped awning, produce on the counter)
+  var stand = null;
+  function makeStand() {
+    var c = document.createElement('canvas'); c.width = 48; c.height = 52; var g = c.getContext('2d');
+    var O = '#3b2027', WD = '#b56d3c', WL = '#d68d52', WK = '#8a4b2a';
+    function r(x, y, w, h, col) { g.fillStyle = col; g.fillRect(x, y, w, h); }
+    r(4, 50, 40, 2, 'rgba(0,0,0,.25)');
+    [4, 40].forEach(function (px) { r(px, 10, 4, 30, O); r(px + 1, 10, 2, 30, WK); });
+    r(1, 30, 46, 21, O); r(2, 31, 44, 19, WD); r(2, 31, 44, 3, WL);
+    [37, 43].forEach(function (py) { r(2, py, 44, 1, WK); });
+    [12, 24, 36].forEach(function (px) { r(px, 34, 1, 16, WK); });
+    r(0, 0, 48, 4, O); r(1, 1, 46, 2, WK);
+    for (var i = 0; i < 8; i++) {
+      var col = i % 2 ? '#f3e3c3' : '#d8483c', x0 = i * 6;
+      r(x0, 4, 6, 10, col); r(x0 + 1, 14, 4, 2, col); r(x0 + 2, 16, 2, 1, col);
+      r(x0, 14, 1, 2, O); r(x0 + 5, 14, 1, 2, O); r(x0 + 1, 16, 1, 1, O); r(x0 + 4, 16, 1, 1, O); r(x0 + 2, 17, 2, 1, O);
+    }
+    r(0, 3, 1, 12, O); r(47, 3, 1, 12, O); r(1, 4, 46, 1, 'rgba(255,255,255,.25)');
+    [['straw', 4], ['potato', 16], ['onion', 28], ['leek', 33]].forEach(function (p, i) {
+      g.drawImage(IMG.crops, CROPS[p[0]].item * 16, CROPS[p[0]].row * 16, 16, 16, p[1] + (i === 3 ? 6 : 0), 18 - (i === 3 ? 2 : 0), 16, 16);
+    });
+    return c;
   }
   var tilledAt = function (x, y) { return !!plotAt(x, y); };
   function drawCrop(p, x, y, t) {
@@ -364,6 +527,47 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
       cx.fillStyle = '#5bc0ff'; cx.fillRect(x * T + 12, dy + 1, 2, 3);
     }
   }
+  function sway(t, x, y, speed) { return Math.sin(t / (speed || 900) + x * 1.7 + y * 0.9) > 0.35 ? 1 : 0; }
+  function drawReeds(r, t) {
+    var bx = r.x * T, by = r.y * T + 14;
+    for (var i = 0; i < 3; i++) {
+      var sx = bx + 3 + ((r.o + i * 5) % 11), hgt = 7 + ((r.o + i * 3) % 5), s = sway(t, r.x + i, r.y, 700);
+      cx.fillStyle = '#24502a'; cx.fillRect(sx, by - hgt + 3, 1, hgt - 3); cx.fillRect(sx + s, by - hgt, 1, 3);
+      if (i !== 1) { cx.fillStyle = '#6a3d22'; cx.fillRect(sx + s - 1 + 1, by - hgt - 3, 2, 4); cx.fillStyle = '#8f5a33'; cx.fillRect(sx + s + 1, by - hgt - 2, 1, 2); }
+      else { cx.fillStyle = '#4f9a3c'; cx.fillRect(sx + 1, by - hgt + 4, 2, 1); }
+    }
+  }
+  function drawTuft(u, t) {
+    var bx = u.x * T + 2 + (u.o % 7), by = u.y * T + 8 + (u.o % 5), s = sway(t, u.x, u.y);
+    for (var i = 0; i < u.n; i++) {
+      var px = bx + i * 3, hgt = 3 + ((u.o + i) % 3);
+      cx.fillStyle = '#2f6a2a'; cx.fillRect(px, by - hgt + 1, 1, hgt);
+      cx.fillStyle = '#7cc95a'; cx.fillRect(px + s, by - hgt, 1, 2);
+    }
+  }
+  var LILY = ['..ggg..', '.gGGGg.', 'gGGG.Gg', 'gGGGGGg', '.gGGGg.', '..ggg..'];
+  function drawLily(l, t) {
+    var bx = l.x * T + 3 + (l.o % 5), by = l.y * T + 4 + (l.o % 4) + (Math.sin(t / 1300 + l.o) > 0.5 ? 1 : 0);
+    for (var yy = 0; yy < LILY.length; yy++) for (var xx = 0; xx < 7; xx++) {
+      var ch = LILY[yy][xx]; if (ch === '.') continue;
+      cx.fillStyle = ch === 'g' ? '#1f5a2a' : '#4fae48'; cx.fillRect(bx + xx, by + yy, 1, 1);
+    }
+    if (l.o % 3 === 0) { cx.fillStyle = '#ffd6e8'; cx.fillRect(bx + 3, by + 2, 2, 2); cx.fillStyle = '#ff8fb8'; cx.fillRect(bx + 3, by + 2, 1, 1); }
+  }
+  function drawWaterShine(t) {                                // small moving glints on the pond
+    PONDS.forEach(function (p) {
+      for (var y = p.y; y < p.y + p.h; y++) for (var x = p.x; x < p.x + p.w; x++) {
+        if (inRect(DOCK, x, y) || nearWater2(x, y)) continue;
+        for (var k = 0; k < 2; k++) {
+          var ph = hash(x * 3 + k, y * 7 - k) * 6.28, v = Math.sin(t / 700 + ph);
+          if (v < 0.2) continue;
+          var ox = Math.floor(hash(x + k * 9, y * 2) * 10) + 1, oy = Math.floor(hash(y + k * 4, x * 5) * 13) + 1;
+          cx.fillStyle = v > 0.75 ? 'rgba(255,255,255,.75)' : 'rgba(200,240,255,.45)';
+          cx.fillRect(x * T + ox, y * T + oy, v > 0.75 ? 4 : 3, 1);
+        }
+      }
+    });
+  }
   var DIRROW = { down: 0, right: 1, left: 1, up: 2 };
   var ACTROW = { hoe: { right: 6, left: 6, down: 7, up: 8 }, water: { down: 9, up: 10, right: 11, left: 11 } };
   function drawPlayer(t) {
@@ -371,55 +575,73 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     cx.save();
     if (flip) { cx.translate(x * 2, 0); cx.scale(-1, 1); }
     if (anim) {
-      var f = anim.t < 220 ? 0 : 1, row = ACTROW[anim.kind][st.dir];
-      cx.drawImage(IMG['player-actions'], f * 48, row * 48, 48, 48, x - 24, y - 33, 48, 48);
+      var f = anim.t < 220 ? 0 : 1, rw = ACTROW[anim.kind][st.dir];
+      cx.drawImage(IMG['player-actions'], f * 48, rw * 48, 48, 48, x - 24, y - 33, 48, 48);
     } else {
       var r = DIRROW[st.dir] + (moving ? 3 : 0), fr = Math.floor((moving ? walkT / 100 : t / 160)) % 6;
       cx.drawImage(IMG.player, fr * 32, r * 32, 32, 32, x - 16, y - 25, 32, 32);
     }
     cx.restore();
   }
-  function draw(t) {
-    var camX = Math.round(Math.max(0, Math.min(MW * T - W, st.x - W / 2))), camY = Math.round(Math.max(0, Math.min(MH * T - H, st.y - H / 2)));
-    if (MW * T < W) camX = -Math.floor((W - MW * T) / 2);
-    if (MH * T < H) camY = -Math.floor((H - MH * T) / 2);
-    cx.fillStyle = '#1f3d1c'; cx.fillRect(0, 0, W, H);
-    cx.save(); cx.translate(-camX, -camY);
-    var x0 = Math.max(0, Math.floor(camX / T)), y0 = Math.max(0, Math.floor(camY / T));
-    var x1 = Math.min(MW, Math.ceil((camX + W) / T) + 1), y1 = Math.min(MH, Math.ceil((camY + H) / T) + 1);
-    for (var y = y0; y < y1; y++) for (var x = x0; x < x1; x++) {
-      if (isWater(x, y)) autotile(IMG.water, x, y, isWater);
-      else if (isPath(x, y)) autotile(IMG.path, x, y, isPath);
-      else cx.drawImage(IMG.grass, x * T, y * T);
-    }
-    // the field: a soft outline so it is clear where you can till
-    cx.fillStyle = 'rgba(255,255,255,.07)'; cx.fillRect(FIELD.x * T, FIELD.y * T, FIELD.w * T, FIELD.h * T);
-    cx.strokeStyle = 'rgba(255,255,255,.18)'; cx.lineWidth = 1; cx.strokeRect(FIELD.x * T + .5, FIELD.y * T + .5, FIELD.w * T - 1, FIELD.h * T - 1);
+  function img(im, s, x, y) { cx.drawImage(im, s[0], s[1], s[2], s[3], x, y, s[2], s[3]); }
+  function drawFarm(t, list) {
+    drawWaterShine(t);
+    LILIES.forEach(function (l) { drawLily(l, t); });
     Object.keys(st.plots).forEach(function (k) {
       var p = st.plots[k], xy = k.split(','), px = +xy[0], py = +xy[1];
-      autotile(IMG.farmland, px, py, tilledAt);
+      autotile(cx, IMG.farmland, px, py, tilledAt);
       if (p.w) { cx.fillStyle = 'rgba(40,20,10,.35)'; cx.fillRect(px * T + 1, py * T + 1, T - 2, T - 2); }
     });
-    DECOR.forEach(function (d) { cx.drawImage(IMG.decor, d.k[0], d.k[1], 16, 16, d.x * T, d.y * T, 16, 16); });
-    // things that stand up, drawn back to front by their base
-    var list = [];
+    TUFTS.forEach(function (u) { drawTuft(u, t); });
+    DECOR.forEach(function (d) {
+      if (d.maple) { img(IMG.maple, d.maple, d.x * T + 1, d.y * T); return; }
+      cx.drawImage(IMG.decor, d.k[0], d.k[1], 16, 16, d.x * T + (d.sway ? sway(t, d.x, d.y, 1100) : 0), d.y * T, 16, 16);
+    });
     Object.keys(st.plots).forEach(function (k) { var p = st.plots[k]; if (p.c) { var xy = k.split(','); list.push({ y: +xy[1] * T + 12, f: function () { drawCrop(p, +xy[0], +xy[1], t); } }); } });
-    TREES.forEach(function (tr) { list.push({ y: tr.y * T + 14, f: function () { cx.drawImage(IMG.oak, tr.x * T + 8 - 32, tr.y * T + 16 - 76); } }); });
+    REEDS.forEach(function (r) { list.push({ y: r.y * T + 13, f: function () { drawReeds(r, t); } }); });
+    TREES.forEach(function (tr) {
+      list.push({ y: tr.y * T + 14, f: tr.k === 'oak'
+        ? function () { cx.drawImage(IMG.oak, tr.x * T + 8 - 32, tr.y * T + 16 - 76); }
+        : function () { img(IMG.maple, [70, 13, 22, 33], tr.x * T - 3, tr.y * T + 15 - 33); } });
+    });
+    for (var y = FENCE.y; y < FENCE.y + FENCE.h; y++) for (var x = FENCE.x; x < FENCE.x + FENCE.w; x++) {
+      if (!isFence(x, y)) continue;
+      (function (fx0, fy0) { var pc = fencePiece(fx0, fy0); list.push({ y: fy0 * T + 9, f: function () { cx.drawImage(IMG.fences, pc[0] * 16, pc[1] * 16, 16, 16, fx0 * T, fy0 * T - 4, 16, 16); } }); })(x, y);
+    }
     list.push({ y: (HOUSE.y + 8) * T - 2, f: function () { cx.drawImage(IMG.house, HOUSE.x * T, HOUSE.y * T); } });
-    list.push({ y: SIGN.y * T + 14, f: function () { cx.drawImage(IMG.decor, 48, 0, 16, 16, SIGN.x * T, SIGN.y * T, 16, 16); } });
+    list.push({ y: (STAND.y + 3) * T - 2, f: function () { cx.drawImage(stand, STAND.x * T, (STAND.y + 3) * T - 50); } });
+  }
+  function drawHouse(t, list) {
+    FURN.forEach(function (f) { if (f.flat) img(IMG.interior, f.src, f.x, f.y); });
+    FURN.forEach(function (f) { if (!f.flat) list.push({ y: f.block[3] * T + 14, f: function () { img(IMG.interior, f.src, f.x, f.y); } }); });
+    list.push({ y: CHEST.y * T + 14, f: function () { cx.drawImage(IMG.chest, 0, 0, 16, 16, CHEST.x * T, CHEST.y * T - 2, 16, 16); } });
+    // room walls around the floor
+    cx.fillStyle = '#2a1a17';
+    cx.fillRect(-4, 0, 4, IH * T + 4); cx.fillRect(IW * T, 0, 4, IH * T + 4);
+    cx.fillRect(-4, IH * T, ROOM_DOOR[0] * T + 4, 4); cx.fillRect((ROOM_DOOR[1] + 1) * T, IH * T, (IW - ROOM_DOOR[1] - 1) * T + 4, 4);
+  }
+  function draw(t) {
+    var mw = st.scene === 'house' ? IW * T : MW * T, mh = st.scene === 'house' ? IH * T + 8 : MH * T;
+    var camX = Math.round(Math.max(0, Math.min(mw - W, st.x - W / 2))), camY = Math.round(Math.max(0, Math.min(mh - H, st.y - H / 2)));
+    if (mw < W) camX = -Math.floor((W - mw) / 2);
+    if (mh < H) camY = -Math.floor((H - mh) / 2);
+    cx.fillStyle = st.scene === 'house' ? '#120c0b' : '#1f3d1c'; cx.fillRect(0, 0, W, H);
+    cx.save(); cx.translate(-camX, -camY);
+    cx.drawImage(ground, 0, 0);
+    var list = [];
+    if (st.scene === 'house') drawHouse(t, list); else drawFarm(t, list);
     list.push({ y: st.y, f: function () { drawPlayer(t); } });
     list.sort(function (a, b) { return a.y - b.y; }).forEach(function (o) { o.f(); });
     // the tile the action key works on
     var w = (anim || busy()) ? null : whatHere();
     if (w) {
-      var tg = target(), gx = tg.x * T, gy = tg.y * T;
+      var tg = target(), bx = tg.x * T, by = tg.y * T;
       cx.fillStyle = w.run ? '#fff' : 'rgba(255,255,255,.5)';
       [[0, 0, 1, 1], [12, 0, -1, 1], [0, 12, 1, -1], [12, 12, -1, -1]].forEach(function (c) {
-        var ox = gx + c[0] + (c[2] < 0 ? 3 : 0), oy = gy + c[1] + (c[3] < 0 ? 3 : 0);
-        cx.fillRect(ox, c[3] < 0 ? oy + 0 : oy, 4, 1); cx.fillRect(c[2] < 0 ? ox + 3 : ox, oy, 1, 4);
+        var ox = bx + c[0] + (c[2] < 0 ? 3 : 0), oy = by + c[1] + (c[3] < 0 ? 3 : 0);
+        cx.fillRect(ox, oy, 4, 1); cx.fillRect(c[2] < 0 ? ox + 3 : ox, oy, 1, 4);
       });
     }
-    // floating coins and harvested crops
     cx.font = '8px "Press Start 2P", monospace'; cx.textAlign = 'center';
     fx.forEach(function (e) {
       var k = e.t / 900;
@@ -428,11 +650,18 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
       cx.globalAlpha = 1;
     });
     cx.restore();
+    if (fade) { cx.fillStyle = 'rgba(0,0,0,' + Math.min(1, fade.t < 200 ? fade.t / 200 : (400 - fade.t) / 200) + ')'; cx.fillRect(0, 0, W, H); }
   }
 
   /* ---- loop ---- */
   var last = 0, started = false, saveT = 0;
   function step(dt) {
+    if (fade) {
+      var was = fade.t; fade.t += dt;
+      if (was < 200 && fade.t >= 200) fade.mid();
+      if (fade.t >= 400) fade = null;
+      moving = false; return;
+    }
     if (anim) { anim.t += dt; if (anim.t >= 450) { var d = anim.done; anim = null; d(); } moving = false; return; }
     if (busy()) { moving = false; return; }
     var vx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), vy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
@@ -442,12 +671,12 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     if (vy) st.dir = vy < 0 ? 'up' : 'down';
     if (vx && !vy) st.dir = vx < 0 ? 'left' : 'right';
     if (vx && vy && Math.abs(vx) >= Math.abs(vy)) st.dir = vx < 0 ? 'left' : 'right';
-    var sp = 0.07 * dt;
     if (st.energy <= 0) { st.energy = 0; moving = false; hud(); askEnergy(); return; }
-    var ox = st.x, oy = st.y;
+    var sp = 0.07 * dt, ox = st.x, oy = st.y;
     if (canStand(st.x + vx * sp, st.y)) st.x += vx * sp;
     if (canStand(st.x, st.y + vy * sp)) st.y += vy * sp;
     if (st.x !== ox || st.y !== oy) { st.energy = Math.max(0, st.energy - ENERGY_WALK * dt / 1000); hud(); }
+    if (st.scene === 'house' && st.y > IH * T + 3) goTo('farm', DOOR.x * T + 8, (DOOR.y + 1) * T + 10, 'down');   // out the door
     walkT += dt;
     saveT += dt; if (saveT > 2000) { saveT = 0; save(); }
   }
@@ -460,18 +689,20 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   }
   function ready() {
     if (started) return; started = true;
-    if (!canStand(st.x, st.y)) { var f = fresh(); st.x = f.x; st.y = f.y; }
-    hud(); bar(); grow(); requestAnimationFrame(frame);
+    stand = makeStand();
+    if (st.scene !== 'house') st.scene = 'farm';
+    if (!canStand(st.x, st.y)) { var f = fresh(); st.scene = 'farm'; st.x = f.x; st.y = f.y; }
+    buildGround(); hud(); bar(); grow(); requestAnimationFrame(frame);
   }
   addEventListener('pagehide', save);
 
   // test hook
   window.__farm = {
     state: function () { return st; },
-    put: function (tx, ty, dir) { st.x = tx * T + 8; st.y = ty * T + 10; st.dir = dir; keys = {}; },
+    put: function (tx, ty, dir, scene) { if (scene && scene !== st.scene) { st.scene = scene; buildGround(); } st.x = tx * T + 8; st.y = ty * T + 10; st.dir = dir; keys = {}; },
     target: target, act: act, here: function () { var w = whatHere(); return w && w.label; },
     skip: function (ms) { clock += ms; },
-    anim: function () { return !!anim; }
+    anim: function () { return !!anim; }, fading: function () { return !!fade; }
   };
 })();
 </script>
