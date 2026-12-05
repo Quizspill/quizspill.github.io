@@ -6,7 +6,7 @@ This file is the memory between work sessions. Read it before starting new featu
 - QuizSpill is a classroom quiz app: teachers make question sets (by hand or with the AI Quiz Maker), make classes with join codes and assign quizzes; students answer the questions inside retro pixel-art mini-games.
 - Live at https://quizspill.github.io (GitHub Pages; repo `Quizspill/quizspill.github.io`). Vanilla JS, no build step.
 - `data.js` is the only file that talks to Firebase (project `classquiz-646fe`): Auth plus Firestore. `firestore.rules` holds the security rules.
-- The games (each its own page in `games/`, loaded in an iframe): Battleship, Asteroids, Platformer (3 worlds of 10 levels: normal, Ice, Beach), Match 3, Checkers, Castle Defense.
+- The games (each its own page in `games/`, loaded in an iframe): Battleship, Asteroids, Platformer (3 worlds of 10 levels: normal, Ice, Beach), Match 3, Checkers, Castle Defense, Farm (stage 1 of the cozy farm game, Idea 3).
   - Removed games: Connect 4, Tetris, Block Blast, Bubble Shooter, Hangman. They are listed in `OLD_GAMES` in `app.js` so old results keep their names.
 - Every game is single-player today. A game gets its questions by postMessage (`loadQuiz`) and reports back with `quizAnswer` / `gameEnd`.
 - The site isn't public yet, so breaking old links is fine for now.
@@ -81,6 +81,27 @@ The owner's idea: each student plays their own single-player game at the same ti
    Reuse or extend the existing Analytics page (`renderAnalytics` in `app.js`). Saving reports means new Firebase data: ask before changing the data layout or rules.
 3. How a game is run: the teacher starts it, picks a game (or lets students pick), sets a timer, and ends it?
 4. Whether all students must play the same game in one session.
+
+## Idea 3: an RPG game (planning)
+**Decided (latest):** a cozy game with **farming and town quests only. No fighting for now** (monster battles are shelved; enemy packs aren't needed yet). It has a **save system** so a student's farm and progress carry over between plays, which the owner compares to Blooket's Tower Defense. **Decided:** progress is saved to the student's QuizSpill account, so it works on any device. This needs a new place in Firebase for each student's save: ask the owner before changing the data layout or rules. **Decided:** one farm per student that keeps growing all year, whatever class or quiz they play it with. **Decided game loop, in the spirit of Prodigy English (our own design, not a copy):** actions (plant, water, harvest, build, a quest step) pop up a question from the teacher's quiz first. A right answer makes the action work and pays coins or items; a wrong answer loses nothing, and the student just gets another question. Coins buy seeds, animals, decorations and house upgrades. Townspeople give quests. Nothing is built yet; ask the owner how it plays, one topic at a time, before building.
+(Earlier idea, now paused: adventure areas with monster battles.)
+
+### Build stages
+1. **Farm only (built, `games/farm.html`, art in `games/farm/`; game id `farm`, working name "Farm").** Walk around (arrows/WASD, or the on-screen pad on phones), Space or the Act button works on the tile in front. Till the field (free, no question), plant, water and harvest (each asks a question first). Seed shop with 4 crops (Strawberry, Leek, Potato, Onion). Saved on the device only (localStorage key `farm.save`). Done button reports this visit's coins and answers to the app (`gameEnd`). Choices made while building that the owner can still change: tilling asks no question; harvest pays coins right away (no selling step); a watered crop grows one stage in 20 seconds (also while the game is closed), then needs water again; plant and water pay +1 coin; a new farm starts with 10 coins and 3 strawberry seeds.
+2. Town and quests from townspeople (next).
+3. Save to the student's account in Firebase: show the owner the exact rules and data change first and get an OK. The whole save is one small JSON object, so it can move to Firebase as one document per student.
+4. Animals, decorations, house upgrades.
+
+### Art packs the owner has uploaded (not in the repo yet)
+- **Farm RPG FREE 16x16 Tiny Asset Pack** (Emanuelle, emanuelledev.itch.io/farm-rpg): farmer with idle/walk in 4 directions and a portrait, chickens, cows, a house plus interior furniture, maple tree, fences, path, stones, chest, 4 crops with growth stages, spring grass tiles. No license file inside; check the itch page. The paid full version reportedly adds a village, UI, slime enemies and more.
+- **Grass-Water Tileset** (16x16 and 32x32, 6 animation frames): pond and river edges. Its grass is a darker blue-green than the farm pack's lime grass, so recolor its grass to the farm greens. No license file inside; check where it came from.
+- **Cute Fantasy RPG, free version** (Kenmi, kenmi-art.itch.io/cute-fantasy-rpg): player with walk and action animations, green slime and skeleton enemies, chicken, cow, pig, sheep, water, cliff, beach, path and farmland tiles, oak trees, a blue house, a bridge, fences, a chest. Style is close to the farm pack (chibi, dark outline, soft shading); its water is a brighter blue. **License (read_me.txt): free version is for non-commercial projects only; may be modified; may not be redistributed or resold.** If QuizSpill ever charges money (Pro plan idea), buy the paid version or replace these sprites first.
+- Cute Fantasy **Premium** (pay at least $3.99 on the same page) allows commercial use (still no resale or redistribution) and adds more animation frames, a customizable player, 3-hit attack combos and 4 skeleton enemies (normal, sword, archer, mage).
+- On hold (fighting is paused): more enemies. The owner rejected "Monsters & Creatures" as low quality. Candidates compared from their itch preview images (Dec 2026):
+  - Pixel Monster Pack Vol.1 by TheTogi (thetogi.itch.io/pixel-monster-pack-vol1): 12 monster types x 3 colours (36), 1px dark outline; was $2.24 on sale. Closest style match among the add-ons.
+  - Free Animated Slime Enemy Sprites by atelier-10e: 8 cute slime colours, name your own price.
+  - Monster Pack Vol.2 by Maru: goblin, bat, spider, 4.99 EUR.
+  - Not a fit: kibbitz Monster Sprites (smooth cartoon, not pixel art); Gridwright (very small and plain); Cryptkin (dungeon style).
 
 ## More ideas
 (Add later ideas here as the owner brings them up.)

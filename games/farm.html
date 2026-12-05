@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+<title>Farm</title>
+<style>
+/* Farm: a cozy farm. Walk around, till the field, plant, water and harvest. Planting, watering and harvesting ask a
+   question from the teacher's quiz first: right = it works and pays coins, wrong = nothing lost, another question.
+   The farm is saved on this device (localStorage) for now. Art credits: games/farm/CREDITS.txt */
+:root{--yellow:#ffd23f;--green:#5cc96b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;overflow:hidden;height:100%;overscroll-behavior:none}
+body{background:#2f5a2a;color:#fff;user-select:none;-webkit-user-select:none}
+canvas#game{position:fixed;left:0;top:0;touch-action:none}
+.hidden{display:none!important}
+.hud-top{position:fixed;top:10px;left:10px;right:10px;z-index:30;display:flex;align-items:flex-start;gap:8px;pointer-events:none}
+.chip{background:#000;border:3px solid #fff;padding:6px 10px;font-size:10px;white-space:nowrap}
+.chip.coins{background:var(--yellow);border-color:var(--yellow);color:#000}
+.hud-top .sp{flex:1}
+.hud-top button{pointer-events:auto;background:#000;border:3px solid #fff;padding:7px 12px;color:#fff;font-family:inherit;font-size:9px;cursor:pointer}
+.hud-top button:active,.seed:active,.act-btn:active,.pad button:active{transform:translateY(3px)}
+.bottom{position:fixed;left:0;right:0;bottom:10px;z-index:30;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.prompt{background:rgba(0,0,0,.75);padding:6px 10px;font-size:9px;min-height:26px}
+.prompt:empty{visibility:hidden}
+.prompt .k{color:var(--yellow)}
+.seeds{display:flex;gap:6px;pointer-events:auto}
+.seed{position:relative;background:#000;border:3px solid #fff;padding:4px;cursor:pointer;width:52px;height:52px;display:flex;align-items:center;justify-content:center;font-family:inherit;color:#fff}
+.seed img{width:32px;height:32px}
+.seed .n{position:absolute;right:2px;bottom:1px;font-size:8px}
+.seed .key{position:absolute;left:3px;top:2px;font-size:7px;opacity:.6}
+.seed.on{border-color:var(--yellow);background:#3a3000}
+.seed.none{opacity:.45}
+.toast{position:fixed;left:50%;top:56px;transform:translateX(-50%);background:#000;border:3px solid #fff;padding:8px 12px;font-size:9px;z-index:40;pointer-events:none;max-width:90vw;text-align:center}
+.panel-bg{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:50;display:flex;align-items:center;justify-content:center;padding:12px}
+.panel{background:#1b2a17;border:4px solid #fff;padding:16px;max-width:460px;width:100%;max-height:92vh;overflow:auto}
+.panel h2{font-size:14px;margin:0 0 6px;text-align:center}
+.panel .sub{font-size:8px;text-align:center;opacity:.8;margin:0 0 12px}
+.row{display:flex;align-items:center;gap:10px;padding:8px;border-bottom:2px solid rgba(255,255,255,.15)}
+.row img{width:32px;height:32px;flex:none}
+.row .info{flex:1;font-size:9px;line-height:1.8}
+.row .info small{display:block;font-size:7px;opacity:.75}
+.row button,.panel .close{background:var(--yellow);color:#000;border:3px solid #000;font-family:inherit;font-size:9px;padding:8px 10px;cursor:pointer}
+.row button:disabled{background:#555;color:#999;cursor:default}
+.panel .close{display:block;margin:12px auto 0;background:#fff}
+/* touch controls */
+.pad,.act-btn{display:none}
+@media (pointer:coarse){
+  .pad{display:grid;position:fixed;left:12px;bottom:12px;z-index:35;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px);gap:2px}
+  .pad button{background:rgba(0,0,0,.55);border:3px solid #fff;color:#fff;font-family:inherit;font-size:12px;touch-action:none}
+  .act-btn{display:block;position:fixed;right:14px;bottom:24px;z-index:35;width:78px;height:78px;border-radius:50%;background:var(--yellow);border:4px solid #000;color:#000;font-family:inherit;font-size:9px;touch-action:none}
+  .bottom{bottom:160px}
+  .prompt .k{display:none}
+}
+</style>
+</head>
+<body class="px">
+<canvas id="game"></canvas>
+<div class="hud-top">
+  <span class="chip coins">Coins <b id="coins">0</b></span>
+  <span class="sp"></span>
+  <button id="shopBtn" type="button">Shop</button>
+  <button id="doneBtn" type="button">Done</button>
+</div>
+<div class="bottom">
+  <div class="prompt" id="prompt"></div>
+  <div class="seeds" id="seeds"></div>
+</div>
+<div class="pad" id="pad">
+  <span></span><button data-d="up" type="button">^</button><span></span>
+  <button data-d="left" type="button">&lt;</button><span></span><button data-d="right" type="button">&gt;</button>
+  <span></span><button data-d="down" type="button">v</button><span></span>
+</div>
+<button class="act-btn" id="actBtn" type="button">Act</button>
+
+<script src="quiz-modal.js"></script>
+<script src="pixel.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (i) { return document.getElementById(i); };
+  var T = 16, MW = 30, MH = 20;
+  var GROW = 20000;                           // ms a watered crop takes to reach its next stage
+  var SAVE_KEY = 'farm.save';
+
+  /* ---- crops: row in crops.png, the column of each growth stage (first = just planted), seed price, sell price ---- */
+  var CROPS = {
+    straw:  { name: 'Strawberry', row: 1, stages: [0, 1, 2, 3, 4, 5], seed: 4,  sell: 10, pack: 7, item: 8 },
+    leek:   { name: 'Leek',       row: 3, stages: [1, 2, 3, 4, 5],    seed: 6,  sell: 14, pack: 7, item: 8 },
+    potato: { name: 'Potato',     row: 5, stages: [1, 2, 3, 4, 5, 6], seed: 8,  sell: 22, pack: 7, item: 8 },
+    onion:  { name: 'Onion',      row: 7, stages: [1, 2, 3, 4, 5],    seed: 10, sell: 24, pack: 7, item: 8 }
+  };
+  var CROP_IDS = ['straw', 'leek', 'potato', 'onion'];
+
+  /* ---- images ---- */
+  var IMG = {}, toLoad = ['player', 'player-actions', 'grass', 'farmland', 'path', 'water', 'house', 'oak', 'decor', 'crops'];
+  var loaded = 0;
+  toLoad.forEach(function (n) {
+    var im = new Image(); im.onload = function () { if (++loaded === toLoad.length) ready(); }; im.src = 'farm/' + n + '.png'; IMG[n] = im;
+  });
+
+  /* ---- the map ---- */
+  var HOUSE = { x: 3, y: 2 };                                   // house.png is 6x8 tiles; its door is at column x+2..x+3
+  var FIELD = { x: 11, y: 5, w: 9, h: 7 };                      // the only place you can till
+  var POND = { x: 22, y: 4, w: 5, h: 6 };
+  var SIGN = { x: 8, y: 12 };                                   // the seed shop sign
+  var PATHS = [{ x: 5, y: 10, w: 2, h: 5 }, { x: 5, y: 13, w: 17, h: 2 }];
+  var TREES = [];
+  function inRect(r, x, y) { return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }
+  function isPath(x, y) { return PATHS.some(function (r) { return inRect(r, x, y); }); }
+  function isWater(x, y) { return inRect(POND, x, y); }
+  function inField(x, y) { return inRect(FIELD, x, y); }
+  (function trees() {                                         // a ring of oaks around the farm, plus a few inside
+    for (var x = 1; x < MW; x += 3) { TREES.push({ x: x, y: 1 }); TREES.push({ x: x + 1, y: MH - 1 }); }
+    for (var y = 4; y < MH - 1; y += 3) { TREES.push({ x: 0, y: y }); TREES.push({ x: MW - 1, y: y + 1 }); }
+    [{ x: 10, y: 3 }, { x: 21, y: 12 }, { x: 25, y: 15 }, { x: 3, y: 16 }, { x: 15, y: 17 }].forEach(function (t) { TREES.push(t); });
+  })();
+  function hash(x, y) { var h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+  var DECOR = [];                                             // flowers and stones from decor.png [sx, sy]
+  var DECOR_KINDS = [[0, 16], [16, 16], [32, 16], [0, 0], [16, 0], [16, 32], [32, 112], [0, 128], [16, 128], [16, 144]];
+  function blocked(x, y) {
+    if (x < 0 || y < 0 || x >= MW || y >= MH) return true;
+    if (isWater(x, y)) return true;
+    if (x >= HOUSE.x && x < HOUSE.x + 6 && y >= HOUSE.y + 3 && y < HOUSE.y + 8) return true;
+    if (x === SIGN.x && y === SIGN.y) return true;
+    return TREES.some(function (t) { return t.x === x && t.y === y; });
+  }
+  function free(x, y) { return !blocked(x, y) && !inField(x, y) && !isPath(x, y) && !(x >= HOUSE.x - 1 && x < HOUSE.x + 7 && y >= HOUSE.y && y < HOUSE.y + 9); }
+  for (var dy = 2; dy < MH - 1; dy++) for (var dx = 1; dx < MW - 1; dx++) {
+    var h = hash(dx, dy);
+    if (h < 0.07 && free(dx, dy) && !TREES.some(function (t) { return Math.abs(t.x - dx) < 2 && t.y >= dy && t.y - dy < 4; }))
+      DECOR.push({ x: dx, y: dy, k: DECOR_KINDS[Math.floor(hash(dy, dx) * DECOR_KINDS.length)] });
+  }
+
+  /* ---- save ---- */
+  var st;
+  function fresh() { return { v: 1, coins: 10, seeds: { straw: 3, leek: 0, potato: 0, onion: 0 }, sel: 'straw', plots: {}, x: (HOUSE.x + 3) * T, y: (HOUSE.y + 8) * T + 10, dir: 'down', harvested: 0 }; }
+  function load() {
+    try { var s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 1 && s.plots && s.seeds) return s; } catch (e) {}
+    return fresh();
+  }
+  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(st)); } catch (e) {} }
+  st = load();
+  var earned = 0;                                             // coins earned since this game was opened (the score sent to the app)
+  var answers = [];
+
+  /* ---- questions ---- */
+  if (window.parent === window && !QUESTIONS.length)          // opened on its own for testing
+    QUESTIONS = [{ question: '2 + 2 = ?', options: ['3', '4', '5', '6'], correct: 1, explanation: '' },
+                 { question: 'Capital of France?', options: ['Rome', 'Paris', 'Madrid', 'Berlin'], correct: 1, explanation: '' }];
+  var qIdx = 0, quizOpen = false;
+  var QO = {
+    isOpen: function () { return quizOpen; }, setOpen: function (v) { quizOpen = v; },
+    getAmmo: function () { return 0; }, setAmmo: function () {},
+    getIdx: function () { return qIdx; }, setIdx: function (v) { qIdx = v; },
+    gainCorrect: 0, gainWrong: 0, onUpdate: function () {},
+    onAnswer: function (q, c) { answers.push({ qIdx: q, correct: c }); },
+    title: '', sub: '', feedback: null
+  };
+  var openQuiz = makeQuizModal(QO);
+  function ask(verb, reward, cb, again) {                     // a wrong answer loses nothing: just another question
+    QO.title = again ? 'Try another one' : verb + '!';
+    QO.sub = 'Answer right to ' + verb.toLowerCase() + (reward ? ' and get <b>+' + reward + ' coins</b>' : '');
+    QO.feedback = function (ok) { return ok ? '<b style="color:#f0c14b">' + verb + ' done' + (reward ? ', +' + reward + ' coins' : '') + '</b>' : 'Nothing lost. Here comes another question.'; };
+    openQuiz(function (ok) { if (ok) cb(); else ask(verb, reward, cb, true); });
+  }
+
+  /* ---- canvas ---- */
+  var cv = $('game'), cx = cv.getContext('2d'), S = 3, W = 0, H = 0;
+  function resize() {
+    S = Math.max(2, Math.min(4, Math.floor(Math.min(innerWidth / 330, innerHeight / 200))));
+    W = Math.ceil(innerWidth / S); H = Math.ceil(innerHeight / S);
+    cv.width = W; cv.height = H; cv.style.width = W * S + 'px'; cv.style.height = H * S + 'px';
+    cx.imageSmoothingEnabled = false;
+  }
+  addEventListener('resize', resize); resize();
+
+  /* ---- input ---- */
+  var keys = {};
+  var KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+  function busy() { return quizOpen || !!document.querySelector('.panel-bg'); }
+  addEventListener('keydown', function (e) {
+    if (busy()) return;
+    if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); }
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) act(); }
+    var n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code); if (n >= 0) pick(CROP_IDS[n]);
+  });
+  addEventListener('keyup', function (e) { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; });
+  addEventListener('blur', function () { keys = {}; });
+  Array.prototype.forEach.call(document.querySelectorAll('.pad button'), function (b) {
+    var d = b.dataset.d;
+    b.addEventListener('pointerdown', function (e) { e.preventDefault(); keys[d] = true; });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { b.addEventListener(ev, function () { keys[d] = false; }); });
+  });
+  $('actBtn').addEventListener('pointerdown', function (e) { e.preventDefault(); if (!busy()) act(); });
+
+  /* ---- player ---- */
+  var anim = null;                                            // a running tool swing: {kind, t, done}
+  var walkT = 0, moving = false;
+  function solidAt(px, py) { return blocked(Math.floor(px / T), Math.floor(py / T)); }
+  function canStand(x, y) { return !solidAt(x - 5, y - 4) && !solidAt(x + 5, y - 4) && !solidAt(x - 5, y) && !solidAt(x + 5, y); }
+  function target() {                                         // the tile in front of the player
+    var tx = Math.floor(st.x / T), ty = Math.floor((st.y - 3) / T);
+    if (st.dir === 'up') ty = Math.floor((st.y - 12) / T);
+    if (st.dir === 'down') ty = Math.floor((st.y + 6) / T);
+    if (st.dir === 'left') tx = Math.floor((st.x - 11) / T);
+    if (st.dir === 'right') tx = Math.floor((st.x + 11) / T);
+    return { x: tx, y: ty };
+  }
+  function plotAt(x, y) { return st.plots[x + ',' + y]; }
+  function ripe(p) { return p && p.c && p.s >= CROPS[p.c].stages.length - 1; }
+
+  /* what the action key would do on the tile in front: {label, run} or {label, msg} */
+  function whatHere() {
+    var t = target(), p = plotAt(t.x, t.y);
+    if (t.x === SIGN.x && t.y === SIGN.y) return { label: 'Open the seed shop', run: openShop };
+    if (!inField(t.x, t.y)) return null;
+    if (!p) return { label: 'Till the soil', run: function () { swing('hoe', function () { st.plots[t.x + ',' + t.y] = { c: null, s: 0, w: 0 }; save(); }); } };
+    if (!p.c) {
+      var c = st.sel;
+      if (!st.seeds[c]) return { label: 'No ' + CROPS[c].name + ' seeds', msg: 'Buy ' + CROPS[c].name + ' seeds at the shop' };
+      return { label: 'Plant ' + CROPS[c].name, run: function () { ask('Plant', 1, function () {
+        if (!st.seeds[c] || p.c) return;
+        st.seeds[c]--; p.c = c; p.s = 0; p.w = 0; pay(1, t); pop(t, CROPS[c].name + ' planted'); save(); bar();
+      }); } };
+    }
+    if (ripe(p)) return { label: 'Harvest ' + CROPS[p.c].name, run: function () { ask('Harvest', CROPS[p.c].sell, function () {
+      if (!ripe(p)) return;
+      var v = CROPS[p.c].sell; flyUp(t, p.c); p.c = null; p.s = 0; p.w = 0; st.harvested++; pay(v, t); save();
+    }); } };
+    if (p.w) return { label: CROPS[p.c].name + ': growing (' + Math.max(1, Math.ceil((GROW - (now() - p.w)) / 1000)) + 's)', msg: 'Already watered. Come back soon.' };
+    return { label: 'Water ' + CROPS[p.c].name, run: function () { ask('Water', 1, function () {
+      swing('water', function () { p.w = now(); pay(1, t); save(); });
+    }); } };
+  }
+  function act() {
+    if (anim || busy()) return;
+    var w = whatHere(); if (!w) return;
+    keys = {};
+    if (w.run) w.run(); else toast(w.msg);
+  }
+  function swing(kind, done) { anim = { kind: kind, t: 0, done: done }; }
+
+  var clock = 0;                                              // test hook can move time forward
+  function now() { return Date.now() + clock; }
+  function grow() {
+    var changed = false;
+    Object.keys(st.plots).forEach(function (k) {
+      var p = st.plots[k];
+      if (p.c && p.w && now() - p.w >= GROW && !ripe(p)) { p.s++; p.w = 0; changed = true; }
+    });
+    if (changed) save();
+  }
+
+  /* ---- coins, effects ---- */
+  var fx = [];
+  function pay(n, t) { st.coins += n; earned += n; hud(); fx.push({ x: t.x * T + 8, y: t.y * T, txt: '+' + n, t: 0, col: '#ffd23f' }); }
+  function pop(t, txt) { fx.push({ x: t.x * T + 8, y: t.y * T - 8, txt: '', t: 0 }); }
+  function flyUp(t, c) { fx.push({ x: t.x * T, y: t.y * T, crop: c, t: 0 }); }
+  var toastT = null;
+  function toast(msg) {
+    var el = document.querySelector('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
+    el.textContent = msg; clearTimeout(toastT); toastT = setTimeout(function () { el.remove(); }, 2200);
+  }
+
+  /* ---- HUD ---- */
+  function hud() { $('coins').textContent = st.coins; }
+  function icon(col, row) {
+    var c = document.createElement('canvas'); c.width = c.height = 16;
+    var g = c.getContext('2d'); g.drawImage(IMG.crops, col * 16, row * 16, 16, 16, 0, 0, 16, 16); return c.toDataURL();
+  }
+  function bar() {
+    var box = $('seeds'); box.innerHTML = '';
+    CROP_IDS.forEach(function (id, i) {
+      var b = document.createElement('button'); b.type = 'button';
+      b.className = 'seed' + (st.sel === id ? ' on' : '') + (st.seeds[id] ? '' : ' none');
+      b.title = CROPS[id].name + ' seeds'; b.dataset.crop = id;
+      b.innerHTML = '<span class="key">' + (i + 1) + '</span><img class="pxi" alt="" src="' + icon(CROPS[id].pack, CROPS[id].row) + '"><span class="n">' + (st.seeds[id] || 0) + '</span>';
+      b.onclick = function () { pick(id); };
+      box.appendChild(b);
+    });
+  }
+  function pick(id) { st.sel = id; save(); bar(); }
+  var lastPrompt = '';
+  function prompt() {
+    var w = (anim || busy()) ? null : whatHere();
+    var txt = w ? w.label : '';
+    if (txt === lastPrompt) return; lastPrompt = txt;
+    $('prompt').innerHTML = w ? (w.run ? '<span class="k">SPACE</span> ' : '') + escHtml(txt) : '';
+    $('actBtn').textContent = w && w.run ? w.label.split(' ')[0] : 'Act';
+  }
+
+  /* ---- shop ---- */
+  function openShop() {
+    keys = {};
+    var bg = document.createElement('div'); bg.className = 'panel-bg';
+    bg.innerHTML = '<div class="panel"><h2>Seed Shop</h2><p class="sub">Buy seeds with coins. Every crop you harvest pays coins.</p><div id="shopRows"></div><button class="close" type="button">Close</button></div>';
+    document.body.appendChild(bg);
+    function rows() {
+      var box = bg.querySelector('#shopRows'); box.innerHTML = '';
+      CROP_IDS.forEach(function (id) {
+        var c = CROPS[id], r = document.createElement('div'); r.className = 'row';
+        r.innerHTML = '<img class="pxi" alt="" src="' + icon(c.item, c.row) + '"><div class="info">' + c.name + ' seeds<small>Cost ' + c.seed + ' coins. Harvest pays ' + c.sell + '. You have ' + (st.seeds[id] || 0) + '.</small></div>';
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Buy ' + c.seed; b.dataset.buy = id;
+        b.disabled = st.coins < c.seed;
+        b.onclick = function () { if (st.coins < c.seed) return; st.coins -= c.seed; st.seeds[id] = (st.seeds[id] || 0) + 1; save(); hud(); bar(); rows(); };
+        r.appendChild(b); box.appendChild(r);
+      });
+    }
+    rows();
+    bg.querySelector('.close').onclick = function () { bg.remove(); };
+  }
+  $('shopBtn').onclick = function () { if (!busy()) openShop(); };
+
+  /* ---- Done: report this visit to the app; the farm stays saved ---- */
+  $('doneBtn').onclick = function () {
+    if (busy()) return;
+    save();
+    try { window.parent.postMessage({ type: 'gameEnd', game: 'farm', quizId: QUIZ_ID, won: true, score: earned, answers: answers }, '*'); } catch (e) {}
+    answers = []; earned = 0;
+    var bg = document.createElement('div'); bg.className = 'panel-bg';
+    bg.innerHTML = '<div class="panel"><h2>Farm saved</h2><p class="sub">Your farm will be here next time. Coins: ' + st.coins + '. Crops harvested: ' + st.harvested + '.</p><button class="close" type="button">Keep farming</button></div>';
+    document.body.appendChild(bg);
+    bg.querySelector('.close').onclick = function () { bg.remove(); };
+  };
+
+  /* ---- drawing ---- */
+  // 3x3 edge tiles (farmland, path, water) drawn as four 8px corners, so any shape gets the right edges
+  function autotile(img, x, y, same) {
+    var U = same(x, y - 1), D = same(x, y + 1), L = same(x - 1, y), R = same(x + 1, y);
+    for (var qy = 0; qy < 2; qy++) for (var qx = 0; qx < 2; qx++) {
+      var hz = qx ? R : L, vt = qy ? D : U;
+      var col = hz ? 1 : (qx ? 2 : 0), row = vt ? 1 : (qy ? 2 : 0);
+      cx.drawImage(img, col * 16 + qx * 8, row * 16 + qy * 8, 8, 8, x * T + qx * 8, y * T + qy * 8, 8, 8);
+    }
+  }
+  var tilledAt = function (x, y) { return !!plotAt(x, y); };
+  function drawCrop(p, x, y, t) {
+    var c = CROPS[p.c], col = c.stages[Math.min(p.s, c.stages.length - 1)];
+    var bob = ripe(p) ? Math.round(Math.sin(t / 250 + x) * 0.6) : 0;
+    cx.drawImage(IMG.crops, col * 16, c.row * 16, 16, 16, x * T, y * T - 3 + bob, 16, 16);
+    if (!p.w && !ripe(p)) {                                   // thirsty: a small water drop above the crop
+      var dy = y * T - 6 + Math.round(Math.sin(t / 200 + x * 2));
+      cx.fillStyle = '#123a6b'; cx.fillRect(x * T + 11, dy, 4, 5); cx.fillRect(x * T + 12, dy - 1, 2, 1);
+      cx.fillStyle = '#5bc0ff'; cx.fillRect(x * T + 12, dy + 1, 2, 3);
+    }
+  }
+  var DIRROW = { down: 0, right: 1, left: 1, up: 2 };
+  var ACTROW = { hoe: { right: 6, left: 6, down: 7, up: 8 }, water: { down: 9, up: 10, right: 11, left: 11 } };
+  function drawPlayer(t) {
+    var x = Math.round(st.x), y = Math.round(st.y), flip = st.dir === 'left';
+    cx.save();
+    if (flip) { cx.translate(x * 2, 0); cx.scale(-1, 1); }
+    if (anim) {
+      var f = anim.t < 220 ? 0 : 1, row = ACTROW[anim.kind][st.dir];
+      cx.drawImage(IMG['player-actions'], f * 48, row * 48, 48, 48, x - 24, y - 33, 48, 48);
+    } else {
+      var r = DIRROW[st.dir] + (moving ? 3 : 0), fr = Math.floor((moving ? walkT / 100 : t / 160)) % 6;
+      cx.drawImage(IMG.player, fr * 32, r * 32, 32, 32, x - 16, y - 25, 32, 32);
+    }
+    cx.restore();
+  }
+  function draw(t) {
+    var camX = Math.round(Math.max(0, Math.min(MW * T - W, st.x - W / 2))), camY = Math.round(Math.max(0, Math.min(MH * T - H, st.y - H / 2)));
+    if (MW * T < W) camX = -Math.floor((W - MW * T) / 2);
+    if (MH * T < H) camY = -Math.floor((H - MH * T) / 2);
+    cx.fillStyle = '#1f3d1c'; cx.fillRect(0, 0, W, H);
+    cx.save(); cx.translate(-camX, -camY);
+    var x0 = Math.max(0, Math.floor(camX / T)), y0 = Math.max(0, Math.floor(camY / T));
+    var x1 = Math.min(MW, Math.ceil((camX + W) / T) + 1), y1 = Math.min(MH, Math.ceil((camY + H) / T) + 1);
+    for (var y = y0; y < y1; y++) for (var x = x0; x < x1; x++) {
+      if (isWater(x, y)) autotile(IMG.water, x, y, isWater);
+      else if (isPath(x, y)) autotile(IMG.path, x, y, isPath);
+      else cx.drawImage(IMG.grass, x * T, y * T);
+    }
+    // the field: a soft outline so it is clear where you can till
+    cx.fillStyle = 'rgba(255,255,255,.07)'; cx.fillRect(FIELD.x * T, FIELD.y * T, FIELD.w * T, FIELD.h * T);
+    cx.strokeStyle = 'rgba(255,255,255,.18)'; cx.lineWidth = 1; cx.strokeRect(FIELD.x * T + .5, FIELD.y * T + .5, FIELD.w * T - 1, FIELD.h * T - 1);
+    Object.keys(st.plots).forEach(function (k) {
+      var p = st.plots[k], xy = k.split(','), px = +xy[0], py = +xy[1];
+      autotile(IMG.farmland, px, py, tilledAt);
+      if (p.w) { cx.fillStyle = 'rgba(40,20,10,.35)'; cx.fillRect(px * T + 1, py * T + 1, T - 2, T - 2); }
+    });
+    DECOR.forEach(function (d) { cx.drawImage(IMG.decor, d.k[0], d.k[1], 16, 16, d.x * T, d.y * T, 16, 16); });
+    // things that stand up, drawn back to front by their base
+    var list = [];
+    Object.keys(st.plots).forEach(function (k) { var p = st.plots[k]; if (p.c) { var xy = k.split(','); list.push({ y: +xy[1] * T + 12, f: function () { drawCrop(p, +xy[0], +xy[1], t); } }); } });
+    TREES.forEach(function (tr) { list.push({ y: tr.y * T + 14, f: function () { cx.drawImage(IMG.oak, tr.x * T + 8 - 32, tr.y * T + 16 - 76); } }); });
+    list.push({ y: (HOUSE.y + 8) * T - 2, f: function () { cx.drawImage(IMG.house, HOUSE.x * T, HOUSE.y * T); } });
+    list.push({ y: SIGN.y * T + 14, f: function () { cx.drawImage(IMG.decor, 48, 0, 16, 16, SIGN.x * T, SIGN.y * T, 16, 16); } });
+    list.push({ y: st.y, f: function () { drawPlayer(t); } });
+    list.sort(function (a, b) { return a.y - b.y; }).forEach(function (o) { o.f(); });
+    // the tile the action key works on
+    var w = (anim || busy()) ? null : whatHere();
+    if (w) {
+      var tg = target(), gx = tg.x * T, gy = tg.y * T;
+      cx.fillStyle = w.run ? '#fff' : 'rgba(255,255,255,.5)';
+      [[0, 0, 1, 1], [12, 0, -1, 1], [0, 12, 1, -1], [12, 12, -1, -1]].forEach(function (c) {
+        var ox = gx + c[0] + (c[2] < 0 ? 3 : 0), oy = gy + c[1] + (c[3] < 0 ? 3 : 0);
+        cx.fillRect(ox, c[3] < 0 ? oy + 0 : oy, 4, 1); cx.fillRect(c[2] < 0 ? ox + 3 : ox, oy, 1, 4);
+      });
+    }
+    // floating coins and harvested crops
+    cx.font = '8px "Press Start 2P", monospace'; cx.textAlign = 'center';
+    fx.forEach(function (e) {
+      var k = e.t / 900;
+      if (e.crop) { cx.globalAlpha = 1 - k; cx.drawImage(IMG.crops, CROPS[e.crop].item * 16, CROPS[e.crop].row * 16, 16, 16, e.x, e.y - 18 * k - 6, 16, 16); }
+      else if (e.txt) { cx.globalAlpha = 1 - k; cx.fillStyle = '#000'; cx.fillText(e.txt, e.x + 1, e.y - 14 * k + 1); cx.fillStyle = e.col; cx.fillText(e.txt, e.x, e.y - 14 * k); }
+      cx.globalAlpha = 1;
+    });
+    cx.restore();
+  }
+
+  /* ---- loop ---- */
+  var last = 0, started = false, saveT = 0;
+  function step(dt) {
+    if (anim) { anim.t += dt; if (anim.t >= 450) { var d = anim.done; anim = null; d(); } moving = false; return; }
+    if (busy()) { moving = false; return; }
+    var vx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), vy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+    moving = !!(vx || vy);
+    if (!moving) return;
+    if (vx && vy) { vx *= 0.7071; vy *= 0.7071; }
+    if (vy) st.dir = vy < 0 ? 'up' : 'down';
+    if (vx && !vy) st.dir = vx < 0 ? 'left' : 'right';
+    if (vx && vy && Math.abs(vx) >= Math.abs(vy)) st.dir = vx < 0 ? 'left' : 'right';
+    var sp = 0.07 * dt;
+    if (canStand(st.x + vx * sp, st.y)) st.x += vx * sp;
+    if (canStand(st.x, st.y + vy * sp)) st.y += vy * sp;
+    walkT += dt;
+    saveT += dt; if (saveT > 2000) { saveT = 0; save(); }
+  }
+  function frame(t) {
+    var dt = Math.min(50, last ? t - last : 16); last = t;
+    step(dt); grow();
+    fx.forEach(function (e) { e.t += dt; }); fx = fx.filter(function (e) { return e.t < 900; });
+    draw(t); prompt();
+    requestAnimationFrame(frame);
+  }
+  function ready() {
+    if (started) return; started = true;
+    if (!canStand(st.x, st.y)) { var f = fresh(); st.x = f.x; st.y = f.y; }
+    hud(); bar(); grow(); requestAnimationFrame(frame);
+  }
+  addEventListener('pagehide', save);
+
+  // test hook
+  window.__farm = {
+    state: function () { return st; },
+    put: function (tx, ty, dir) { st.x = tx * T + 8; st.y = ty * T + 10; st.dir = dir; keys = {}; },
+    target: target, act: act, here: function () { var w = whatHere(); return w && w.label; },
+    skip: function (ms) { clock += ms; },
+    anim: function () { return !!anim; }
+  };
+})();
+</script>
+</body>
+</html>
