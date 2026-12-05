@@ -11,24 +11,25 @@ This file is the memory between work sessions. Read it before starting new featu
 - Every game is single-player today. A game gets its questions by postMessage (`loadQuiz`) and reports back with `quizAnswer` / `gameEnd`.
 - The site isn't public yet, so breaking old links is fine for now.
 
-## Idea 1: games a whole class plays together (TBD)
-The owner's first upgrade idea: games the whole class plays at the same time, if there is a free server that can run them.
+## Idea 1: games a whole class plays together
+The owner's first upgrade idea, for after the first competition: games the whole class plays at the same time. Nothing is built yet.
 
-### Still to decide
-1. **What a class game feels like.** The owner's ideas so far: **capture the flag**, or **a class platformer**, both in the style of Gimkit's live modes. These must be our own original games in the QuizSpill pixel style, not copies of Gimkit. Which comes first is TBD.
-   - Capture the flag: two teams on one top-down map; questions give something like energy, speed or tagging power.
-   - Class platformer: everyone in the same side-view level, reusing the Platformer engine, worlds and characters; a race or a team run.
-   - Both are "everyone in one world" games: every player's position goes to every other player several times a second, which is the heaviest kind of class game for a free server.
+### Decisions and open questions
+1. **The class games (decided by the owner):** both are our own original games in the QuizSpill pixel style, with mechanics like Gimkit's live modes but not copies of Gimkit (no Gimkit names, art or maps).
+   - **Capture the flag, half the class vs half the class.** The class splits into two teams on one top-down map; grab the other team's flag and bring it home. Questions give something like energy, speed or tagging power (details TBD).
+   - **A class platformer, like Gimkit's platformer modes.** Everyone in the same side-view level at once, reusing the Platformer engine, worlds and characters (`games/platformer-engine.js`). Race or team format TBD.
+   - Which of the two to build first is TBD.
+   - Both are "everyone in one world" games: every player's position goes to every other player several times a second.
    Other options discussed earlier, not picked:
    - Live race with a leaderboard on the teacher's screen (like Kahoot or Blooket).
    - Team vs team: right answers push a tug-of-war rope, fill a bar or capture ground.
    - Everyone in one world: students see each other move in the same map.
    - The whole class against a boss: every right answer hits a giant boss on the teacher's screen.
 2. Who starts and runs a game: the teacher's screen as the host, or no host.
-3. How many classes might play at the same moment. This decides which free service is big enough.
-4. Whether a class game reuses an existing game (for example a Platformer race) or is new.
+3. How questions fit into each game (what a right answer gives, what a wrong one costs) (TBD).
+4. How students join a game (class join code, or a separate game code) (TBD).
 
-### Free real-time services (checked Dec 2026; re-check the prices before choosing)
+### Free real-time services compared (checked Dec 2026; kept for reference)
 | Option | Free limit | Fit |
 |---|---|---|
 | Firebase Realtime Database (same Firebase project) | 100 devices connected at once; can't be raised on the free Spark plan | About 3 classes of 30 at once. No new account. Fine for race, team or boss games. |
@@ -43,7 +44,14 @@ Rough numbers for an "everyone in one world" game: 30 players each sending 5 upd
 - Photon: the free plan that works in a web page allows only 20 players at once; the 100-player free plan appears to be for Unity-engine games only.
 - Firebase Realtime Database: one such game would use a large share of the free 10 GB/month download (estimate), so only about ten to twenty games a month.
 
-Leaning (not final): Cloudflare Durable Objects for the live movement in capture the flag or the class platformer; Firebase stays for accounts, classes and quizzes, unchanged. A slower game (race, team bar, boss) could use Firebase Realtime Database instead.
+### Chosen server: Cloudflare Workers Paid, $5/month (decided by the owner)
+- The owner will pay, but wants to stay under $10/month.
+- Cloudflare Durable Objects run the live game rooms for capture the flag and the class platformer. Firebase stays for accounts, classes and quizzes, unchanged.
+- The $5 plan includes 1 million Durable Object requests/month (incoming WebSocket messages count 20 to 1; outgoing aren't counted) and 400,000 GB-s/month of duration (each object counts as 128 MB). Extra requests are $0.15 per million.
+- One 15-minute game for a class of 30 at 5 updates/second is about 135k incoming messages, about 6,750 requests, so roughly 150 class games/month are included; each extra game costs about a tenth of a cent.
+- Use the WebSocket Hibernation API so idle rooms aren't billed for duration. Send small messages, about 5 position updates a second per player.
+- Lock-in: Durable Object code only runs on Cloudflare; moving later means rewriting the game-server part. Keep game rules in plain shared JS so only the networking layer would change.
+- Alternatives considered: Hetzner or DigitalOcean servers at about $4-7/month (self-maintained, portable), Oracle Cloud Always Free, or a home computer with Cloudflare Tunnel. Not chosen.
 
 ### Costly or hard to undo (raise these with the owner before acting)
 - Moving Firebase to the pay-as-you-go Blaze plan needs a card on file; it raises Realtime Database to 200k devices at once.
