@@ -5,8 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
 <title>Farm</title>
 <style>
-/* Farm: a cozy farm. Walk around, till the field, plant, water and harvest. Planting, watering and harvesting ask a
-   question from the teacher's quiz first: right = it works and pays coins, wrong = nothing lost, another question.
+/* Farm: a cozy farm. Walk around, till the field, plant, water and harvest. Everything runs on energy: walking uses
+   25 a second, each action (till, plant, water, harvest) uses 100, standing still uses none. When energy runs out a
+   question from the teacher's quiz pops up: right = +500 energy, wrong = nothing lost, another question.
+   Harvested crops go in the bag; selling them at the shop is the only way to earn coins.
    The farm is saved on this device (localStorage) for now. Art credits: games/farm/CREDITS.txt */
 :root{--yellow:#ffd23f;--green:#5cc96b}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -17,6 +19,8 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
 .hud-top{position:fixed;top:10px;left:10px;right:10px;z-index:30;display:flex;align-items:flex-start;gap:8px;pointer-events:none}
 .chip{background:#000;border:3px solid #fff;padding:6px 10px;font-size:10px;white-space:nowrap}
 .chip.coins{background:var(--yellow);border-color:var(--yellow);color:#000}
+.chip.energy{border-color:#7de07d;color:#7de07d}
+.chip.energy.low{background:#7a1f1f;border-color:#ff8a8a;color:#fff}
 .hud-top .sp{flex:1}
 .hud-top button{pointer-events:auto;background:#000;border:3px solid #fff;padding:7px 12px;color:#fff;font-family:inherit;font-size:9px;cursor:pointer}
 .hud-top button:active,.seed:active,.act-btn:active,.pad button:active{transform:translateY(3px)}
@@ -40,6 +44,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
 .row img{width:32px;height:32px;flex:none}
 .row .info{flex:1;font-size:9px;line-height:1.8}
 .row .info small{display:block;font-size:7px;opacity:.75}
+.row button+button{background:#7de07d}
 .row button,.panel .close{background:var(--yellow);color:#000;border:3px solid #000;font-family:inherit;font-size:9px;padding:8px 10px;cursor:pointer}
 .row button:disabled{background:#555;color:#999;cursor:default}
 .panel .close{display:block;margin:12px auto 0;background:#fff}
@@ -58,6 +63,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
 <canvas id="game"></canvas>
 <div class="hud-top">
   <span class="chip coins">Coins <b id="coins">0</b></span>
+  <span class="chip energy" id="energyChip">Energy <b id="energy">0</b></span>
   <span class="sp"></span>
   <button id="shopBtn" type="button">Shop</button>
   <button id="doneBtn" type="button">Done</button>
@@ -81,6 +87,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   var $ = function (i) { return document.getElementById(i); };
   var T = 16, MW = 30, MH = 20;
   var GROW = 20000;                           // ms a watered crop takes to reach its next stage
+  var ENERGY_ANSWER = 500, ENERGY_ACTION = 100, ENERGY_WALK = 25;   // a right answer gives; an action costs; walking costs a second
   var SAVE_KEY = 'farm.save';
 
   /* ---- crops: row in crops.png, the column of each growth stage (first = just planted), seed price, sell price ---- */
@@ -134,9 +141,9 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
 
   /* ---- save ---- */
   var st;
-  function fresh() { return { v: 1, coins: 10, seeds: { straw: 3, leek: 0, potato: 0, onion: 0 }, sel: 'straw', plots: {}, x: (HOUSE.x + 3) * T, y: (HOUSE.y + 8) * T + 10, dir: 'down', harvested: 0 }; }
+  function fresh() { return { v: 1, coins: 10, seeds: { straw: 3, leek: 0, potato: 0, onion: 0 }, sel: 'straw', plots: {}, x: (HOUSE.x + 3) * T, y: (HOUSE.y + 8) * T + 10, dir: 'down', harvested: 0, energy: ENERGY_ANSWER, bag: {} }; }
   function load() {
-    try { var s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 1 && s.plots && s.seeds) return s; } catch (e) {}
+    try { var s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 1 && s.plots && s.seeds) { if (typeof s.energy !== 'number') s.energy = ENERGY_ANSWER; if (!s.bag) s.bag = {}; return s; } } catch (e) {}
     return fresh();
   }
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(st)); } catch (e) {} }
@@ -158,11 +165,19 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     title: '', sub: '', feedback: null
   };
   var openQuiz = makeQuizModal(QO);
-  function ask(verb, reward, cb, again) {                     // a wrong answer loses nothing: just another question
-    QO.title = again ? 'Try another one' : verb + '!';
-    QO.sub = 'Answer right to ' + verb.toLowerCase() + (reward ? ' and get <b>+' + reward + ' coins</b>' : '');
-    QO.feedback = function (ok) { return ok ? '<b style="color:#f0c14b">' + verb + ' done' + (reward ? ', +' + reward + ' coins' : '') + '</b>' : 'Nothing lost. Here comes another question.'; };
-    openQuiz(function (ok) { if (ok) cb(); else ask(verb, reward, cb, true); });
+  function askEnergy(again) {                                 // out of energy: a wrong answer loses nothing, just another question
+    keys = {};
+    QO.title = again ? 'Try another one' : 'Out of energy!';
+    QO.sub = 'Answer right to get <b>+' + ENERGY_ANSWER + ' energy</b>';
+    QO.feedback = function (ok) { return ok ? '<b style="color:#7de07d">+' + ENERGY_ANSWER + ' energy</b>' : 'Nothing lost. Here comes another question.'; };
+    openQuiz(function (ok) {
+      if (!ok) return askEnergy(true);
+      st.energy += ENERGY_ANSWER; save(); hud();
+    });
+  }
+  function spend(n, fn) {                                     // an action: costs energy, or asks a question first when there isn't enough
+    if (st.energy < n) return askEnergy();
+    st.energy -= n; hud(); fn();
   }
 
   /* ---- canvas ---- */
@@ -213,24 +228,23 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   /* what the action key would do on the tile in front: {label, run} or {label, msg} */
   function whatHere() {
     var t = target(), p = plotAt(t.x, t.y);
-    if (t.x === SIGN.x && t.y === SIGN.y) return { label: 'Open the seed shop', run: openShop };
+    if (t.x === SIGN.x && t.y === SIGN.y) return { label: 'Open the shop', run: openShop };
     if (!inField(t.x, t.y)) return null;
-    if (!p) return { label: 'Till the soil', run: function () { swing('hoe', function () { st.plots[t.x + ',' + t.y] = { c: null, s: 0, w: 0 }; save(); }); } };
+    if (!p) return { label: 'Till the soil', run: function () { spend(ENERGY_ACTION, function () { swing('hoe', function () { st.plots[t.x + ',' + t.y] = { c: null, s: 0, w: 0 }; save(); }); }); } };
     if (!p.c) {
       var c = st.sel;
       if (!st.seeds[c]) return { label: 'No ' + CROPS[c].name + ' seeds', msg: 'Buy ' + CROPS[c].name + ' seeds at the shop' };
-      return { label: 'Plant ' + CROPS[c].name, run: function () { ask('Plant', 1, function () {
-        if (!st.seeds[c] || p.c) return;
-        st.seeds[c]--; p.c = c; p.s = 0; p.w = 0; pay(1, t); pop(t, CROPS[c].name + ' planted'); save(); bar();
+      return { label: 'Plant ' + CROPS[c].name, run: function () { spend(ENERGY_ACTION, function () {
+        st.seeds[c]--; p.c = c; p.s = 0; p.w = 0; save(); bar();
       }); } };
     }
-    if (ripe(p)) return { label: 'Harvest ' + CROPS[p.c].name, run: function () { ask('Harvest', CROPS[p.c].sell, function () {
-      if (!ripe(p)) return;
-      var v = CROPS[p.c].sell; flyUp(t, p.c); p.c = null; p.s = 0; p.w = 0; st.harvested++; pay(v, t); save();
+    if (ripe(p)) return { label: 'Harvest ' + CROPS[p.c].name, run: function () { spend(ENERGY_ACTION, function () {
+      var c = p.c; flyUp(t, c); st.bag[c] = (st.bag[c] || 0) + 1; p.c = null; p.s = 0; p.w = 0; st.harvested++; save();
+      fx.push({ x: t.x * T + 8, y: t.y * T - 2, txt: '+1', t: 0, col: '#fff' });
     }); } };
     if (p.w) return { label: CROPS[p.c].name + ': growing (' + Math.max(1, Math.ceil((GROW - (now() - p.w)) / 1000)) + 's)', msg: 'Already watered. Come back soon.' };
-    return { label: 'Water ' + CROPS[p.c].name, run: function () { ask('Water', 1, function () {
-      swing('water', function () { p.w = now(); pay(1, t); save(); });
+    return { label: 'Water ' + CROPS[p.c].name, run: function () { spend(ENERGY_ACTION, function () {
+      swing('water', function () { p.w = now(); save(); });
     }); } };
   }
   function act() {
@@ -254,8 +268,6 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
 
   /* ---- coins, effects ---- */
   var fx = [];
-  function pay(n, t) { st.coins += n; earned += n; hud(); fx.push({ x: t.x * T + 8, y: t.y * T, txt: '+' + n, t: 0, col: '#ffd23f' }); }
-  function pop(t, txt) { fx.push({ x: t.x * T + 8, y: t.y * T - 8, txt: '', t: 0 }); }
   function flyUp(t, c) { fx.push({ x: t.x * T, y: t.y * T, crop: c, t: 0 }); }
   var toastT = null;
   function toast(msg) {
@@ -264,7 +276,10 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   }
 
   /* ---- HUD ---- */
-  function hud() { $('coins').textContent = st.coins; }
+  function hud() {
+    $('coins').textContent = st.coins; $('energy').textContent = Math.floor(st.energy);
+    $('energyChip').classList.toggle('low', st.energy < ENERGY_ACTION);
+  }
   function icon(col, row) {
     var c = document.createElement('canvas'); c.width = c.height = 16;
     var g = c.getContext('2d'); g.drawImage(IMG.crops, col * 16, row * 16, 16, 16, 0, 0, 16, 16); return c.toDataURL();
@@ -291,20 +306,24 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   }
 
   /* ---- shop ---- */
+  function n(k, w) { k = k || 0; return k + ' ' + w + (k === 1 ? '' : 's'); }
   function openShop() {
     keys = {};
     var bg = document.createElement('div'); bg.className = 'panel-bg';
-    bg.innerHTML = '<div class="panel"><h2>Seed Shop</h2><p class="sub">Buy seeds with coins. Every crop you harvest pays coins.</p><div id="shopRows"></div><button class="close" type="button">Close</button></div>';
+    bg.innerHTML = '<div class="panel"><h2>Shop</h2><p class="sub">Buy seeds with coins. Sell the crops you harvest for coins.</p><div id="shopRows"></div><button class="close" type="button">Close</button></div>';
     document.body.appendChild(bg);
     function rows() {
       var box = bg.querySelector('#shopRows'); box.innerHTML = '';
       CROP_IDS.forEach(function (id) {
         var c = CROPS[id], r = document.createElement('div'); r.className = 'row';
-        r.innerHTML = '<img class="pxi" alt="" src="' + icon(c.item, c.row) + '"><div class="info">' + c.name + ' seeds<small>Cost ' + c.seed + ' coins. Harvest pays ' + c.sell + '. You have ' + (st.seeds[id] || 0) + '.</small></div>';
+        r.innerHTML = '<img class="pxi" alt="" src="' + icon(c.item, c.row) + '"><div class="info">' + c.name + '<small>Seeds cost ' + c.seed + '. Sells for ' + c.sell + '. You have ' + n(st.seeds[id], 'seed') + ' and ' + n(st.bag[id], 'crop') + '.</small></div>';
         var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Buy ' + c.seed; b.dataset.buy = id;
         b.disabled = st.coins < c.seed;
         b.onclick = function () { if (st.coins < c.seed) return; st.coins -= c.seed; st.seeds[id] = (st.seeds[id] || 0) + 1; save(); hud(); bar(); rows(); };
-        r.appendChild(b); box.appendChild(r);
+        var sl = document.createElement('button'); sl.type = 'button'; sl.textContent = 'Sell ' + c.sell; sl.dataset.sell = id;
+        sl.disabled = !st.bag[id];
+        sl.onclick = function () { if (!st.bag[id]) return; st.bag[id]--; st.coins += c.sell; earned += c.sell; save(); hud(); rows(); };
+        r.appendChild(b); r.appendChild(sl); box.appendChild(r);
       });
     }
     rows();
@@ -319,7 +338,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     try { window.parent.postMessage({ type: 'gameEnd', game: 'farm', quizId: QUIZ_ID, won: true, score: earned, answers: answers }, '*'); } catch (e) {}
     answers = []; earned = 0;
     var bg = document.createElement('div'); bg.className = 'panel-bg';
-    bg.innerHTML = '<div class="panel"><h2>Farm saved</h2><p class="sub">Your farm will be here next time. Coins: ' + st.coins + '. Crops harvested: ' + st.harvested + '.</p><button class="close" type="button">Keep farming</button></div>';
+    bg.innerHTML = '<div class="panel"><h2>Farm saved</h2><p class="sub">Your farm will be here next time. Coins: ' + st.coins + '. Energy: ' + Math.floor(st.energy) + '. Crops harvested: ' + st.harvested + '.</p><button class="close" type="button">Keep farming</button></div>';
     document.body.appendChild(bg);
     bg.querySelector('.close').onclick = function () { bg.remove(); };
   };
@@ -424,8 +443,11 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     if (vx && !vy) st.dir = vx < 0 ? 'left' : 'right';
     if (vx && vy && Math.abs(vx) >= Math.abs(vy)) st.dir = vx < 0 ? 'left' : 'right';
     var sp = 0.07 * dt;
+    if (st.energy <= 0) { st.energy = 0; moving = false; hud(); askEnergy(); return; }
+    var ox = st.x, oy = st.y;
     if (canStand(st.x + vx * sp, st.y)) st.x += vx * sp;
     if (canStand(st.x, st.y + vy * sp)) st.y += vy * sp;
+    if (st.x !== ox || st.y !== oy) { st.energy = Math.max(0, st.energy - ENERGY_WALK * dt / 1000); hud(); }
     walkT += dt;
     saveT += dt; if (saveT > 2000) { saveT = 0; save(); }
   }
