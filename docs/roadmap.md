@@ -15,7 +15,11 @@ This file is the memory between work sessions. Read it before starting new featu
 The owner's first upgrade idea: games the whole class plays at the same time, if there is a free server that can run them.
 
 ### Still to decide
-1. **What a class game feels like (TBD).** Options discussed, none picked yet:
+1. **What a class game feels like.** The owner's ideas so far: **capture the flag**, or **a class platformer**, both in the style of Gimkit's live modes. These must be our own original games in the QuizSpill pixel style, not copies of Gimkit. Which comes first is TBD.
+   - Capture the flag: two teams on one top-down map; questions give something like energy, speed or tagging power.
+   - Class platformer: everyone in the same side-view level, reusing the Platformer engine, worlds and characters; a race or a team run.
+   - Both are "everyone in one world" games: every player's position goes to every other player several times a second, which is the heaviest kind of class game for a free server.
+   Other options discussed earlier, not picked:
    - Live race with a leaderboard on the teacher's screen (like Kahoot or Blooket).
    - Team vs team: right answers push a tug-of-war rope, fill a bar or capture ground.
    - Everyone in one world: students see each other move in the same map.
@@ -29,11 +33,17 @@ The owner's first upgrade idea: games the whole class plays at the same time, if
 |---|---|---|
 | Firebase Realtime Database (same Firebase project) | 100 devices connected at once; can't be raised on the free Spark plan | About 3 classes of 30 at once. No new account. Fine for race, team or boss games. |
 | Supabase Realtime | 200 devices at once, 2 million messages/month, 100 messages/second | About 6 classes at once, but it is a second service and account. |
-| Cloudflare Durable Objects (PartyKit / PartyServer) | Reportedly free on the Workers free plan (about 100k requests/day); not confirmed on Cloudflare's own pages | A true game server: best for "everyone in one world". The most work. |
-| Photon | 100 players at once for one game | Built for games; another vendor. |
+| Cloudflare Durable Objects (PartyKit / PartyServer) | Free on the Workers free plan: 100k requests/day (confirmed on Cloudflare's docs) | A true game server: best for "everyone in one world". The most work. |
+| Photon | 20 players at once for web pages (the 100-player free plan appears to be Unity-only) | Too small for a class. |
 | Colyseus | Free only if self-hosted; their hosting starts at $15/month | Not free in practice. |
 
-Leaning: Firebase Realtime Database first, because it is already part of the project and is the easiest to undo. Not decided yet.
+Rough numbers for an "everyone in one world" game: 30 players each sending 5 updates a second is about 150 messages/second in, and about 4,500/second out to everyone; a 15-minute game is about 135k messages in.
+- Cloudflare Durable Objects (confirmed on Cloudflare's docs, Dec 2026): free plan has 100k requests/day; incoming WebSocket messages count 20 to 1 and outgoing messages aren't counted, so one such game is about 7k requests: roughly 14 class games a day free. When the daily limit runs out, new games fail until 00:00 UTC; the free plan never bills. Use the WebSocket Hibernation API so idle time isn't counted. Free plan: SQLite-backed objects only.
+- Supabase: 2M messages/month, and each delivered copy counts, so one such game (about 4M) would go over the month. Only good for slow games like a leaderboard.
+- Photon: the free plan that works in a web page allows only 20 players at once; the 100-player free plan appears to be for Unity-engine games only.
+- Firebase Realtime Database: one such game would use a large share of the free 10 GB/month download (estimate), so only about ten to twenty games a month.
+
+Leaning (not final): Cloudflare Durable Objects for the live movement in capture the flag or the class platformer; Firebase stays for accounts, classes and quizzes, unchanged. A slower game (race, team bar, boss) could use Firebase Realtime Database instead.
 
 ### Costly or hard to undo (raise these with the owner before acting)
 - Moving Firebase to the pay-as-you-go Blaze plan needs a card on file; it raises Realtime Database to 200k devices at once.
