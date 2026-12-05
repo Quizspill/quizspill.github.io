@@ -125,7 +125,7 @@ function classActivity(c) {
   }));
   return out.sort((a, b) => b.time - a.time);
 }
-const OLD_GAMES = { connect4: 'Connect 4', tetris: 'Tetris' };   // removed games: their saved results still show a proper name
+const OLD_GAMES = { connect4: 'Connect 4', tetris: 'Tetris', bubble: 'Bubble Shooter', blockblast: 'Block Blast', hangman: 'Hangman' };   // removed games: their saved results still show a proper name
 const gameName = id => (GAMES.find(g => g.id === id) || { name: OLD_GAMES[id] || id || 'a game' }).name;
 const activityLine = a => `<div class="li"><span><b>${esc(a.name)}</b> played ${esc(gameName(a.game))}${a.total ? ` · ${a.correct}/${a.total} correct` : ''}</span><span>${fmt(a.time)}</span></div>`;
 // Class leaderboard, best first: [{sid, name, correct, answered}]. The teacher's device works it out from the
@@ -1569,16 +1569,16 @@ function addQuestionSet(set) {
 }
 
 const PRESET_QUESTIONS = [
-  { question: "Which planet is known as the Red Planet?", options: ["Venus","Mars","Jupiter","Mercury"], correct: 1, timeLimit: 20, explanation: "Iron oxide on Mars gives it a red color.", hangmanClue: "The planet closest to the Sun", hangmanAnswer: "Mercury" },
-  { question: "What is the largest ocean on Earth?", options: ["Atlantic","Indian","Arctic","Pacific"], correct: 3, timeLimit: 20, explanation: "The Pacific covers about a third of the planet.", hangmanClue: "The ocean between the Americas and Europe", hangmanAnswer: "Atlantic" },
-  { question: "How many continents are there?", options: ["5","6","7","8"], correct: 2, timeLimit: 15, explanation: "Africa, Antarctica, Asia, Australia, Europe, N. America, S. America.", hangmanClue: "The continent where penguins live", hangmanAnswer: "Antarctica" },
-  { question: "Who wrote Romeo and Juliet?", options: ["Charles Dickens","William Shakespeare","Jane Austen","Mark Twain"], correct: 1, timeLimit: 20, explanation: "Shakespeare wrote it around 1595.", hangmanClue: "The author of The Adventures of Tom Sawyer", hangmanAnswer: "Mark Twain" },
-  { question: "What gas do plants absorb from the air?", options: ["Oxygen","Nitrogen","Carbon dioxide","Hydrogen"], correct: 2, timeLimit: 20, explanation: "Plants take in CO2 for photosynthesis.", hangmanClue: "The process plants use to make food from sunlight", hangmanAnswer: "Photosynthesis" },
-  { question: "What is the capital of France?", options: ["Lyon","Marseille","Paris","Nice"], correct: 2, timeLimit: 15, explanation: "Paris has been the capital since the 10th century.", hangmanClue: "The capital city of Italy", hangmanAnswer: "Rome" },
-  { question: "Which is the longest river in the world?", options: ["Amazon","Nile","Yangtze","Mississippi"], correct: 1, timeLimit: 25, explanation: "The Nile is traditionally measured as the longest.", hangmanClue: "The biggest rainforest river in South America", hangmanAnswer: "Amazon" },
-  { question: "What is 7 × 8?", options: ["54","56","58","64"], correct: 1, timeLimit: 10, explanation: "7 × 8 = 56.", hangmanClue: "9 times 9", hangmanAnswer: "81" },
-  { question: "Which animal is the largest mammal?", options: ["Elephant","Blue whale","Giraffe","Hippopotamus"], correct: 1, timeLimit: 15, explanation: "Blue whales can reach 30 meters.", hangmanClue: "The tallest animal on land", hangmanAnswer: "Giraffe" },
-  { question: "In which year did WWII end?", options: ["1943","1944","1945","1946"], correct: 2, timeLimit: 20, explanation: "WWII ended in 1945.", hangmanClue: "The president during the Civil War", hangmanAnswer: "Abraham Lincoln" }
+  { question: "Which planet is known as the Red Planet?", options: ["Venus","Mars","Jupiter","Mercury"], correct: 1, timeLimit: 20, explanation: "Iron oxide on Mars gives it a red color." },
+  { question: "What is the largest ocean on Earth?", options: ["Atlantic","Indian","Arctic","Pacific"], correct: 3, timeLimit: 20, explanation: "The Pacific covers about a third of the planet." },
+  { question: "How many continents are there?", options: ["5","6","7","8"], correct: 2, timeLimit: 15, explanation: "Africa, Antarctica, Asia, Australia, Europe, N. America, S. America." },
+  { question: "Who wrote Romeo and Juliet?", options: ["Charles Dickens","William Shakespeare","Jane Austen","Mark Twain"], correct: 1, timeLimit: 20, explanation: "Shakespeare wrote it around 1595." },
+  { question: "What gas do plants absorb from the air?", options: ["Oxygen","Nitrogen","Carbon dioxide","Hydrogen"], correct: 2, timeLimit: 20, explanation: "Plants take in CO2 for photosynthesis." },
+  { question: "What is the capital of France?", options: ["Lyon","Marseille","Paris","Nice"], correct: 2, timeLimit: 15, explanation: "Paris has been the capital since the 10th century." },
+  { question: "Which is the longest river in the world?", options: ["Amazon","Nile","Yangtze","Mississippi"], correct: 1, timeLimit: 25, explanation: "The Nile is traditionally measured as the longest." },
+  { question: "What is 7 × 8?", options: ["54","56","58","64"], correct: 1, timeLimit: 10, explanation: "7 × 8 = 56." },
+  { question: "Which animal is the largest mammal?", options: ["Elephant","Blue whale","Giraffe","Hippopotamus"], correct: 1, timeLimit: 15, explanation: "Blue whales can reach 30 meters." },
+  { question: "In which year did WWII end?", options: ["1943","1944","1945","1946"], correct: 2, timeLimit: 20, explanation: "WWII ended in 1945." }
 ];
 
 /* ===================== Questions view (teacher) ===================== */
@@ -1604,7 +1604,6 @@ function renderQuestionSets() {
       </div>
       <div class="playrow">
         ${gameBtns('data-play', qs.id)}
-        ${qs.questions.some(q => !q.hangmanAnswer) ? `<button class="btn ghost hm-add" data-hmadd="${qs.id}"><i class='bx bxs-pencil'></i> ${qs.questions.some(q => q.hangmanAnswer) ? 'Fill in missing Hangman clues' : 'Add Hangman clues'}</button>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -1615,7 +1614,6 @@ function renderQuestionSets() {
     toast('Practice ' + (qs.practiceAllowed === false ? 'hidden' : 'shown'));
   });
   list.querySelectorAll('[data-assign]').forEach(b => b.onclick = () => assignQuiz(b.dataset.assign));
-  list.querySelectorAll('[data-hmadd]').forEach(b => b.onclick = () => addHangmanClues(b.dataset.hmadd, b));
   list.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editQuiz(b.dataset.edit));
   list.querySelectorAll('[data-export]').forEach(b => b.onclick = () => exportQuestions(b.dataset.export));
   list.querySelectorAll('[data-delqs]').forEach(b => b.onclick = () => { if (!confirm('Delete this question set?')) return; qsets = qsets.filter(x => x.id !== b.dataset.delqs); saveQSets(); renderQuestionSets(); });
@@ -1642,15 +1640,13 @@ function assignQuiz(qsId) {
 }
 // Step 2 of assigning: which game? (null = students pick from all games)
 function chooseAssignGame(qs, done) {
-  const hasClues = qs.questions.some(q => q.hangmanAnswer);
   openModal(`<h3>Which game?</h3><p class="sub">Students play "${esc(qs.title)}" in this game.</p>
     ${dueField()}
     <div class="gpick"><button class="gcard" data-ag=""><span class="gic" style="background:#1fa971"><i class='bx bxs-joystick'></i></span><b>Students pick</b><small>Any game they like</small></button>
-    ${GAMES.map(g => { const off = g.id === 'hangman' && !hasClues;
-      return `<button class="gcard" data-ag="${g.id}" ${off ? 'disabled style="opacity:.45"' : ''}><span class="gic" style="background:${g.color}"><i class='bx ${g.icon}'></i></span><b>${g.name}</b><small>${off ? 'No Hangman clues in this set' : (GAME_DESC[g.id] || '')}</small></button>`; }).join('')}</div>
+    ${GAMES.map(g => `<button class="gcard" data-ag="${g.id}"><span class="gic" style="background:${g.color}"><i class='bx ${g.icon}'></i></span><b>${g.name}</b><small>${GAME_DESC[g.id] || ''}</small></button>`).join('')}</div>
     <div class="foot"><button class="btn ghost" data-x>Cancel</button></div>`);
   $('#modal [data-x]').onclick = closeModal;
-  $('#modal').querySelectorAll('[data-ag]').forEach(b => b.onclick = () => { if (b.disabled) return; const due = dueFromInput($('#dueIn').value); closeModal(); done(b.dataset.ag || null, due); });
+  $('#modal').querySelectorAll('[data-ag]').forEach(b => b.onclick = () => { const due = dueFromInput($('#dueIn').value); closeModal(); done(b.dataset.ag || null, due); });
 }
 function addAssignmentForClass(c, qs, game, due) {
   c.assignments.unshift({ id: Clock.now(), text: 'Quiz: ' + qs.title + ' (' + qs.questions.length + ' questions)' + (game ? ' · ' + gameName(game) : ''), time: Clock.now(), kind: 'quiz', quizId: qs.id, game: game || null, due: due || null });
@@ -1805,10 +1801,6 @@ function qeQCardHtml(q, qi) {
       <div><label>Time limit (seconds)</label><input type="text" data-field="timeLimit" value="${q.timeLimit || 20}"></div>
       <div style="flex:2"><label>Explanation (shown after answer)</label><textarea data-field="explanation" rows="2" placeholder="Why is the answer correct?">${esc(q.explanation || '')}</textarea></div>
     </div>
-    <div class="qe-qextra qe-hang">
-      <div style="flex:2"><label>Hangman clue</label><input type="text" data-field="hangmanClue" maxlength="140" value="${esc(q.hangmanClue || '')}" placeholder="e.g. He was president during the Civil War"></div>
-      <div><label>Hangman answer (1–5 words)</label><input type="text" data-field="hangmanAnswer" maxlength="30" value="${esc(q.hangmanAnswer || '')}" placeholder="e.g. Abraham Lincoln"></div>
-    </div>
   </div>`;
 }
 
@@ -1842,7 +1834,6 @@ function wireQEEditCards() {
     tl.addEventListener('input', () => { const n = parseInt(tl.value, 10); q.timeLimit = Number.isFinite(n) ? n : 20; markQEDirty(); });
     const ex = card.querySelector('[data-field="explanation"]');
     ex.addEventListener('input', () => { q.explanation = ex.value; markQEDirty(); });
-    ['hangmanClue', 'hangmanAnswer'].forEach(f => { const inp = card.querySelector(`[data-field="${f}"]`); inp.addEventListener('input', () => { q[f] = inp.value; markQEDirty(); }); });
   });
 
   body.querySelectorAll('[data-up]').forEach(b => b.onclick = () => {
@@ -1900,7 +1891,7 @@ function qePreviewCardHtml(q, qi) {
   </div>`;
 }
 
-async function saveQuestionEditor(opts = {}) {
+async function saveQuestionEditor() {
   if (!qeState) return;
   const qs = qeState.qs;
   if (!qs.title || !qs.title.trim()) return toast('Give the set a title');
@@ -1910,16 +1901,6 @@ async function saveQuestionEditor(opts = {}) {
     const q = qs.questions[i];
     if (!q.question || !q.question.trim()) return toast('Question ' + (i + 1) + ' is empty');
     if (q.options.some(o => !o || !o.trim())) return toast('Question ' + (i + 1) + ' has an empty option');
-    const hc = (q.hangmanClue || '').trim(), ha = (q.hangmanAnswer || '').trim();
-    if ((hc || ha) && !hangmanFields(q).hangmanAnswer) return toast('Question ' + (i + 1) + ': Hangman needs both a clue and a 1–5 word answer');
-  }
-  qs.questions.forEach(q => { const h = hangmanFields(q); delete q.hangmanClue; delete q.hangmanAnswer; Object.assign(q, h); });   // tidy / drop empty
-  // A new hand-written set with questions missing Hangman clues: the AI writes them if it's connected;
-  // if not, the teacher picks between saving with Hangman off for those questions or writing the clues.
-  let aiClues = false;
-  if (qeState.isNew && !opts.skipHangman && qs.questions.some(q => !q.hangmanAnswer)) {
-    if (authState === 'signed' || await checkPuter()) aiClues = true;
-    else return askHangmanChoice(qs);
   }
   // Commit to the real qsets array
   const real = qsets.find(x => x.id === qeState.originalId);
@@ -1934,18 +1915,8 @@ async function saveQuestionEditor(opts = {}) {
   saveQSets();
   closeQuestionEditor();
   renderQuestionSets();
-  toast(aiClues ? 'Saved "' + qs.title + '". The AI is writing the Hangman clues…' : 'Saved "' + qs.title + '"');
-  if (aiClues) addHangmanClues(qs.id);
+  toast('Saved "' + qs.title + '"');
 }
-function askHangmanChoice(qs) {
-  const n = qs.questions.filter(q => !q.hangmanAnswer).length, all = n === qs.questions.length;
-  openModal(`<h3>No Hangman clues</h3><p class="sub">${all ? 'None of the questions have' : n + ' question' + (n === 1 ? ' doesn’t have' : 's don’t have')} a Hangman clue, and the AI isn’t connected to write ${all || n > 1 ? 'them' : 'it'}.</p>
-    <div class="foot"><button class="btn ghost" data-hm="write">Write the clues myself</button><button class="btn" data-hm="skip">${all ? 'Save without Hangman' : 'Save anyway'}</button></div>`);
-  $('#scrim').classList.add('top');
-  $('#modal [data-hm="write"]').onclick = () => { closeModal(); toast('Fill in the Hangman clue and answer on each question'); const miss = [...document.querySelectorAll('#qeBodyEdit [data-field="hangmanClue"]')].find(i => !i.value.trim()); if (miss) miss.focus(); };
-  $('#modal [data-hm="skip"]').onclick = () => { closeModal(); saveQuestionEditor({ skipHangman: true }); };
-}
-
 function closeQuestionEditor() {
   const scrim = document.getElementById('qeScrim'); if (!scrim) return;
   scrim.classList.remove('show');
@@ -1956,19 +1927,16 @@ function closeQuestionEditor() {
 /* ===================== Game launcher ===================== */
 /* ---- THE GAMES LIST: to add a game, copy games/_template.html and add ONE line here ---- */
 // bump GAMES_V after changing anything in games/, so phones load the new game instead of an old saved copy
-const GAMES_V = 12;
+const GAMES_V = 13;
 const GAMES = [
   { id: 'battleship', name: 'Battleship',     icon: 'bxs-ship',   color: '#2F65C8', file: 'games/battleship.html' },
-  { id: 'bubble',     name: 'Bubble Shooter', icon: 'bxs-circle', color: '#7c3aed', file: 'games/bubble.html' },
   { id: 'asteroids',  name: 'Asteroids',      icon: 'bxs-planet', color: '#0d9488', file: 'games/asteroids.html' },
   { id: 'platformer', name: 'Platformer',     icon: 'bx-run',     color: '#e11d48', file: 'games/platformer.html' },
-  { id: 'blockblast', name: 'Block Blast',    icon: 'bxs-cube',   color: '#ea580c', file: 'games/blockblast.html' },
   { id: 'match3',     name: 'Match 3',        icon: 'bxs-diamond', color: '#db2777', file: 'games/match3.html' },
   { id: 'checkers',   name: 'Checkers',       icon: 'bxs-crown',  color: '#b45309', file: 'games/checkers.html' },
   { id: 'towerdefense', name: 'Castle Defense', icon: 'bxs-castle', color: '#4b3fd0', file: 'games/towerdefense.html' },
-  { id: 'hangman',    name: 'Hangman',        icon: 'bxs-pencil', color: '#ca8a04', file: 'games/hangman.html' },
 ];
-const GAME_DESC = { battleship: 'Sink the enemy fleet', bubble: 'Match and pop bubbles', asteroids: 'Blast the space rocks', platformer: 'Run, jump, reach the trophy', blockblast: 'Pop same-color groups', match3: 'Swap tiles to match 3', checkers: 'Jump and capture the robot', towerdefense: 'Defend the castle', hangman: 'Guess the word from a clue' };
+const GAME_DESC = { battleship: 'Sink the enemy fleet', asteroids: 'Blast the space rocks', platformer: 'Run, jump, reach the trophy', match3: 'Swap tiles to match 3', checkers: 'Jump and capture the robot', towerdefense: 'Defend the castle' };
 const gameBtns = (attr, id) => `<button class="playbtn browse" data-browse="${id}"><i class='bx bxs-joystick'></i> Browse games</button>`;
 function openGamePicker(quizId, set) {
   openModal(`<h3>Pick a game</h3><p class="sub">Every game uses the same questions.</p>
@@ -2175,7 +2143,7 @@ function updateAuthBadge() {
 
 const AI_PROMPT = (n, topic, notes) => `You are a careful teacher writing a classroom quiz. Students are graded on it, so every answer key must be correct.
 Return ONLY valid JSON. No prose, no markdown.
-Shape: {"title":"...","questions":[{"question":"...","options":["A","B","C","D"],"answer":"exact text of the correct option","correct":0,"timeLimit":20,"explanation":"...","hangmanClue":"...","hangmanAnswer":"..."}]}
+Shape: {"title":"...","questions":[{"question":"...","options":["A","B","C","D"],"answer":"exact text of the correct option","correct":0,"timeLimit":20,"explanation":"..."}]}
 Make EXACTLY ${n} questions. Topic: ${topic}. Notes: ${notes || '(none)'}.
 If notes are given, base the questions on the notes and use the notes' facts as the answer key.
 If the topic is not suitable for a school classroom, return exactly {"refuse":true} and nothing else.
@@ -2186,11 +2154,7 @@ Accuracy rules (most important):
 - Avoid vague comparisons like "older", "better", "most common" or "first" unless the fact is famous and certain (for example: which came first, spearfishing or hook-and-line fishing? Spearfishing is far older, so it would be the answer).
 - Work out the answer first, then write the options. "answer" must be copied character-for-character from the correct option, and "correct" must be that option's position (0 = first, 3 = last).
 - Mix up where the correct option goes (don't always put it first).
-- "explanation": one or two sentences that name the correct option and say why it is right.
-
-Every question ALSO needs a separate Hangman puzzle on the same topic (used only by the Hangman game, never shown with the multiple-choice question):
-- "hangmanClue": a short clue or fill-in prompt, different from the multiple-choice question.
-- "hangmanAnswer": the answer to that clue, 1 to 3 words (5 words absolute max, 25 letters max), letters and numbers only, no punctuation. Example: {"hangmanClue":"He was president during the Civil War","hangmanAnswer":"Abraham Lincoln"}.`;
+- "explanation": one or two sentences that name the correct option and say why it is right.`;
 // AI mode. Every message goes to the AI, which writes its own short reply. It is a quiz maker only:
 //  - it can greet back, but turns down anything that isn't making a quiz (questions, homework, essays, chit-chat)
 //    and never answers those itself;
@@ -2412,42 +2376,13 @@ function normalizePuter(res) {
   if (res && res.error) throw new Error('Puter error: ' + (res.error.message || JSON.stringify(res.error)));
   throw new Error('Unknown shape: ' + JSON.stringify(res).slice(0, 300));
 }
-// Older sets (made before Hangman) get clues written by the AI for every question that's missing one.
-async function addHangmanClues(id, btn) {
-  const qs = qsets.find(x => x.id === id); if (!qs) return;
-  const missing = qs.questions.map((q, i) => ({ q, i })).filter(x => !x.q.hangmanAnswer);
-  if (!missing.length) return toast('Every question already has a Hangman clue');
-  const prompt = `You write Hangman puzzles for a classroom quiz. Return ONLY valid JSON, no prose, no markdown:
-{"items":[{"i":0,"hangmanClue":"...","hangmanAnswer":"..."}]}
-For each numbered question below, write a separate short clue on the same topic (do not copy the question word for word) and its answer:
-1 to 3 words (5 words absolute max, 25 letters max), letters and numbers only, no punctuation.
-Questions:
-${missing.map(x => x.i + '. ' + x.q.question + ' (correct answer: ' + (x.q.options[x.q.correct] || '') + ')').join('\n')}`;
-  if (btn) { btn.disabled = true; btn.innerHTML = "<i class='bx bx-loader-alt spin'></i> Writing clues…"; }
-  try {
-    const raw = await aiChat(prompt);
-    const txt = String(raw).replace(/^```(?:json)?/i, '').replace(/```$/, '');
-    const obj = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
-    let added = 0;
-    (obj.items || []).forEach(it => { const q = qs.questions[it.i]; if (!q || q.hangmanAnswer) return; const h = hangmanFields(it); if (h.hangmanAnswer) { Object.assign(q, h); added++; } });
-    saveQSets(); toast(added ? 'Added Hangman clues to ' + added + ' question' + (added === 1 ? '' : 's') : 'The AI didn’t return usable clues — try again');
-  } catch (e) { if (!e.noPuter) { logAIError('Hangman clues failed', e); toast('Couldn’t write clues — try again'); } }
-  renderQuestionSets();
-}
-// Hangman's own clue + short answer (kept only if the answer is really short: max 5 words / 30 characters)
-function hangmanFields(q) {
-  const clue = typeof q.hangmanClue === 'string' ? q.hangmanClue.trim() : '';
-  const ans = typeof q.hangmanAnswer === 'string' ? q.hangmanAnswer.replace(/[^A-Za-z0-9' -]/g, '').replace(/\s+/g, ' ').trim() : '';
-  if (!clue || !ans || ans.length > 30 || ans.split(' ').length > 5) return {};
-  return { hangmanClue: clue, hangmanAnswer: ans };
-}
 function parseQuizJSON(raw) {
   if (!raw) return null;
   let s = String(raw).trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
   const f = s.indexOf('{'), l = s.lastIndexOf('}'); if (f === -1 || l === -1) return null;
   let obj; try { obj = JSON.parse(s.slice(f, l + 1)); } catch (e) { return null; }
   if (!obj || !Array.isArray(obj.questions)) return null;
-  obj.questions = obj.questions.map(answerKey).filter(q => q && typeof q.question === 'string' && Array.isArray(q.options) && q.options.length === 4 && q.options.every(o => typeof o === 'string' && o.length) && Number.isInteger(q.correct) && q.correct >= 0 && q.correct < 4).map(q => ({ question: q.question, options: q.options.slice(0, 4), correct: q.correct, timeLimit: Number.isFinite(q.timeLimit) ? q.timeLimit : 20, explanation: typeof q.explanation === 'string' ? q.explanation : '', ...hangmanFields(q) }));
+  obj.questions = obj.questions.map(answerKey).filter(q => q && typeof q.question === 'string' && Array.isArray(q.options) && q.options.length === 4 && q.options.every(o => typeof o === 'string' && o.length) && Number.isInteger(q.correct) && q.correct >= 0 && q.correct < 4).map(q => ({ question: q.question, options: q.options.slice(0, 4), correct: q.correct, timeLimit: Number.isFinite(q.timeLimit) ? q.timeLimit : 20, explanation: typeof q.explanation === 'string' ? q.explanation : '' }));
   return obj;
 }
 // The AI also writes the correct answer out as text. Trust that text over its index (the index is the part AIs get
@@ -2467,8 +2402,6 @@ function answerKey(q) {
 document.querySelectorAll('#sidebar .side-menu.top li a').forEach(a => a.addEventListener('click', e => e.preventDefault()));
 (function ensurePreset() {
   if (!qsets.some(q => q.id === 'qs_preset')) { qsets.push({ id: 'qs_preset', title: 'Preset Quiz', created: Clock.now(), questions: PRESET_QUESTIONS, source: 'preset' }); saveQSets(); }
-  const pre = qsets.find(q => q.id === 'qs_preset');   // older saved copies of the preset don't have Hangman clues yet
-  if (pre && !(pre.questions || []).some(q => q.hangmanAnswer)) { pre.questions = PRESET_QUESTIONS; saveQSets(); }
 })();
 document.getElementById('puterLogout').addEventListener('click', e => { e.preventDefault(); puterLogout(); });
 

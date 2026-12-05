@@ -1,4 +1,4 @@
-/* quiz-modal.js — the question popup shared by every game (Hangman uses only the question loading).
+/* quiz-modal.js — the question popup shared by every game.
    makeQuizModal options title / sub / feedback(ok) change the popup's wording; onDone gets ok (true = right answer).
    1) Receives the questions from the app (postMessage {type:'loadQuiz', questions, quizId}).
    2) Injects the popup's CSS.
