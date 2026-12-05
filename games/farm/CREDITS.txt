@@ -1,0 +1,9 @@
+Art used by the Farm game (games/farm.html)
+
+Cute Fantasy RPG, free version, by Kenmi (kenmi-art.itch.io/cute-fantasy-rpg)
+  player.png, player-actions.png, grass.png, farmland.png, path.png, water.png, house.png, oak.png, decor.png
+  Free version license: non-commercial projects only; may be modified; may not be redistributed or resold.
+  If QuizSpill ever charges money, buy the paid version (or replace these sprites) first.
+
+Farm RPG FREE 16x16 Tiny Asset Pack, by Emanuelle (emanuelledev.itch.io/farm-rpg)
+  crops.png

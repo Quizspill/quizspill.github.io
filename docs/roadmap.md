@@ -6,7 +6,7 @@ This file is the memory between work sessions. Read it before starting new featu
 - QuizSpill is a classroom quiz app: teachers make question sets (by hand or with the AI Quiz Maker), make classes with join codes and assign quizzes; students answer the questions inside retro pixel-art mini-games.
 - Live at https://quizspill.github.io (GitHub Pages; repo `Quizspill/quizspill.github.io`). Vanilla JS, no build step.
 - `data.js` is the only file that talks to Firebase (project `classquiz-646fe`): Auth plus Firestore. `firestore.rules` holds the security rules.
-- The games (each its own page in `games/`, loaded in an iframe): Battleship, Asteroids, Platformer (3 worlds of 10 levels: normal, Ice, Beach), Match 3, Checkers, Castle Defense.
+- The games (each its own page in `games/`, loaded in an iframe): Battleship, Asteroids, Platformer (3 worlds of 10 levels: normal, Ice, Beach), Match 3, Checkers, Castle Defense, Farm (stage 1 of the cozy farm game, Idea 3).
   - Removed games: Connect 4, Tetris, Block Blast, Bubble Shooter, Hangman. They are listed in `OLD_GAMES` in `app.js` so old results keep their names.
 - Every game is single-player today. A game gets its questions by postMessage (`loadQuiz`) and reports back with `quizAnswer` / `gameEnd`.
 - The site isn't public yet, so breaking old links is fine for now.
@@ -85,6 +85,12 @@ The owner's idea: each student plays their own single-player game at the same ti
 ## Idea 3: an RPG game (planning)
 **Decided (latest):** a cozy game with **farming and town quests only. No fighting for now** (monster battles are shelved; enemy packs aren't needed yet). It has a **save system** so a student's farm and progress carry over between plays, which the owner compares to Blooket's Tower Defense. **Decided:** progress is saved to the student's QuizSpill account, so it works on any device. This needs a new place in Firebase for each student's save: ask the owner before changing the data layout or rules. **Decided:** one farm per student that keeps growing all year, whatever class or quiz they play it with. **Decided game loop, in the spirit of Prodigy English (our own design, not a copy):** actions (plant, water, harvest, build, a quest step) pop up a question from the teacher's quiz first. A right answer makes the action work and pays coins or items; a wrong answer loses nothing, and the student just gets another question. Coins buy seeds, animals, decorations and house upgrades. Townspeople give quests. Nothing is built yet; ask the owner how it plays, one topic at a time, before building.
 (Earlier idea, now paused: adventure areas with monster battles.)
+
+### Build stages
+1. **Farm only (built, `games/farm.html`, art in `games/farm/`; game id `farm`, working name "Farm").** Walk around (arrows/WASD, or the on-screen pad on phones), Space or the Act button works on the tile in front. Till the field (free, no question), plant, water and harvest (each asks a question first). Seed shop with 4 crops (Strawberry, Leek, Potato, Onion). Saved on the device only (localStorage key `farm.save`). Done button reports this visit's coins and answers to the app (`gameEnd`). Choices made while building that the owner can still change: tilling asks no question; harvest pays coins right away (no selling step); a watered crop grows one stage in 20 seconds (also while the game is closed), then needs water again; plant and water pay +1 coin; a new farm starts with 10 coins and 3 strawberry seeds.
+2. Town and quests from townspeople (next).
+3. Save to the student's account in Firebase: show the owner the exact rules and data change first and get an OK. The whole save is one small JSON object, so it can move to Firebase as one document per student.
+4. Animals, decorations, house upgrades.
 
 ### Art packs the owner has uploaded (not in the repo yet)
 - **Farm RPG FREE 16x16 Tiny Asset Pack** (Emanuelle, emanuelledev.itch.io/farm-rpg): farmer with idle/walk in 4 directions and a portrait, chickens, cows, a house plus interior furniture, maple tree, fences, path, stones, chest, 4 crops with growth stages, spring grass tiles. No license file inside; check the itch page. The paid full version reportedly adds a village, UI, slime enemies and more.
