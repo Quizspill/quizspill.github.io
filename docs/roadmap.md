@@ -83,14 +83,15 @@ The owner's idea: each student plays their own single-player game at the same ti
 4. Whether all students must play the same game in one session.
 
 ## Idea 3: an RPG game (planning)
-The owner wants an RPG that mixes all of these: a farming / life-sim home base, adventure areas with monster battles, and a town with characters and quests. Questions power the game (details TBD). Nothing is built yet; ask the owner how it plays, one topic at a time, before building.
+**Decided (latest):** a cozy game with **farming and town quests only. No fighting for now** (monster battles are shelved; enemy packs aren't needed yet). It has a **save system** so a student's farm and progress carry over between plays, which the owner compares to Blooket's Tower Defense (exact meaning TBD). Questions power the game (details TBD). Nothing is built yet; ask the owner how it plays, one topic at a time, before building.
+(Earlier idea, now paused: adventure areas with monster battles.)
 
 ### Art packs the owner has uploaded (not in the repo yet)
 - **Farm RPG FREE 16x16 Tiny Asset Pack** (Emanuelle, emanuelledev.itch.io/farm-rpg): farmer with idle/walk in 4 directions and a portrait, chickens, cows, a house plus interior furniture, maple tree, fences, path, stones, chest, 4 crops with growth stages, spring grass tiles. No license file inside; check the itch page. The paid full version reportedly adds a village, UI, slime enemies and more.
 - **Grass-Water Tileset** (16x16 and 32x32, 6 animation frames): pond and river edges. Its grass is a darker blue-green than the farm pack's lime grass, so recolor its grass to the farm greens. No license file inside; check where it came from.
 - **Cute Fantasy RPG, free version** (Kenmi, kenmi-art.itch.io/cute-fantasy-rpg): player with walk and action animations, green slime and skeleton enemies, chicken, cow, pig, sheep, water, cliff, beach, path and farmland tiles, oak trees, a blue house, a bridge, fences, a chest. Style is close to the farm pack (chibi, dark outline, soft shading); its water is a brighter blue. **License (read_me.txt): free version is for non-commercial projects only; may be modified; may not be redistributed or resold.** If QuizSpill ever charges money (Pro plan idea), buy the paid version or replace these sprites first.
 - Cute Fantasy **Premium** (pay at least $3.99 on the same page) allows commercial use (still no resale or redistribution) and adds more animation frames, a customizable player, 3-hit attack combos and 4 skeleton enemies (normal, sword, archer, mage).
-- Still wanted: more enemies. The owner rejected "Monsters & Creatures" as low quality. Candidates compared from their itch preview images (Dec 2026):
+- On hold (fighting is paused): more enemies. The owner rejected "Monsters & Creatures" as low quality. Candidates compared from their itch preview images (Dec 2026):
   - Pixel Monster Pack Vol.1 by TheTogi (thetogi.itch.io/pixel-monster-pack-vol1): 12 monster types x 3 colours (36), 1px dark outline; was $2.24 on sale. Closest style match among the add-ons.
   - Free Animated Slime Enemy Sprites by atelier-10e: 8 cute slime colours, name your own price.
   - Monster Pack Vol.2 by Maru: goblin, bat, spider, 4.99 EUR.
