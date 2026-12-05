@@ -72,7 +72,8 @@ The owner's idea: each student plays their own single-player game at the same ti
 
 ### Open questions (TBD)
 1. Where the leaderboard shows: **decided** - the full live board on the teacher's screen (projected for the class); each student sees only their own place (for example "4th of 28").
-2. What the leaderboard ranks: game score, number of right answers, or a mix.
+2. What the leaderboard ranks: **decided** - points. Every game used in leaderboard mode must have a points system (a score that goes up as you play and answer). How right answers turn into points in each game is TBD.
+5. After the game, analytics for the teacher: **decided** that the teacher sees a game report when it ends. What goes in it is TBD (ideas: final ranking, each student's points and right/wrong answers, which questions the class found hardest). Reuse or extend the existing Analytics page where possible.
 3. How a game is run: the teacher starts it, picks a game (or lets students pick), sets a timer, and ends it?
 4. Whether all students must play the same game in one session.
 
