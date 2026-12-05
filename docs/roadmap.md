@@ -59,5 +59,22 @@ Rough numbers for an "everyone in one world" game: 30 players each sending 5 upd
 - "Everyone in one world" games send many more messages than question-based class games, so they are the ones most likely to need Cloudflare or a paid plan.
 - Realtime Database needs its own security rules. Don't change Firebase rules or the data layout without asking the owner.
 
+## Idea 2: live leaderboard games, single player (like Blooket's live mode)
+The owner's idea: each student plays their own single-player game at the same time (the existing games: Battleship, Asteroids, Platformer, Match 3, Checkers, Castle Defense), and only the scores are shared live on a class leaderboard. Students don't see each other's games. This should be our own design in the QuizSpill style, not a copy of Blooket.
+
+### Server
+- Firebase (the Google service the app already uses) is the main choice: only scores travel, a few times a minute per student, which is light. The owner also wants it to work with Cloudflare if possible.
+- Plan: put leaderboard sending and listening behind one small module (for example `leaderboard.js` with `join`, `sendScore`, `watch`, `end`), with a Firebase version first and a Cloudflare version possible later, so the games don't care which one is used.
+- Rough cost on Firestore (estimate): one score write per answered question. 30 students for 15 minutes is about 1,800 writes, and about 1,800 reads if only the teacher's screen listens. The free plan has 20k writes and 50k reads a day across the whole app, so about 10 such games a day free.
+- Careful: if every student's device also listens to every other student's score, reads go up about 30 times (about 54k per game, over the daily free limit). Better: students see their own rank, or a short top-5 kept in one summary document.
+- Firebase Realtime Database is the other Firebase option (100 devices at once on the free plan, no per-read charge), which would fit a leaderboard well.
+- This needs new Firebase data (a live game session per class) and new security rules: ask the owner before changing rules or the data layout.
+
+### Open questions (TBD)
+1. Where the leaderboard shows: the teacher's screen (projected), each student's screen, or both.
+2. What the leaderboard ranks: game score, number of right answers, or a mix.
+3. How a game is run: the teacher starts it, picks a game (or lets students pick), sets a timer, and ends it?
+4. Whether all students must play the same game in one session.
+
 ## More ideas
 (Add later ideas here as the owner brings them up.)
