@@ -22,6 +22,12 @@ Magic Market, by DANI MACCARI (dani-maccari.itch.io)
   mm-lily.png, mm-lilies.png, mm-branches.png
   License: CC0 (public domain, any use).
 
+RPG Top Down Character Asset Pack, free version, by pixelserial (pixelserial.itch.io)
+  npc-man.png, npc-woman.png (the campground travelers, recoloured in code into 5 looks)
+  License: personal and commercial use; may be modified; may not be resold or redistributed (even modified);
+  no NFTs or AI training. Attribution appreciated.
+
 Drawn in code (games/farm.html): the round pond, sand, dirt road, cattails, grass tufts, wildflowers,
-the jumping fish, and the recoloured trees, bushes and lily pads. The house furniture (interior.png) is
+the jumping fish, the creek, the campfire, the bridge rails, the fishing line, the fertilizer, watering can
+and gift icons, and the recoloured trees, bushes, lily pads and green tent. The house furniture (interior.png) is
 recoloured in code to the farm's colours with dark outlines; the inside walls reuse the planks from house.png.
