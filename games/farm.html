@@ -106,7 +106,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   /* ---- images ---- */
   var IMG = {}, toLoad = ['player', 'player-actions', 'grass', 'farmland', 'path', 'water', 'house', 'oak', 'decor', 'crops',
                           'interior', 'fences', 'maple', 'chest', 'bridge', 'oak-small', 'mw-objects', 'mm-natures', 'mm-props',
-                          'mm-props2', 'mm-plant1', 'mm-plant2', 'mm-plant3', 'mm-plant4', 'mm-lily', 'mm-lilies', 'mm-branches'];
+                          'mm-props2', 'mm-plant1', 'mm-plant2', 'mm-plant3', 'mm-plant4', 'mm-lily', 'mm-lilies', 'mm-branches', 'mw-floor'];
   var loaded = 0;
   toLoad.forEach(function (n) {
     var im = new Image(); im.onload = function () { if (++loaded === toLoad.length) ready(); }; im.src = 'farm/' + n + '.png'; IMG[n] = im;
@@ -253,17 +253,24 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
 
   /* ================= the house inside ================= */
   var IW = 10, IH = 10, ROOM_DOOR = [4, 5];                     // floor rows 3..9; the door is in the bottom wall
-  var FURN = [                                                  // [sx, sy, w, h] in interior.png, drawn at (x, y), blocks tiles [x0, y0, x1, y1]
-    { id: 'rug',  src: [81, 81, 46, 46],   x: 81,  y: 92,  flat: true },
-    { id: 'mat',  src: [80, 53, 32, 22],   x: 64,  y: 146, flat: true },
-    { id: 'win1', src: [103, 9, 18, 18],   x: 68,  y: 10,  flat: true },
-    { id: 'win2', src: [103, 9, 18, 18],   x: 100, y: 10,  flat: true },
-    { id: 'frame', src: [240, 160, 16, 16], x: 132, y: 4,  flat: true },
-    { id: 'bed',  src: [177, 37, 46, 59],  x: 6,   y: 22, block: [0, 2, 2, 4] },
-    { id: 'shelf', src: [160, 128, 32, 48], x: 128, y: 16, block: [8, 2, 9, 3] },
-    { id: 'table', src: [192, 128, 48, 48], x: 80,  y: 92, block: [5, 6, 7, 7] },
-    { id: 'chair', src: [130, 2, 28, 30],  x: 2,   y: 114, block: [0, 7, 1, 8] },
-    { id: 'plant', src: [224, 97, 16, 31], x: 144, y: 116, block: [9, 8, 9, 8] }
+  var FURN = [                                                  // [sx, sy, w, h] in the sheet (im, default interior.png), drawn at (x, y), blocks tiles [x0, y0, x1, y1]
+    // living corner on the left: bed, nightstand, a rug with the coffee table, the leather armchair, and the couch against the bottom wall
+    { id: 'rug',    src: [81, 81, 46, 46],   x: 2,   y: 84,  flat: true },
+    { id: 'mat',    src: [80, 53, 32, 22],   x: 64,  y: 146, flat: true },
+    { id: 'win1',   src: [40, 60, 15, 13],   x: 70,  y: 14,  flat: true, im: 'house' },
+    { id: 'win2',   src: [40, 60, 15, 13],   x: 102, y: 14,  flat: true, im: 'house' },
+    { id: 'frame',  src: [240, 160, 16, 16], x: 132, y: 4,   flat: true },
+    { id: 'bed',    src: [177, 37, 46, 59],  x: 6,   y: 22,  block: [0, 2, 2, 4] },
+    { id: 'stand',  src: [144, 44, 16, 20],  x: 54,  y: 41,  block: [3, 3, 3, 3] },
+    { id: 'coffee', src: [161, 0, 32, 16],   x: 9,   y: 97,  block: [0, 6, 2, 6], im: 'mwR' },
+    { id: 'chair',  src: [232, 0, 23, 32],   x: 50,  y: 84,  block: [3, 6, 3, 6] },
+    { id: 'couch',  src: [80, 135, 47, 25],  x: 4,   y: 135, block: [0, 8, 2, 9] },
+    // dining on the right: a small table with a chair on each side, the bookshelf, and a plant in the corner
+    { id: 'shelf',  src: [160, 128, 32, 48], x: 128, y: 16,  block: [8, 2, 9, 3] },
+    { id: 'table',  src: [116, 58, 24, 22],  x: 116, y: 88,  block: [7, 5, 8, 6] },
+    { id: 'seatL',  src: [144, 97, 16, 32],  x: 100, y: 80,  block: [6, 6, 6, 6] },
+    { id: 'seatR',  src: [176, 97, 16, 32],  x: 140, y: 80,  block: [9, 6, 9, 6] },
+    { id: 'plant',  src: [224, 97, 16, 31],  x: 144, y: 128, block: [9, 9, 9, 9] }
   ];
   var CHEST = { x: 6, y: 3 };
   function furnAt(x, y) {
@@ -548,9 +555,12 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   function buildGround() {
     if (st.scene === 'house') {
       ground.width = IW * T; ground.height = IH * T + 8; gx.imageSmoothingEnabled = false;
-      for (var y = 3; y < IH; y++) for (var x = 0; x < IW; x++) gx.drawImage(IMG.interior, 112, 32, 16, 16, x * T, y * T, 16, 16);
-      for (var wx = 0; wx < IW; wx++) gx.drawImage(IMG.interior, wx === 0 ? 0 : wx === IW - 1 ? 32 : 16, 0, 16, 48, wx * T, 0, 16, 48);
-      ROOM_DOOR.forEach(function (dx) { gx.drawImage(IMG.interior, 112, 32, 16, 16, dx * T, IH * T, 16, 8); });
+      // wooden floor (Mystic Woods, recoloured) and plank walls cut from the outside of the house, so inside matches outside
+      for (var y = 3; y < IH; y++) for (var x = 0; x < IW; x++) gx.drawImage(IMG.floorR, 0, 0, 16, 16, x * T, y * T, 16, 16);
+      for (var wx = 0; wx < IW; wx++) { gx.drawImage(IMG.house, 17, 86, 16, 24, wx * T, 4, 16, 24); gx.drawImage(IMG.house, 17, 86, 16, 20, wx * T, 28, 16, 20); }
+      gx.fillStyle = '#3b2027'; gx.fillRect(0, 0, IW * T, 4); gx.fillRect(0, 46, IW * T, 3);           // ceiling beam and skirting board
+      gx.fillStyle = '#8a4b2a'; gx.fillRect(0, 2, IW * T, 1); gx.fillStyle = 'rgba(0,0,0,.25)'; gx.fillRect(0, 49, IW * T, 3);   // shadow on the floor
+      ROOM_DOOR.forEach(function (dx) { gx.drawImage(IMG.floorR, 0, 0, 16, 8, dx * T, IH * T, 16, 8); });
       return;
     }
     ground.width = MW * T; ground.height = MH * T; gx.imageSmoothingEnabled = false;
@@ -676,7 +686,39 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
       SHRUB_ART.push(c);
     });
   }
+  // the furniture comes from another pack: snap every colour to the nearest colour the farm art uses,
+  // and give each piece the same dark outline, so the inside of the house matches the rest of the game
+  function restyle(im, outline) {
+    var pal = [], seen = {};
+    ['house', 'oak', 'chest', 'decor', 'player', 'fences', 'bridge', 'crops', 'water'].forEach(function (n) {
+      var c = document.createElement('canvas'); c.width = IMG[n].width; c.height = IMG[n].height; var g = c.getContext('2d');
+      g.drawImage(IMG[n], 0, 0); var p = g.getImageData(0, 0, c.width, c.height).data;
+      for (var i = 0; i < p.length; i += 4) if (p[i + 3] === 255) { var k = p[i] << 16 | p[i + 1] << 8 | p[i + 2]; if (!seen[k]) { seen[k] = 1; pal.push([p[i], p[i + 1], p[i + 2]]); } }
+    });
+    var cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; var cg = cv.getContext('2d');
+    cg.drawImage(im, 0, 0); var d = cg.getImageData(0, 0, cv.width, cv.height), px = d.data, W0 = cv.width, H0 = cv.height, memo = {};
+    function near(r, g, b) {
+      var key = r << 16 | g << 8 | b; if (memo[key]) return memo[key];
+      var best = null, bd = 1e9;
+      for (var j = 0; j < pal.length; j++) {
+        var q = pal[j], rm = (r + q[0]) / 2, dr = r - q[0], dg = g - q[1], db = b - q[2];
+        var dd = (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db;
+        if (dd < bd) { bd = dd; best = q; }
+      }
+      return (memo[key] = best);
+    }
+    var solid = new Uint8Array(W0 * H0);
+    for (var i = 0; i < W0 * H0; i++) solid[i] = px[i * 4 + 3] > 128 ? 1 : 0;
+    for (var y = 0; y < H0; y++) for (var x = 0; x < W0; x++) {
+      var o = y * W0 + x, i4 = o * 4; if (!solid[o]) { px[i4 + 3] = 0; continue; }
+      var edge = outline && (x === 0 || y === 0 || x === W0 - 1 || y === H0 - 1 || !solid[o - 1] || !solid[o + 1] || !solid[o - W0] || !solid[o + W0]);
+      var c = edge ? [59, 32, 39] : near(px[i4], px[i4 + 1], px[i4 + 2]);
+      px[i4] = c[0]; px[i4 + 1] = c[1]; px[i4 + 2] = c[2]; px[i4 + 3] = 255;
+    }
+    cg.putImageData(d, 0, 0); return cv;
+  }
   function makeTints() {
+    IMG.interiorR = restyle(IMG.interior, true); IMG.floorR = IMG['mw-floor']; IMG.mwR = restyle(IMG['mw-objects'], true);
     makeShrubs();
     IMG.oakGold = tintOak(function (r, g, b) { return [Math.min(255, g * 1.05 + 20), g * 0.82, b * 0.45]; });
     IMG.oakRed = tintOak(function (r, g, b) { return [Math.min(255, g * 1.1 + 10), g * 0.5, b * 0.4]; });
@@ -849,8 +891,8 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     } });
   }
   function drawHouse(t, list) {
-    FURN.forEach(function (f) { if (f.flat) img(IMG.interior, f.src, f.x, f.y); });
-    FURN.forEach(function (f) { if (!f.flat) list.push({ y: f.block[3] * T + 14, f: function () { img(IMG.interior, f.src, f.x, f.y); } }); });
+    FURN.forEach(function (f) { if (f.flat) img(IMG[f.im || 'interiorR'], f.src, f.x, f.y); });
+    FURN.forEach(function (f) { if (!f.flat) list.push({ y: f.block[3] * T + 14, f: function () { img(IMG[f.im || 'interiorR'], f.src, f.x, f.y); } }); });
     list.push({ y: CHEST.y * T + 14, f: function () { cx.drawImage(IMG.chest, 0, 0, 16, 16, CHEST.x * T, CHEST.y * T - 2, 16, 16); } });
     // room walls around the floor
     cx.fillStyle = '#2a1a17';

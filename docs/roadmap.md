@@ -101,6 +101,8 @@ The owner's idea: each student plays their own single-player game at the same ti
      - Cattails come in five variants of the original drawing (short, tall, dry, leafy, classic) and grow in clumps.
      - The road is a winding trampled dirt track (ragged edges, grass growing back, ruts, footprints) from the door past the stand and the gate to the dock.
      - More ground detail: animated flowers, wildflowers in the grass, small bushes in four colours, mushrooms, rocks, logs and stumps. Grass and wildflowers grow on untilled field tiles and disappear when tilled.
+   - **House interior restyle (decided by the owner):** the furniture keeps its shapes but is recoloured to the farm's colours with dark outlines; plank walls from the house, the Mystic Woods wood floor, the house's own windows.
+     - Layout: bed with a nightstand; a rug with a coffee table between the bed and the couch, which stands against the bottom wall; the leather armchair facing the coffee table; a small dining table with two chairs; bookshelf; plant in the corner.
    - Choices made while building that the owner can still change: going in or out of the house, the chest, the bed and the market cost no energy (only walking and farming actions do); a new farm starts with 500 energy, 10 coins and 3 strawberry seeds; selling happens in the same shop that sells seeds; a watered crop grows one stage in 20 seconds (also while the game is closed), then needs water again.
 2. Town and quests from townspeople (next).
 3. Save to the student's account in Firebase: show the owner the exact rules and data change first and get an OK. The whole save is one small JSON object, so it can move to Firebase as one document per student.

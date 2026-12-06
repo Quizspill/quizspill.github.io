@@ -14,7 +14,7 @@ Pixel Lands - Interiors Demo, by Trislin (trislin.itch.io/pixel-lands-interiors)
   License: commercial and non-commercial use; may not be redistributed or resold. Credit appreciated.
 
 Mystic Woods, free version, by Game Endeavor (game-endeavor.itch.io/mystic-woods)
-  mw-objects.png (only the free tree, bushes, stump, sign and rock, cut out of objects.png)
+  mw-objects.png (only the free tree, bushes, stump, sign, rock and low table, cut out of objects.png), mw-floor.png
   License: non-commercial use; may be modified; may not be redistributed or resold.
 
 Magic Market, by DANI MACCARI (dani-maccari.itch.io)
@@ -23,4 +23,5 @@ Magic Market, by DANI MACCARI (dani-maccari.itch.io)
   License: CC0 (public domain, any use).
 
 Drawn in code (games/farm.html): the round pond, sand, dirt road, cattails, grass tufts, wildflowers,
-the jumping fish, and the recoloured trees, bushes and lily pads.
+the jumping fish, and the recoloured trees, bushes and lily pads. The house furniture (interior.png) is
+recoloured in code to the farm's colours with dark outlines; the inside walls reuse the planks from house.png.
