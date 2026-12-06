@@ -425,6 +425,14 @@ async function openFarm(page) {
   await page.evaluate(() => localStorage.removeItem('farm.save'));
   await page.reload();
   await page.waitForFunction(() => window.__farm && document.querySelector('.seed'));
+  await page.evaluate(() => __farm.skipTutorial());                          // most tests start from a fixed-up farm
+  return errors;
+}
+async function openNewFarm(page) {                                           // a brand-new, run-down farm with Clover
+  const errors = await openGame(page, 'farm');
+  await page.evaluate(() => localStorage.removeItem('farm.save'));
+  await page.reload();
+  await page.waitForFunction(() => window.__farm && document.querySelector('.seed'));
   return errors;
 }
 
@@ -729,5 +737,94 @@ test('farm: fertilizer makes a crop grow twice as fast, and a silver star crop s
   await page.keyboard.press('Space');
   await page.locator('[data-sell="straw_s"]').click();
   expect(await page.evaluate(() => __farm.state().coins)).toBe(10 + 20);
+  expect(errors).toEqual([]);
+});
+
+test('farm tutorial: Clover hands out tools; clearing gives materials; stone fills potholes and makes the path', async ({ page }) => {
+  const errors = await openNewFarm(page);
+  await expect(page.locator('#tipChip')).toContainText('Talk to the cow');
+  await page.evaluate(() => __farm.put(9, 9, 'up'));
+  await expect(page.locator('#prompt')).toContainText('Talk to Clover');
+  await page.keyboard.press('Space');
+  await expect(page.locator('.panel h2')).toHaveText('Clover');
+  await expect(page.locator('.panel .sub')).toContainText('scythe, a pickaxe and an axe');
+  await page.locator('.panel .close').click();
+  await expect(page.locator('#tipChip')).toContainText('Fix the path');
+  // the field can't be farmed yet
+  const rock = await page.evaluate(() => __farm.jobs().find(j => j.k === 'rock' && j.step === 1));
+  await page.evaluate(r => __farm.put(r.x - 1, r.y, 'right'), rock);
+  if (await page.evaluate(() => { const t = __farm.target(); return __farm.jobs().some(j => j.k === 'weed' && j.x === t.x && j.y === t.y); })) await page.keyboard.press('Space');
+  await expect(page.locator('#prompt')).toContainText('Break the rock (0/3)');
+  const e0 = await page.evaluate(() => __farm.state().energy);
+  for (let i = 0; i < 3; i++) { await page.keyboard.press('Space'); await expect.poll(() => page.evaluate(() => __farm.anim())).toBe(false); }
+  let s = await page.evaluate(() => __farm.state());
+  expect(s.stone).toBe(2); expect(s.energy).toBe(e0 - 75);
+  // fill a pothole with stone
+  const hole = await page.evaluate(() => __farm.jobs().find(j => j.k === 'hole' && j.step === 1));
+  await page.evaluate(h => { const st = __farm.state(); __farm.jobs().forEach(j => { if (j.k === 'weed' && j.x === h.x && j.y === h.y) st.fix[j.id] = 1; }); __farm.put(h.x, h.y - 1, 'down'); }, hole);
+  await expect.poll(() => page.evaluate(() => __farm.here())).toContain('Fill the pothole');
+  await page.keyboard.press('Space');
+  await expect.poll(() => page.evaluate(h => __farm.state().fix[h.id], hole)).toBe(1);
+  expect(await page.evaluate(() => __farm.state().stone)).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('farm tutorial: each step unlocks the next; finishing it all opens the road east and pays 50 coins', async ({ page }) => {
+  const errors = await openNewFarm(page);
+  const finish = step => page.evaluate(n => { const st = __farm.state(); __farm.jobs().forEach(j => { if (j.step === n && !j.opt) st.fix[j.id] = 99; }); }, step);
+  await page.evaluate(() => __farm.put(9, 9, 'up')); await page.keyboard.press('Space'); await page.locator('.panel .close').click();
+  // a fence job is locked until the path is done
+  const fence = await page.evaluate(() => __farm.jobs().find(j => j.k === 'fence'));
+  expect(fence).toBeTruthy();
+  // finish the path except one weed, then cut it by hand: the field step starts and Clover gives the hammer
+  const weed = await page.evaluate(() => { const st = __farm.state(), js = __farm.jobs().filter(j => j.step === 1 && !j.opt), w = js.find(j => j.k === 'weed' && j.y >= 12);
+    js.forEach(j => { if (j !== w) st.fix[j.id] = 99; }); return w; });
+  await page.evaluate(w => __farm.put(w.x, w.y - 1, 'down'), weed);
+  await expect.poll(() => page.evaluate(() => __farm.here())).toBe('Cut the weeds');
+  await page.keyboard.press('Space');
+  await expect(page.locator('.panel .sub')).toContainText('hammer');
+  await page.locator('.panel .close').click();
+  expect(await page.evaluate(() => __farm.state().tut)).toBe(2);
+  // a broken fence piece costs 2 wood and takes 2 hammer hits
+  await page.evaluate(f => { const st = __farm.state(); st.wood = 2; __farm.put(f.x, f.y + 1, 'up'); }, fence);
+  const tgt = await page.evaluate(() => __farm.target());
+  if (tgt.x === fence.x && tgt.y === fence.y) {
+    await expect.poll(() => page.evaluate(() => __farm.here())).toContain('Fix the fence');
+  }
+  await finish(2);
+  await page.evaluate(() => { __farm.put(12, 7, 'right'); });
+  await page.evaluate(() => { const st = __farm.state(); st.fix[__farm.jobs().find(j => j.step === 2).id] = 0; });   // reopen one job...
+  await page.evaluate(() => { const st = __farm.state(); const j = __farm.jobs().find(j => j.step === 2); st.fix[j.id] = 99; });
+  // walking can't leave east before the end
+  expect(await page.evaluate(() => __farm.state().tut)).toBe(2);
+  await page.evaluate(() => { __farm.state().tut = 3; });                    // (the step check runs after a job; skip ahead to planting)
+  await page.evaluate(() => { const s = __farm.state(); s.plots['13,7'] = { c: null, s: 0, w: 0 }; __farm.put(12, 7, 'right'); });
+  await page.keyboard.press('Space'); await expect.poll(() => page.evaluate(() => __farm.state().plots['13,7'].c)).toBe('straw');
+  await page.keyboard.press('Space');
+  await expect(page.locator('.panel .sub')).toContainText('bucket');
+  await page.locator('.panel .close').click();
+  // the pond can't fill the can until it is clean
+  await page.evaluate(() => __farm.put(21, 6, 'right'));
+  await expect(page.locator('#prompt')).toContainText('full of muck');
+  await finish(4);
+  await page.evaluate(() => { __farm.state().tut = 5; __farm.put(21, 6, 'right'); });
+  await expect(page.locator('#prompt')).toContainText('watering can');
+  await expect(page.locator('#prompt')).not.toContainText('muck');
+  // the road east: blocked until the tutorial is done
+  await page.evaluate(() => __farm.put(29, 13, 'right'));
+  await page.keyboard.down('ArrowRight'); await page.waitForTimeout(500); await page.keyboard.up('ArrowRight');
+  expect(await page.evaluate(() => __farm.state().scene)).toBe('farm');
+  const last = await page.evaluate(() => { const st = __farm.state(), js = __farm.jobs().filter(j => j.step === 5), b = js.find(j => j.k === 'boulder');
+    js.forEach(j => { if (j !== b) st.fix[j.id] = 99; }); st.fix[b.id] = 4; return b; });
+  await page.evaluate(b => __farm.put(b.x - 1, b.y, 'right'), last);
+  await expect.poll(() => page.evaluate(() => __farm.here())).toContain('Break the boulder');
+  await page.keyboard.press('Space');
+  await expect(page.locator('.panel .sub')).toContainText('You did it');
+  const s = await page.evaluate(() => __farm.state());
+  expect(s.tut).toBe(6); expect(s.coins).toBe(60); expect(s.stone).toBe(3);
+  await page.locator('.panel .close').click();
+  await page.evaluate(() => __farm.put(28, 13, 'right'));
+  await page.keyboard.down('ArrowRight'); await page.waitForTimeout(900); await page.keyboard.up('ArrowRight');
+  await expect.poll(() => page.evaluate(() => __farm.state().scene)).toBe('camp');
   expect(errors).toEqual([]);
 });

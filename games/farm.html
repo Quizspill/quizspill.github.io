@@ -12,6 +12,8 @@
    watering can (5 waters), refilled at the pond (100 energy). The house has a storage chest and a bed that saves.
    East along the road is the campground: travelers with requests, a campfire to rest at (saves), and across the
    creek a peddler who sells a bigger watering can, fertilizer (grows twice as fast) and silver / gold star seeds.
+   A new farm starts run down: Clover the cow teaches the game while you clear weeds, rocks and logs (they give wood
+   and stone), rebuild the fence and the dock, clean the pond, lay a stone path, and clear the road to the campground.
    The farm is saved on this device (localStorage) for now. Art credits: games/farm/CREDITS.txt */
 :root{--yellow:#ffd23f;--green:#5cc96b}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -27,6 +29,8 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
 .chip.energy.low{background:#7a1f1f;border-color:#ff8a8a;color:#fff}
 .chip.can{border-color:#6cc4ff;color:#6cc4ff}
 .chip.can.low{background:#7a1f1f;border-color:#ff8a8a;color:#fff}
+.chip.mat{border-color:#d9a066;color:#d9a066}
+.chip.tip{border-color:var(--yellow);color:var(--yellow);white-space:normal;max-width:330px;line-height:1.6}
 .hud-top .sp{flex:1}
 .hud-top button{pointer-events:auto;background:#000;border:3px solid #fff;padding:7px 12px;color:#fff;font-family:inherit;font-size:9px;cursor:pointer}
 .hud-top button:active,.seed:active,.act-btn:active,.pad button:active{transform:translateY(3px)}
@@ -71,6 +75,8 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   <span class="chip coins">Coins <b id="coins">0</b></span>
   <span class="chip energy" id="energyChip">Energy <b id="energy">0</b></span>
   <span class="chip can" id="canChip">Water <b id="can">0</b></span>
+  <span class="chip mat hidden" id="matChip">Wood <b id="wood">0</b> Stone <b id="stone">0</b></span>
+  <span class="chip tip hidden" id="tipChip"></span>
   <button id="doneBtn" type="button">Done</button>
 </div>
 <div class="bottom">
@@ -95,6 +101,28 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   var ENERGY_ANSWER = 500, ENERGY_ACTION = 100, ENERGY_WALK = 25;   // a right answer gives; an action costs; walking costs a second
   var CAN_SIZE = 5;                           // waterings per full watering can (the peddler sells bigger ones)
   var CAN_UP = [[10, 60], [15, 150]];         // [size, price] of the watering can upgrades, in order
+  var HIT_COST = 25;                          // energy for each hit or repair step in the tutorial
+  // the tutorial steps: talk to Clover, fix the path, the field and fence, plant a crop, clean the pond, clear the road east
+  var TUT = { INTRO: 0, PATH: 1, FIELD: 2, PLANT: 3, POND: 4, ROAD: 5, DONE: 6 };
+  var TUT_REWARD = 50;
+  // repair jobs: the tool that works on it, hits needed, what it gives, what it costs (paid on the first hit), the swing
+  var JOB = {
+    weed:    { tool: 'scythe',  hits: 1, verb: 'Cut the weeds',        block: true,  chips: '#4f8a34' },
+    reed:    { tool: 'scythe',  hits: 1, verb: 'Cut the reeds',        block: true,  chips: '#4f8a34' },
+    rock:    { tool: 'pickaxe', hits: 3, verb: 'Break the rock',       block: true,  chips: '#9a9aa6', gives: { stone: 2 } },
+    log:     { tool: 'axe',     hits: 3, verb: 'Chop the log',         block: true,  chips: '#b86f50', gives: { wood: 3 } },
+    stump:   { tool: 'axe',     hits: 3, verb: 'Chop the stump',       block: true,  chips: '#b86f50', gives: { wood: 3 } },
+    branch:  { tool: 'axe',     hits: 1, verb: 'Chop the branch',      block: true,  chips: '#b86f50', gives: { wood: 2 } },
+    tree:    { tool: 'axe',     hits: 6, verb: 'Chop the fallen tree', block: true,  chips: '#b86f50', gives: { wood: 6 } },
+    boulder: { tool: 'pickaxe', hits: 5, verb: 'Break the boulder',    block: true,  chips: '#9a9aa6', gives: { stone: 3 } },
+    hole:    { tool: null,      hits: 1, verb: 'Fill the pothole',     chips: '#9a9aa6', cost: { stone: 1 } },
+    pave:    { tool: null,      hits: 1, verb: 'Lay a stepping stone', chips: '#9a9aa6', cost: { stone: 1 } },
+    fence:   { tool: 'hammer',  hits: 2, verb: 'Fix the fence',        chips: '#b86f50', cost: { wood: 2 } },
+    muck:    { tool: 'bucket',  hits: 2, verb: 'Scoop out the muck',   chips: '#6f8a2a' },
+    dock:    { tool: 'hammer',  hits: 3, verb: 'Rebuild the dock',     chips: '#b86f50', cost: { wood: 4 } }
+  };
+  var TOOL_SWING = { scythe: 'hoe', pickaxe: 'pick', axe: 'axe', hammer: 'axe', bucket: 'water' };
+  var TOOL_FROM = { scythe: 1, pickaxe: 1, axe: 1, hammer: 2, bucket: 4 };   // the tutorial step when Clover hands it over
   var FERT_PRICE = 5;                         // one use of fertilizer: that plant grows twice as fast until it is harvested
   var SAVE_KEY = 'farm.save';
 
@@ -118,7 +146,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   var IMG = {}, toLoad = ['player', 'player-actions', 'grass', 'farmland', 'path', 'water', 'house', 'oak', 'decor', 'crops',
                           'interior', 'fences', 'maple', 'chest', 'bridge', 'oak-small', 'mw-objects', 'mm-natures', 'mm-props',
                           'mm-props2', 'mm-plant1', 'mm-plant2', 'mm-plant3', 'mm-plant4', 'mm-lily', 'mm-lilies', 'mm-branches', 'mw-floor',
-                          'npc-man', 'npc-woman'];
+                          'npc-man', 'npc-woman', 'cow'];
   var loaded = 0;
   toLoad.forEach(function (n) {
     var im = new Image(); im.onload = function () { if (++loaded === toLoad.length) ready(); }; im.src = 'farm/' + n + '.png'; IMG[n] = im;
@@ -221,14 +249,17 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   function treeAt(x, y) { return TREES.some(function (t) { return t.x === x && t.y === y; }); }
   function houseAt(x, y) { return x >= HOUSE.x && x < HOUSE.x + 6 && y >= HOUSE.y + 3 && y < HOUSE.y + 8; }
   function farmBlocked(x, y) {
-    if (x === MW && y === FARM_EXIT.y) return false;            // the road east, off the map to the campground
+    if (x === MW && y === FARM_EXIT.y) return !st || st.tut < TUT.DONE;   // the road east, off the map to the campground (once it's cleared)
     if (x < 0 || y < 0 || x >= MW || y >= MH) return true;
-    if (inRect(DOCK, x, y)) return false;
-    return isWater(x, y) || houseAt(x, y) || inStand(x, y) || isFence(x, y) || treeAt(x, y) || propAt(x, y);
+    if (inRect(DOCK, x, y)) return !dockFixed();
+    if (st && x === CLOVER.x && y === CLOVER.y) return true;
+    if (isFence(x, y) && fenceBroken(x, y)) return false;      // a gap in the broken fence
+    return isWater(x, y) || houseAt(x, y) || inStand(x, y) || isFence(x, y) || treeAt(x, y) || propAt(x, y) || jobBlocks(x, y);
   }
   // open grass, where nature can grow
   function openGrass(x, y) {
-    return !farmBlocked(x, y) && !inRect(FENCE, x, y) && !isPath(x, y) && !inRect(DOCK, x, y) && !isSand(x, y) &&
+    return !farmBlocked(x, y) && !inRect(FENCE, x, y) && !isPath(x, y) && !inRect(DOCK, x, y) && !isSand(x, y) && !jobTile(x, y) &&
+      !(Math.abs(x - CLOVER.x) < 2 && Math.abs(y - CLOVER.y) < 2) &&
       !(x >= HOUSE.x - 1 && x < HOUSE.x + 7 && y >= HOUSE.y && y < HOUSE.y + 9) &&
       !(x >= STAND.x - 1 && x <= STAND.x + 3 && y >= STAND.y - 1 && y <= STAND.y + 3);
   }
@@ -236,7 +267,102 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   function underCanopy(x, y, list) { return (list || TREES).some(function (t) { return Math.abs(t.x - x) < 2 && t.y >= y && t.y - y < 4; }); }
   // nature: flowers and stones from decor.png, animated flowers, stumps, logs, mushrooms and rocks,
   // reeds by the pond, grass tufts, and lily pads, a branch and an old stump in the water
-  var DECOR = [], REEDS = [], TUFTS = [], LILIES = [], SHRUBS = [];
+  /* ---- the run-down farm: every repair job, placed once (the save remembers how far each one is done) ---- */
+  var CLOVER = { x: 9, y: 8 };                                  // Clover the cow stands by the house
+  var JOBS = [];
+  function jobTile(x, y) { return JOBS.some(function (j) { return x >= j.x && x < j.x + (j.w || 1) && y >= j.y && y < j.y + (j.h || 1); }); }
+  (function placeJobs() {
+    var n = 0;
+    function add(k, x, y, step, more) { var j = { id: k + (n++), k: k, x: x, y: y, step: step }; for (var m in more || {}) j[m] = more[m]; JOBS.push(j); return j; }
+    function freeOf(kind, x, y) { return !JOBS.some(function (j) { return j.k === kind && j.x === x && j.y === y; }); }
+    // 1. the path from the door to the field gate: stepping stones along the road, potholes, rocks, logs, and weeds over it all
+    var pave = [], seen = {};
+    for (var i = 0; i < 5; i++) for (var u = 0; u < 1; u += 0.05) {
+      var a = ROAD[Math.max(0, i - 1)], b = ROAD[i], c = ROAD[i + 1], d = ROAD[Math.min(ROAD.length - 1, i + 2)];
+      var px = 0.5 * (2 * b[0] + (c[0] - a[0]) * u + (2 * a[0] - 5 * b[0] + 4 * c[0] - d[0]) * u * u + (3 * b[0] - a[0] - 3 * c[0] + d[0]) * u * u * u);
+      var py = 0.5 * (2 * b[1] + (c[1] - a[1]) * u + (2 * a[1] - 5 * b[1] + 4 * c[1] - d[1]) * u * u + (3 * b[1] - a[1] - 3 * c[1] + d[1]) * u * u * u);
+      var tx = Math.floor(px), ty = Math.floor(py + 0.2), key = tx + ',' + ty;
+      if (!seen[key] && ty > 9 && isPath(tx, ty) && !farmBlocked(tx, ty)) { seen[key] = 1; pave.push([tx, ty]); }
+    }
+    for (var p = 0; p < 10; p++) { var pt = pave[Math.round(p * (pave.length - 1) / 9)]; if (freeOf('pave', pt[0], pt[1])) add('pave', pt[0], pt[1], TUT.PATH); }
+    var path = [];
+    for (var y = 10; y < 16; y++) for (var x = 4; x < 16; x++) if (isPath(x, y) && !farmBlocked(x, y) && !(y === 10 && x > 4 && x < 10)) path.push([x, y]);
+    path.sort(function (p1, p2) { return hash(p1[0] + 11, p1[1] + 5) - hash(p2[0] + 11, p2[1] + 5); });
+    var holes = 0, rocks = 0, logs = 0;
+    path.forEach(function (t) {
+      var x = t[0], y = t[1], onStone = !freeOf('pave', x, y);
+      if (!onStone && holes < 4) { add('hole', x, y, TUT.PATH); holes++; }
+      else if (!onStone && rocks < 5 && freeOf('hole', x, y)) { add('rock', x, y, TUT.PATH, { o: rocks }); rocks++; }
+      else if (!onStone && logs < 2 && freeOf('hole', x, y)) { add('log', x, y, TUT.PATH); logs++; }
+      else if (hash(x * 3 + 1, y * 7 + 2) < 0.8) add('weed', x, y, TUT.PATH, { o: Math.floor(hash(x, y + 9) * 9) });
+    });
+    // a few more rocks in the grass beside the path (enough stone for the potholes and stepping stones)
+    [[4, 13], [11, 15], [13, 15], [15, 15]].forEach(function (t, i) { if (!farmBlocked(t[0], t[1]) && !jobTile(t[0], t[1])) add('rock', t[0], t[1], TUT.PATH, { o: i + 1 }); });
+    // 2. the field: weeds, two rocks and a stump; the fence is falling apart and missing in places
+    for (var fy = FIELD.y; fy < FIELD.y + FIELD.h; fy++) for (var fx = FIELD.x; fx < FIELD.x + FIELD.w; fx++) {
+      if ((fx === 13 && fy === 6) || (fx === 17 && fy === 9)) add('rock', fx, fy, TUT.FIELD, { o: fx });
+      else if (fx === 15 && fy === 8) add('stump', fx, fy, TUT.FIELD);
+      else if (hash(fx * 5 + 3, fy * 3 + 8) < 0.22) add('weed', fx, fy, TUT.FIELD, { o: Math.floor(hash(fx, fy) * 9) });
+    }
+    var fences = [];
+    for (var ey = FENCE.y; ey < FENCE.y + FENCE.h; ey++) for (var ex = FENCE.x; ex < FENCE.x + FENCE.w; ex++) if (isFence(ex, ey)) fences.push([ex, ey]);
+    fences.sort(function (f1, f2) { return hash(f1[0] * 7, f1[1] * 13 + 4) - hash(f2[0] * 7, f2[1] * 13 + 4); });
+    fences.slice(0, 14).forEach(function (f, i) { add('fence', f[0], f[1], TUT.FIELD, { gone: i % 2 === 0 }); });   // half are missing, half broken
+    // 4. the pond: thick reeds on the shore, green muck on the water, and the broken dock
+    var shore = [], edge = [];
+    for (var sy = 2; sy < MH - 2; sy++) for (var sx = 18; sx < MW - 1; sx++) {
+      if (isShore(sx, sy) && !farmBlocked(sx, sy) && !isPath(sx, sy) && !jobTile(sx, sy) && !(sx >= DOCK.x - 1 && sx <= DOCK.x + DOCK.w && sy >= DOCK.y)) shore.push([sx, sy]);
+      if (isWater(sx, sy) && !inRect(DOCK, sx, sy) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(function (o) { var lx = sx + o[0], ly = sy + o[1]; return !isWater(lx, ly) && !farmBlocked(lx, ly); })) edge.push([sx, sy]);
+    }
+    shore.sort(function (a1, a2) { return hash(a1[0] + 50, a1[1]) - hash(a2[0] + 50, a2[1]); });
+    shore.slice(0, 8).forEach(function (t) { add('reed', t[0], t[1], TUT.POND, { o: Math.floor(hash(t[0], t[1]) * 8) }); });
+    edge.sort(function (a1, a2) { return hash(a1[0] + 90, a1[1] + 3) - hash(a2[0] + 90, a2[1] + 3); });
+    edge.slice(0, 8).forEach(function (t) { add('muck', t[0], t[1], TUT.POND, { o: Math.floor(hash(t[0], t[1] + 4) * 8) }); });
+    add('dock', DOCK.x, DOCK.y, TUT.POND, { w: DOCK.w, h: DOCK.h });
+    // 5. the road east: a fallen tree, a boulder, potholes and weeds
+    add('tree', 26, 13, TUT.ROAD, { w: 2 });
+    add('boulder', 23, 14, TUT.ROAD);
+    var east = [];
+    for (var ry = 12; ry < 16; ry++) for (var rx = 21; rx < MW; rx++) if (ry >= 13 && isPath(rx, ry) && !farmBlocked(rx, ry) && !jobTile(rx, ry)) east.push([rx, ry]);
+    east.sort(function (a1, a2) { return hash(a1[0] + 7, a1[1] + 70) - hash(a2[0] + 7, a2[1] + 70); });
+    east.forEach(function (t, i) {
+      if (i < 3) add('hole', t[0], t[1], TUT.ROAD);
+      else if (hash(t[0] * 9, t[1] * 2 + 1) < 0.85) add('weed', t[0], t[1], TUT.ROAD, { o: Math.floor(hash(t[0], t[1] + 2) * 9) });
+    });
+    // fallen branches around the farm: wood whenever you need it (not required for any step)
+    var spots = [];
+    for (var by = 3; by < MH - 2; by++) for (var bx = 2; bx < MW - 2; bx++) if (openGrass(bx, by) && !jobTile(bx, by) && !isShore(bx, by) && !underCanopy(bx, by)) spots.push([bx, by]);
+    spots.sort(function (a1, a2) { return hash(a1[0] + 300, a1[1] + 1) - hash(a2[0] + 300, a2[1] + 1); });
+    spots.slice(0, 14).forEach(function (t) { add('branch', t[0], t[1], TUT.PATH, { opt: true, o: Math.floor(hash(t[0], t[1]) * 4) }); });
+  })();
+  function jobAt(x, y) {                                        // the unfinished job on this tile (things in the way come first)
+    var best = null;
+    for (var i = 0; i < JOBS.length; i++) {
+      var j = JOBS[i];
+      if (jobDone(j) || x < j.x || x >= j.x + (j.w || 1) || y < j.y || y >= j.y + (j.h || 1)) continue;
+      if (JOB[j.k].block) return j;
+      best = best || j;
+    }
+    return best;
+  }
+  function jobDone(j) { return !!st && (st.fix[j.id] || 0) >= JOB[j.k].hits; }
+  function jobBlocks(x, y) {
+    if (!st) return false;
+    for (var i = 0; i < JOBS.length; i++) { var j = JOBS[i]; if (JOB[j.k].block && !jobDone(j) && x >= j.x && x < j.x + (j.w || 1) && y === j.y) return true; }
+    return false;
+  }
+  function fenceBroken(x, y) { return !!st && JOBS.some(function (j) { return j.k === 'fence' && j.x === x && j.y === y && !jobDone(j); }); }
+  function dockFixed() { return !!st && JOBS.some(function (j) { return j.k === 'dock' && jobDone(j); }); }
+  function pondClean() { return !!st && st.tut >= TUT.ROAD; }
+  // the farm has been empty for 30 years: each area looks dead until its step is done, then it comes back to life
+  function region(x, y) {
+    if (x >= 21 && y >= 12) return TUT.ROAD;
+    if (pondDist(x + 0.5, y + 0.5) < 1.6) return TUT.POND;
+    if (x >= FENCE.x - 1 && x <= FENCE.x + FENCE.w && y >= FENCE.y - 1 && y <= FENCE.y + FENCE.h) return TUT.FIELD;
+    return TUT.PATH;
+  }
+  function alive(x, y) { return !st || st.tut > region(x, y); }
+  var DECOR = [], REEDS = [], TUFTS = [], LILIES = [], SHRUBS = [], CLUTTER = [];   // CLUTTER: dry weeds while the farm is run down
   var FLOWERS = [[0, 16], [16, 16], [32, 16], [0, 128], [16, 128], [32, 128], [48, 128], [0, 144], [16, 144], [32, 144]];
   var THINGS = [[16, 32], [32, 32], [32, 112]];                 // stones and a mushroom
   var BLOOMS = [['mm-plant1', 4], ['mm-plant2', 3], ['mm-plant3', 2], ['mm-plant4', 2], ['mm-plant2', 3], ['mm-plant4', 2]];  // [sheet, frames]
@@ -267,6 +393,8 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     else if (h1 < 0.30) DECOR.push({ x: dx, y: dy, maple: h2 < 0.5 ? [40, 32, 14, 16] : [136, 32, 16, 16] });   // a sapling or a stump
     else if (h1 < 0.62) TUFTS.push({ x: dx, y: dy, o: Math.floor(h2 * 9), n: 2 + Math.floor(h2 * 3), fl: h2 < 0.45 ? Math.floor(h2 * 20) % 4 : -1 });
   }
+  for (var cy2 = 2; cy2 < MH - 1; cy2++) for (var cx2 = 1; cx2 < MW - 1; cx2++)
+    if ((openGrass(cx2, cy2) || inField(cx2, cy2)) && !jobTile(cx2, cy2) && !isWater(cx2, cy2) && hash(cx2 + 600, cy2 + 31) < 0.42) CLUTTER.push({ x: cx2, y: cy2, o: Math.floor(hash(cx2, cy2 + 77) * 9) });
   function nearDock(x, y) { return x >= DOCK.x - 1 && x <= DOCK.x + DOCK.w && y >= DOCK.y - 1; }
   function nearWater2(x, y) { return !isWater(x - 1, y) || !isWater(x + 1, y) || !isWater(x, y - 1) || !isWater(x, y + 1); }
 
@@ -416,13 +544,13 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
 
   /* ---- save ---- */
   var st;
-  function fresh() { return { v: 1, coins: 10, seeds: { straw: 3, leek: 0, potato: 0, onion: 0 }, sel: 'straw', plots: {}, x: (HOUSE.x + 3) * T, y: (HOUSE.y + 8) * T + 10, dir: 'down', harvested: 0, energy: ENERGY_ANSWER, bag: {}, chest: {}, can: CAN_SIZE, scene: 'farm', canMax: CAN_SIZE, fert: 0, quest: 0, gifts: 0 }; }
+  function fresh() { return { v: 2, coins: 10, seeds: { straw: 3, leek: 0, potato: 0, onion: 0 }, sel: 'straw', plots: {}, x: (HOUSE.x + 3) * T, y: (HOUSE.y + 8) * T + 10, dir: 'down', harvested: 0, energy: ENERGY_ANSWER, bag: {}, chest: {}, can: CAN_SIZE, scene: 'farm', canMax: CAN_SIZE, fert: 0, quest: 0, gifts: 0, wood: 0, stone: 0, tut: TUT.INTRO, fix: {} }; }
   function load() {
     try {
       var s = JSON.parse(localStorage.getItem(SAVE_KEY));
-      if (s && s.v === 1 && s.plots && s.seeds) {
+      if (s && s.v === 2 && s.plots && s.seeds) {             // v1 farms (before the tutorial) start over
         var f = fresh();
-        ['energy', 'bag', 'chest', 'can', 'scene', 'canMax', 'fert', 'quest', 'gifts'].forEach(function (k) { if (s[k] === undefined) s[k] = f[k]; });
+        ['energy', 'bag', 'chest', 'can', 'scene', 'canMax', 'fert', 'quest', 'gifts', 'wood', 'stone', 'tut', 'fix'].forEach(function (k) { if (s[k] === undefined) s[k] = f[k]; });
         return s;
       }
     } catch (e) {}
@@ -537,17 +665,22 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
       }
       return null;
     }
+    if (t.x === CLOVER.x && t.y === CLOVER.y) return { label: 'Talk to Clover', run: talkClover };
+    var jb = jobAt(t.x, t.y);
+    if (jb) return jobAction(jb, t);
     var sg = PROPS.filter(function (q) { return q.msg && q.x === t.x && q.y === t.y; })[0];
     if (sg) return { label: 'Read the sign', msg: sg.msg };
     if (t.x === DOOR.x && t.y === DOOR.y) return { label: 'Go inside', run: function () { goTo('house', 4.5 * T + 8, (IH - 1) * T + 10, 'up'); } };
     if (inStand(t.x, t.y)) return { label: 'Open the market', run: openShop };
     if (isWater(t.x, t.y) && !inRect(DOCK, t.x, t.y)) {
+      if (!pondClean()) return { label: 'The pond is full of muck', msg: 'Clover: Let\'s clean the pond before we use its water.' };
       if (st.can >= st.canMax) return { label: 'Watering can is full', msg: 'Your watering can is already full.' };
       return { label: 'Fill the watering can', run: function () { spend(ENERGY_ACTION, function () { st.can = st.canMax; save(); hud();
         fx.push({ x: t.x * T + 8, y: t.y * T, txt: 'Full', t: 0, col: '#9fd8ff' }); }); } };
     }
     if (!inField(t.x, t.y)) return null;
     var p = plotAt(t.x, t.y);
+    if (!p && st.tut < TUT.PLANT) return { label: 'Not ready to farm yet', msg: 'Clover: First we clear the field and fix the fence.' };
     if (!p) return { label: 'Till the soil', run: function () { spend(ENERGY_ACTION, function () { swing('hoe', function () { st.plots[t.x + ',' + t.y] = { c: null, s: 0, w: 0 }; save(); }); }); } };
     if (!p.c) {
       var c = st.sel;
@@ -574,8 +707,74 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     if (st.can <= 0) return { label: 'Watering can is empty', msg: 'Your watering can is empty. Fill it at the pond.' };
     return { label: 'Water ' + pi.name, run: function () { spend(ENERGY_ACTION, function () {
       st.can--; hud();
-      swing('water', function () { p.w = now(); save(); });
+      swing('water', function () { p.w = now(); save(); if (st.tut === TUT.PLANT) advance(); });
     }); } };
+  }
+  /* ---- the tutorial: repair jobs, Clover, and the steps ---- */
+  function hasTool(tool) { return !tool || st.tut >= TOOL_FROM[tool]; }
+  function costText(c) { return Object.keys(c).map(function (k) { return c[k] + ' ' + k; }).join(' and '); }
+  function jobAction(j, t) {
+    var K = JOB[j.k], done = st.fix[j.id] || 0;
+    if (j.step > st.tut) return { label: K.verb, msg: 'Clover: One thing at a time! ' + stepHint() };
+    if (!hasTool(K.tool)) return { label: K.verb, msg: 'You need a ' + K.tool + '. Clover will give you one.' };
+    if (K.cost && !done) {
+      var short = Object.keys(K.cost).filter(function (k) { return st[k] < K.cost[k]; });
+      if (short.length) return { label: K.verb + ' (needs ' + costText(K.cost) + ')', msg: 'You need ' + costText(K.cost) + '. ' +
+        (short[0] === 'wood' ? 'Chop logs, stumps and fallen branches with the axe.' : 'Break rocks with the pickaxe.') };
+    }
+    var label = K.verb + (K.hits > 1 ? ' (' + done + '/' + K.hits + ')' : '') + (K.cost && !done ? ': ' + costText(K.cost) : '');
+    return { label: label, run: function () { spend(HIT_COST, function () {
+      swing(K.tool ? TOOL_SWING[K.tool] : 'hoe', function () {
+        if (K.cost && !(st.fix[j.id] || 0)) Object.keys(K.cost).forEach(function (k) { st[k] -= K.cost[k]; });
+        st.fix[j.id] = (st.fix[j.id] || 0) + 1; hitAt[j.id] = performance.now();
+        chips(t.x * T + 8, t.y * T + 8, K.chips);
+        if (jobDone(j)) {
+          if (K.gives) Object.keys(K.gives).forEach(function (k, i) { st[k] += K.gives[k]; fx.push({ x: t.x * T + 8, y: t.y * T - 2 - i * 8, txt: '+' + K.gives[k] + ' ' + k, t: 0, col: k === 'wood' ? '#e8b07a' : '#d8d8e0' }); });
+          if (j.k === 'dock') buildGround();
+        }
+        save(); hud(); checkStep();
+      });
+    }); } };
+  }
+  var hitAt = {};                                             // when each job was last hit (it shakes for a moment)
+  function chips(x, y, col) { for (var i = 0; i < 6; i++) fx.push({ chip: col, x: x, y: y, vx: (hash(i, now() & 1023) - 0.5) * 3, vy: -1 - hash(i + 5, now() & 511) * 2, t: 0 }); }
+  function stepJobs(step) { return JOBS.filter(function (j) { return j.step === step && !j.opt; }); }
+  function jobsLeft(step) { return stepJobs(step).filter(function (j) { return !jobDone(j); }).length; }
+  function checkStep() {
+    if ([TUT.PATH, TUT.FIELD, TUT.POND, TUT.ROAD].indexOf(st.tut) >= 0 && !jobsLeft(st.tut)) advance();
+  }
+  var SAY = {};
+  SAY[TUT.PATH] = 'Moo! Oh, hello! I\'m Clover. This old farm has been empty a long time: weeds everywhere, the fence falling down, the pond full of muck. Let\'s fix it up together! Here are a scythe, a pickaxe and an axe. Start with the path: cut the weeds, break the rocks and chop the logs. Rocks give stone: fill the potholes, then lay stepping stones from the door to the field gate.';
+  SAY[TUT.FIELD] = 'What a lovely path! Now the field. Clear the weeds, the rocks and the stump, then fix the fence: each broken or missing piece takes 2 wood and a few hits with this hammer. Short on wood? Chop the fallen branches lying around the farm.';
+  SAY[TUT.PLANT] = 'The field is ready! Face a spot in the field, till the soil, plant a strawberry seed, then water it. Your watering can is full.';
+  SAY[TUT.POND] = 'Look, a little sprout! Now the pond. Cut back the reeds, scoop out the green muck with this bucket, and rebuild the dock (4 wood).';
+  SAY[TUT.ROAD] = 'The pond sparkles again! You can fill your watering can there now. Last job: the old road east. A tree fell across it and a boulder rolled down. Clear it all and fill the potholes, and you can visit the campground.';
+  SAY[TUT.DONE] = 'You did it! The farm looks wonderful. Here are ' + TUT_REWARD + ' coins from my secret stash. The campground is east along the road. Come say hi any time. Moo!';
+  var TIPS = ['Moo. Selling crops at the market is how you earn coins.', 'Out of energy? Answer a question right and you get 500 more.',
+    'The peddler across the creek sells star seeds. Shiny!', 'Your bed saves the farm. So does the campfire, I hear.', 'Fertilized crops grow twice as fast.'];
+  var tipN = 0;
+  function say(text) { panel('Clover', escHtml(text), null).querySelector('.close').textContent = 'OK'; }
+  function advance() {
+    st.tut++;
+    if (st.tut === TUT.DONE) { st.coins += TUT_REWARD; earned += TUT_REWARD; }
+    save(); buildGround(); hud(); bar(); say(SAY[st.tut]);
+  }
+  function talkClover() {
+    if (st.tut === TUT.INTRO) return advance();
+    if (st.tut >= TUT.DONE) return say(TIPS[tipN++ % TIPS.length]);
+    say(SAY[st.tut]);
+  }
+  function stepHint() {
+    var left = jobsLeft(st.tut);
+    switch (st.tut) {
+      case TUT.INTRO: return 'Talk to the cow by the house.';
+      case TUT.PATH: return 'Fix the path to the field gate: ' + left + ' jobs left.';
+      case TUT.FIELD: return 'Clear the field and fix the fence: ' + left + ' jobs left.';
+      case TUT.PLANT: return 'Till, plant and water a strawberry in the field.';
+      case TUT.POND: return 'Clean up the pond and rebuild the dock: ' + left + ' jobs left.';
+      case TUT.ROAD: return 'Clear the road east: ' + left + ' jobs left.';
+    }
+    return '';
   }
   function act() {
     if (anim || busy()) return;
@@ -609,6 +808,10 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   function hud() {
     $('coins').textContent = st.coins; $('energy').textContent = Math.floor(st.energy);
     $('energyChip').classList.toggle('low', st.energy < ENERGY_ACTION);
+    $('wood').textContent = st.wood; $('stone').textContent = st.stone;
+    $('matChip').classList.toggle('hidden', st.tut === TUT.INTRO || st.tut >= TUT.DONE && !st.wood && !st.stone);
+    var hint = st.tut === TUT.INTRO ? stepHint() : st.tut < TUT.DONE ? 'Clover: ' + stepHint() : '';
+    $('tipChip').textContent = hint; $('tipChip').classList.toggle('hidden', !hint);
     $('can').textContent = st.can + '/' + st.canMax; $('canChip').classList.toggle('low', st.can <= 0);
   }
   var iconCache = {};
@@ -818,8 +1021,9 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     }
     if (camp) { paintCampGround(); drawBridgeDeck(); return; }
     paintFarmGround();
-    // the dock over the pond
-    gx.drawImage(IMG.bridge, 58, 21, 28, 38, DOCK.x * T + 2, DOCK.y * T - 4, 28, 38);
+    if (st.tut < TUT.DONE) paintNeglect();
+    // the dock over the pond (once it's rebuilt)
+    if (dockFixed()) gx.drawImage(IMG.bridge, 58, 21, 28, 38, DOCK.x * T + 2, DOCK.y * T - 4, 28, 38);
   }
   // the bridge over the creek: plank deck (bridge.png) with a shadow on the water; the rails are drawn with the sprites
   function drawBridgeDeck() {
@@ -827,6 +1031,30 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     gx.fillStyle = 'rgba(10,30,60,.35)'; gx.fillRect(x0 + 2, y0 + h, w - 4, 4);
     for (var x = 0; x < w; x += 32) for (var y = 0; y < h; y += 16) gx.drawImage(IMG.bridge, 8, 0, Math.min(32, w - x), 16, x0 + x, y0 + y, Math.min(32, w - x), 16);
     gx.fillStyle = '#3b2027'; gx.fillRect(x0, y0, 1, h); gx.fillRect(x0 + w - 1, y0, 1, h);
+  }
+  // 30 years of nobody: dry faded grass, bare dirt, dead leaves, and murky green water, wherever the area isn't fixed yet
+  function paintNeglect() {
+    var d = gx.getImageData(0, 0, PW, PH), px = d.data, clean = pondClean();
+    for (var y = 0; y < PH; y++) for (var x = 0; x < PW; x++) {
+      var jx = (vnoise(x, y, 5, 30) - 0.5) * 1.2, jy = (vnoise(x, y, 5, 31) - 0.5) * 1.2;
+      if (alive(Math.floor(x / T + jx), Math.floor(y / T + jy))) continue;
+      var i = (y * PW + x) * 4, r = px[i], g = px[i + 1], b = px[i + 2], n = hash(x * 3 + 7, y * 5 + 2), m;
+      if (b > r + 40 && b >= g) {                               // water: thick green-brown muck
+        if (clean) continue;
+        m = 0.6 + vnoise(x, y, 4, 33) * 0.25;
+        px[i] = r + (70 - r) * m; px[i + 1] = g + (92 - g) * m; px[i + 2] = b + (44 - b) * m; continue;
+      }
+      if (g > r + 12 && g > b) {                                // grass: dried out, with bare patches and dead leaves
+        var bare = vnoise(x, y, 7, 23);
+        if (bare > 0.7) { var k = 0.8 + n * 0.25; px[i] = 116 * k; px[i + 1] = 88 * k; px[i + 2] = 58 * k; continue; }
+        m = 0.45 + vnoise(x, y, 10, 21) * 0.4;
+        px[i] = r + (150 - r) * m; px[i + 1] = g + (140 - g) * m; px[i + 2] = b + (78 - b) * m;
+        if (n < 0.025) { px[i] = 176; px[i + 1] = 98; px[i + 2] = 46; } else if (n > 0.975) { px[i] = 112; px[i + 1] = 72; px[i + 2] = 44; }
+      } else {                                                  // the dirt road: darker and older
+        px[i] = r * 0.88; px[i + 1] = g * 0.86; px[i + 2] = b * 0.84;
+      }
+    }
+    gx.putImageData(d, 0, 0);
   }
   // the road and the pond are painted pixel by pixel, so they have smooth round edges instead of tile steps
   function sheetPixels(im, sx, sy) {                          // the 16x16 tile at (sx, sy) of an image, as RGBA bytes
@@ -957,6 +1185,14 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
       }
       SHRUB_ART.push(c);
     });
+    var c5 = document.createElement('canvas'); c5.width = 16; c5.height = 16; var g5 = c5.getContext('2d');   // [4]: a dead brown bush
+    g5.drawImage(IMG['mm-natures'], 32, 0, 16, 16, 0, 0, 16, 16);
+    var d5 = g5.getImageData(0, 0, 16, 16), p5 = d5.data;
+    for (var i5 = 0; i5 < p5.length; i5 += 4) if (p5[i5 + 3] && p5[i5 + 1] > 60) {
+      if (hash(i5, 9) < 0.3) { p5[i5 + 3] = 0; continue; }
+      var v5 = p5[i5 + 1]; p5[i5] = v5 * 0.9 + 20; p5[i5 + 1] = v5 * 0.7; p5[i5 + 2] = v5 * 0.4;
+    }
+    g5.putImageData(d5, 0, 0); SHRUB_ART.push(c5);
   }
   // the furniture comes from another pack: snap every colour to the nearest colour the farm art uses,
   // and give each piece the same dark outline, so the inside of the house matches the rest of the game
@@ -1069,14 +1305,14 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
       for (var q = 0; q < 6; q++) cx.fillRect(lx + Math.floor(q * q / 9) * dir + (q > 3 ? sw : 0), by - q * 1.5 - 1, 1, 2);
     }
   }
-  function drawTuft(u, t) {
+  function drawTuft(u, t, dry) {
     var bx = u.x * T + 2 + (u.o % 7), by = u.y * T + 8 + (u.o % 5), s = sway(t, u.x, u.y);
     for (var i = 0; i < u.n; i++) {
       var px = bx + i * 3, hgt = 3 + ((u.o + i) % 3);
-      cx.fillStyle = '#2f6a2a'; cx.fillRect(px, by - hgt + 1, 1, hgt);
-      cx.fillStyle = '#7cc95a'; cx.fillRect(px + s, by - hgt, 1, 2);
+      cx.fillStyle = dry ? '#6a5a2a' : '#2f6a2a'; cx.fillRect(px, by - hgt + 1, 1, hgt);
+      cx.fillStyle = dry ? '#b8a25a' : '#7cc95a'; cx.fillRect(px + s, by - hgt, 1, 2);
     }
-    if (u.fl >= 0) {                                          // tiny wildflowers in the grass
+    if (u.fl >= 0 && !dry) {                                          // tiny wildflowers in the grass
       var FC = [['#ffffff', '#ffd94a'], ['#ffe066', '#e08a1e'], ['#c9a2ff', '#ffffff'], ['#ff9bc0', '#ffe9a0']][u.fl];
       for (var f = 0; f < 3; f++) {
         var fx0 = u.x * T + 2 + ((u.o * 3 + f * 5) % 12), fy0 = u.y * T + 3 + ((u.o + f * 4) % 10);
@@ -1144,7 +1380,8 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     }
   }
   var DIRROW = { down: 0, right: 1, left: 1, up: 2 };
-  var ACTROW = { hoe: { right: 6, left: 6, down: 7, up: 8 }, water: { down: 9, up: 10, right: 11, left: 11 } };
+  var ACTROW = { hoe: { right: 6, left: 6, down: 7, up: 8 }, water: { down: 9, up: 10, right: 11, left: 11 },
+                 pick: { right: 0, left: 0, down: 1, up: 2 }, axe: { right: 3, left: 3, down: 4, up: 5 } };
   function drawPlayer(t) {
     var x = Math.round(st.x), y = Math.round(st.y), flip = st.dir === 'left';
     cx.save();
@@ -1160,17 +1397,24 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   }
   function img(im, s, x, y) { cx.drawImage(im, s[0], s[1], s[2], s[3], x, y, s[2], s[3]); }
   function drawFarm(t, list) {
-    drawWaterShine(t);
-    drawFish(t);
-    LILIES.forEach(function (l) { drawLily(l, t); });
+    if (pondClean()) {
+      drawWaterShine(t);
+      drawFish(t);
+      LILIES.forEach(function (l) { drawLily(l, t); });
+    } else {                                                  // murky green water until the pond is cleaned
+      cx.fillStyle = 'rgba(70,96,30,.42)';
+      for (var wy = 0; wy < MH; wy++) for (var wx = 0; wx < MW; wx++) if (isWater(wx, wy)) cx.fillRect(wx * T, wy * T, T, T);
+    }
     ROCKS_IN_WATER.forEach(drawRockInWater);
     Object.keys(st.plots).forEach(function (k) {
       var p = st.plots[k], xy = k.split(','), px = +xy[0], py = +xy[1];
       autotile(cx, IMG.farmland, px, py, tilledAt);
       if (p.w) { cx.fillStyle = 'rgba(40,20,10,.35)'; cx.fillRect(px * T + 1, py * T + 1, T - 2, T - 2); }
     });
-    TUFTS.forEach(function (u) { if (!u.field || !st.plots[u.x + ',' + u.y]) drawTuft(u, t); });   // tilling clears the grass
+    TUFTS.forEach(function (u) { if (!u.field || !st.plots[u.x + ',' + u.y]) drawTuft(u, t, !alive(u.x, u.y)); });   // tilling clears the grass
+    CLUTTER.forEach(function (c) { if (!alive(c.x, c.y)) list.push({ y: c.y * T + 12, f: function () { drawWeed(c.x, c.y, c.o, t, false, true); } }); });
     DECOR.forEach(function (d) {
+      if ((d.bloom || d.sway) && !alive(d.x, d.y)) return;      // no flowers until the area is fixed
       if (d.maple) { img(IMG.maple, d.maple, d.x * T + 1, d.y * T); return; }
       if (d.bit) { var b = d.bit; cx.drawImage(IMG[b[0]], b[1], b[2], b[3], b[4], d.x * T + 8 - (b[3] >> 1), d.y * T + 15 - b[4], b[3], b[4]); return; }
       if (d.bloom) { var fr = Math.floor(t / 320 + d.o) % d.bloom[1]; cx.drawImage(IMG[d.bloom[0]], fr * 16, 0, 16, 16, d.x * T, d.y * T - 1, 16, 16); return; }
@@ -1178,24 +1422,202 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     });
     Object.keys(st.plots).forEach(function (k) { var p = st.plots[k]; if (p.c) { var xy = k.split(','); list.push({ y: +xy[1] * T + 12, f: function () { drawCrop(p, +xy[0], +xy[1], t); } }); } });
     REEDS.forEach(function (r) { list.push({ y: r.y * T + 13, f: function () { drawReeds(r, t); } }); });
-    SHRUBS.forEach(function (b) { list.push({ y: b.y * T + 12, f: function () { cx.drawImage(SHRUB_ART[b.k], b.x * T + (b.o % 5) - 2, b.y * T - 2); } }); });
+    SHRUBS.forEach(function (b) { list.push({ y: b.y * T + 12, f: function () { cx.drawImage(SHRUB_ART[alive(b.x, b.y) ? b.k : 4], b.x * T + (b.o % 5) - 2, b.y * T - 2); } }); });
     TREES.forEach(function (tr) {
       var a = TREE_ART[tr.k];
-      list.push({ y: tr.y * T + 14, f: function () { img(IMG[a.im], a.s, tr.x * T + 8 - a.ax, tr.y * T + 16 - a.ay); } });
+      list.push({ y: tr.y * T + 14, f: function () { img(alive(tr.x, tr.y) ? IMG[a.im] : deadArt(a.im), a.s, tr.x * T + 8 - a.ax, tr.y * T + 16 - a.ay); } });
     });
     PROPS.forEach(function (p) { list.push({ y: p.y * T + 13, f: function () { img(IMG[p.im], p.s, p.x * T + 8 - (p.s[2] >> 1), p.y * T + 15 - p.s[3]); } }); });
+    drawJobs(t, list);
+    list.push({ y: CLOVER.y * T + 12, f: function () { drawClover(t); } });
     var lf = Math.floor(t / 500) % 4;                          // a branch floating in the pond
     cx.drawImage(IMG['mm-branches'], lf * 16, 0, 16, 16, WATER_BRANCH.x * T, WATER_BRANCH.y * T, 16, 16);
     for (var y = FENCE.y; y < FENCE.y + FENCE.h; y++) for (var x = FENCE.x; x < FENCE.x + FENCE.w; x++) {
-      if (!isFence(x, y)) continue;
-      (function (fx0, fy0) { var pc = fencePiece(fx0, fy0); list.push({ y: fy0 * T + 9, f: function () { cx.drawImage(IMG.fences, pc[0] * 16, pc[1] * 16, 16, 16, fx0 * T, fy0 * T - 4, 16, 16); } }); })(x, y);
+      if (!isFence(x, y) || fenceBroken(x, y)) continue;
+      (function (fx0, fy0) { var pc = fencePiece(fx0, fy0); list.push({ y: fy0 * T + 9, f: function () { cx.drawImage(alive(fx0, fy0) ? IMG.fences : oldArt('fences'), pc[0] * 16, pc[1] * 16, 16, 16, fx0 * T, fy0 * T - 4, 16, 16); } }); })(x, y);
     }
-    list.push({ y: (HOUSE.y + 8) * T - 2, f: function () { cx.drawImage(IMG.house, HOUSE.x * T, HOUSE.y * T); } });
+    list.push({ y: (HOUSE.y + 8) * T - 2, f: function () {
+      var old = st.tut <= TUT.PATH;
+      cx.drawImage(old ? oldArt('house') : IMG.house, HOUSE.x * T, HOUSE.y * T);
+      if (old) drawHouseWear(t);
+    } });
     list.push({ y: (STAND.y + 3) * T - 2, f: function () {    // the Magic Market stall, with our crops on the counter
       var sx = STAND.x * T + 2, sy = (STAND.y + 3) * T - 34;
+      if (st.tut <= TUT.PATH) { img(oldArt('mm-props2'), [18, 32, 44, 32], sx, sy); drawWeb(sx + 2, sy + 12, 1); drawWeb(sx + 36, sy + 12, -1); return; }   // empty, faded, cobwebs
       img(IMG['mm-props2'], [18, 32, 44, 32], sx, sy);
       ['straw', 'potato', 'onion'].forEach(function (k, i) { cx.drawImage(IMG.crops, CROPS[k].item * 16, CROPS[k].row * 16, 16, 16, sx + 3 + i * 13, sy + 11, 14, 14); });
     } });
+  }
+  /* ---- the run-down farm ---- */
+  var oldCache = {};
+  function oldArt(name) {                                     // faded, greyer and darker: 30 years of sun and rain
+    if (oldCache[name]) return oldCache[name];
+    var im = IMG[name], c = document.createElement('canvas'); c.width = im.width; c.height = im.height; var g = c.getContext('2d');
+    g.drawImage(im, 0, 0); var d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+    for (var i = 0; i < p.length; i += 4) { var v = (p[i] + p[i + 1] + p[i + 2]) / 3; p[i] = (p[i] * 0.5 + v * 0.5) * 0.85 + 6; p[i + 1] = (p[i + 1] * 0.5 + v * 0.5) * 0.82 + 4; p[i + 2] = (p[i + 2] * 0.5 + v * 0.5) * 0.76; }
+    g.putImageData(d, 0, 0); return (oldCache[name] = c);
+  }
+  var deadCache = {};
+  function deadArt(name) {                                    // a dying tree: thin, brown-grey leaves with holes in them
+    var src = /^oak/.test(name) ? 'oak' : name;
+    if (deadCache[src]) return deadCache[src];
+    var im = IMG[src], c = document.createElement('canvas'); c.width = im.width; c.height = im.height; var g = c.getContext('2d');
+    g.drawImage(im, 0, 0); var d = g.getImageData(0, 0, c.width, c.height), p = d.data, W0 = c.width;
+    for (var i = 0; i < p.length; i += 4) {
+      if (!p[i + 3]) continue;
+      var x = (i / 4) % W0, y = Math.floor(i / 4 / W0), v = (p[i] + p[i + 1] + p[i + 2]) / 3;
+      if (p[i + 1] > p[i] + 8 && p[i + 1] > p[i + 2]) {         // a leaf: dry olive and brown, with a few gaps
+        if (v > 60 && vnoise(x, y, 7, 44) < 0.3) { p[i + 3] = 0; continue; }
+        var dk = v < 60;
+        p[i] = dk ? 66 : v * 0.7 + 70; p[i + 1] = dk ? 48 : v * 0.62 + 52; p[i + 2] = dk ? 34 : v * 0.3 + 24;
+      } else { p[i] = p[i] * 0.8 + v * 0.2; p[i + 1] = p[i + 1] * 0.8 + v * 0.2; p[i + 2] = p[i + 2] * 0.8 + v * 0.2; }
+    }
+    g.putImageData(d, 0, 0); return (deadCache[src] = c);
+  }
+  function drawWeb(x, y, dir) {                               // a cobweb in a corner
+    cx.fillStyle = 'rgba(235,235,240,.55)';
+    for (var i = 0; i < 6; i++) { cx.fillRect(x + i * dir, y + i, 1, 1); cx.fillRect(x + (dir > 0 ? 0 : -5), y + i, 1, 1); cx.fillRect(x + (dir > 0 ? i : -i), y, 1, 1); }
+    cx.fillRect(x + 3 * dir, y + 1, 1, 1); cx.fillRect(x + dir, y + 3, 1, 1);
+  }
+  function drawHouseWear(t) {                                 // boarded windows, moss on the roof, vines up the walls, cobwebs
+    var hx = HOUSE.x * T, hy = HOUSE.y * T;
+    [[41, 58, 14, 16], [59, 89, 14, 14]].forEach(function (w) {
+      [[0, 3, 1], [0, w[3] - 6, -1]].forEach(function (pl) {
+        for (var k = 0; k < w[2] + 4; k++) {
+          var bx = hx + w[0] - 2 + k, by = hy + w[1] + pl[1] + Math.round(k * pl[2] * 0.25);
+          cx.fillStyle = '#3b2027'; cx.fillRect(bx, by - 1, 1, 5); cx.fillStyle = k % 6 === 0 ? '#5a2e1e' : '#8a5a3a'; cx.fillRect(bx, by, 1, 3);
+        }
+      });
+    });
+    [[10, 22], [30, 14], [62, 26], [74, 12], [20, 38], [50, 40], [82, 34]].forEach(function (m, i) {
+      cx.fillStyle = '#3f6a2a'; cx.fillRect(hx + m[0], hy + m[1], 7 + i % 3, 3); cx.fillStyle = '#5f8a3a'; cx.fillRect(hx + m[0] + 1, hy + m[1], 4, 1);
+    });
+    [[2, 60], [88, 66], [30, 84]].forEach(function (v, i) {       // vines
+      for (var k = 0; k < 40 - i * 8; k++) {
+        var vx = hx + v[0] + Math.round(Math.sin(k / 4 + i) * 2), vy = hy + v[1] + k;
+        cx.fillStyle = '#2f5a24'; cx.fillRect(vx, vy, 1, 1);
+        if (k % 4 === 0) { cx.fillStyle = '#4f8a34'; cx.fillRect(vx + (k % 8 ? 1 : -2), vy, 2, 2); }
+      }
+    });
+    drawWeb(hx + 38, hy + 84, 1); drawWeb(hx + 56, hy + 84, -1);
+  }
+  function shake(j) { var dt = performance.now() - (hitAt[j.id] || -1e9); return dt < 220 ? Math.round(Math.sin(dt / 20) * 2) : 0; }
+  function drawWeed(x, y, o, t, tall, dry) {                  // a thick clump of tall grass, broad leaves and seed heads
+    var bx = x * T, by = y * T + 15, s = sway(t, x, y, 650);
+    var C = dry ? ['#3b3a1e', '#7a6a32', '#8a7a3a', '#c9b26a', '#a8925a'] : ['#1f3d1c', '#3f7a2c', '#4f8a34', '#9ac25a', '#2f5a24'];
+    cx.fillStyle = C[0]; cx.fillRect(bx, by - 5, 16, 5); cx.fillRect(bx + 2, by - 8, 12, 3);
+    cx.fillStyle = C[4]; cx.fillRect(bx + 1, by - 5, 14, 4); cx.fillRect(bx + 3, by - 7, 10, 2);
+    var n = dry ? 7 : 13;
+    for (var i = 0; i < n; i++) {
+      var lx = bx + 1 + ((o * 5 + i * 5) % 14), h = (tall ? 12 : dry ? 7 : 9) + ((o + i * 3) % 7), lean = ((o + i) % 3) - 1, sw = i % 2 ? s : 0;
+      var brown = !dry && (o + i) % 6 === 0;
+      cx.fillStyle = C[0]; cx.fillRect(lx - 1, by - h + 3, 3, h - 3);
+      cx.fillStyle = brown ? '#8a7a3a' : (i % 2 ? C[1] : C[2]); cx.fillRect(lx, by - h + 2, 1, h - 2);
+      cx.fillStyle = brown ? '#c9b26a' : C[3]; cx.fillRect(lx + lean + sw, by - h, 1, 3);
+      if (i % 4 === 1) { cx.fillStyle = dry ? '#d9c27a' : '#d9cf8a'; cx.fillRect(lx + lean + sw, by - h - 2, 1, 2); }   // a seed head
+    }
+    if (!dry) for (var l = 0; l < 3; l++) {                    // broad leaves
+      var ly = by - 4 - l * 2, lx2 = bx + 2 + ((o + l * 4) % 10), d2 = l % 2 ? 1 : -1;
+      cx.fillStyle = C[0]; cx.fillRect(lx2 - 1, ly - 1, 6, 3);
+      cx.fillStyle = '#5f9a3a'; cx.fillRect(lx2, ly, 4, 1); cx.fillRect(lx2 + (d2 > 0 ? 3 : 0), ly - 1, 2, 1);
+    }
+  }
+  function drawStone(x, y) {                                  // a flat, rounded flagstone (each one a little different)
+    var o = Math.floor(hash(x + 5, y + 9) * 4), w = 11 + (o & 1) * 2, h = 8 + (o >> 1), sx = x * T + 8 - (w >> 1), sy = y * T + 9 - (h >> 1);
+    cx.fillStyle = 'rgba(40,24,16,.35)'; cx.fillRect(sx + 1, sy + h - 1, w, 2);              // shadow
+    cx.fillStyle = '#4a4650'; cx.fillRect(sx + 2, sy, w - 4, h); cx.fillRect(sx, sy + 2, w, h - 4); cx.fillRect(sx + 1, sy + 1, w - 2, h - 2);
+    cx.fillStyle = '#a8a4ae'; cx.fillRect(sx + 2, sy + 1, w - 4, h - 2); cx.fillRect(sx + 1, sy + 2, w - 2, h - 4);
+    cx.fillStyle = '#c9c5cf'; cx.fillRect(sx + 2, sy + 1, w - 6, 2); cx.fillRect(sx + 1, sy + 2, 2, 2);
+    cx.fillStyle = '#86828e'; cx.fillRect(sx + 2, sy + h - 3, w - 4, 2); cx.fillRect(sx + 3 + o, sy + 3 + (o & 1), 2, 1);   // shade and a little crack
+  }
+  function drawJobs(t, list) {
+    JOBS.forEach(function (j) {
+      var K = JOB[j.k], done = jobDone(j), n = st.fix[j.id] || 0, dx = shake(j), x = j.x, y = j.y;
+      var src = { rock: [[145, 0, 15, 15, 'mw-objects'], [1, 18, 14, 12, 'mm-natures'], [49, 33, 15, 12, 'mm-natures']] };
+      switch (j.k) {
+        case 'pave':
+          if (done) drawStone(x, y);
+          else if (st.tut >= TUT.PATH) { cx.fillStyle = 'rgba(255,255,255,.45)'; for (var q = 0; q < 12; q += 3) { cx.fillRect(x * T + 2 + q, y * T + 4, 2, 1); cx.fillRect(x * T + 2 + q, y * T + 12, 2, 1); } cx.fillRect(x * T + 2, y * T + 6, 1, 4); cx.fillRect(x * T + 13, y * T + 6, 1, 4); }
+          return;
+        case 'hole':
+          if (done) { cx.fillStyle = '#9a8a72'; cx.fillRect(x * T + 3, y * T + 6, 10, 5); cx.fillStyle = '#c9c9d2'; cx.fillRect(x * T + 4, y * T + 7, 2, 1); cx.fillRect(x * T + 9, y * T + 9, 2, 1); return; }
+          cx.fillStyle = '#2e1f18'; cx.fillRect(x * T + 3, y * T + 5, 10, 7); cx.fillRect(x * T + 2, y * T + 6, 12, 5); cx.fillRect(x * T + 4, y * T + 4, 8, 9);
+          cx.fillStyle = '#4a3020'; cx.fillRect(x * T + 4, y * T + 6, 8, 5); cx.fillRect(x * T + 3, y * T + 7, 10, 3);
+          cx.fillStyle = '#5f6a6a'; cx.fillRect(x * T + 5, y * T + 8, 5, 2); cx.fillStyle = '#9aa8a8'; cx.fillRect(x * T + 6, y * T + 8, 2, 1);   // a muddy puddle
+          return;
+        case 'muck':
+          if (done) return;
+          var big = n ? 0.55 : 1, mx = x * T + 8, my = y * T + 8;
+          for (var my2 = -10; my2 <= 10; my2++) for (var mx2 = -10; mx2 <= 10; mx2++) {   // a ragged mat of green scum
+            var rr = Math.sqrt(mx2 * mx2 + my2 * my2) / (9 * big) + (vnoise(x * T + mx2, y * T + my2, 3, 51 + j.o) - 0.5) * 0.7;
+            if (rr > 1) continue;
+            var nn = hash(mx2 + 40 + j.o, my2 + 60);
+            cx.fillStyle = rr > 0.82 ? '#3f5a1e' : nn < 0.15 ? '#4f6a22' : nn > 0.9 ? '#a8b85a' : '#6f8a2a';
+            cx.fillRect(mx + mx2, my + my2, 1, 1);
+          }
+          if (Math.floor(t / 700 + j.o) % 4 === 0) { cx.fillStyle = '#c9d88a'; cx.fillRect(mx + 2, my - 2, 2, 2); cx.fillStyle = '#3f5a1e'; cx.fillRect(mx + 2, my, 2, 1); }
+          return;
+        case 'dock':
+          if (done) return;
+          var dk = n + 1;                                      // posts, and more boards with every hit
+          for (var b2 = 0; b2 < 38; b2 += 2) if ((b2 < 12 || b2 > 26) || (b2 >> 2) % (4 - Math.min(3, dk)) === 0)
+            cx.drawImage(IMG.bridge, 58, 21 + b2, 28, 2, DOCK.x * T + 2, DOCK.y * T - 4 + b2, 28, 2);
+          return;
+        case 'fence':
+          if (done) return;
+          var pc = fencePiece(x, y);
+          list.push({ y: y * T + 9, f: function () {
+            if (n) { cx.globalAlpha = 0.6; cx.drawImage(IMG.fences, pc[0] * 16, pc[1] * 16, 16, 16, x * T, y * T - 4, 16, 16); cx.globalAlpha = 1; }
+            else if (!j.gone) cx.drawImage(IMG.fences, pc[0] * 16, pc[1] * 16 + 9, 16, 7, x * T + dx, y * T + 5, 16, 7);   // a broken stub
+            cx.fillStyle = '#3b2027'; cx.fillRect(x * T + 2, y * T + 12, 12, 3); cx.fillStyle = '#b86f50'; cx.fillRect(x * T + 3, y * T + 13, 10, 1);   // a plank on the ground
+          } });
+          return;
+      }
+      if (done) return;
+      list.push({ y: y * T + 13, f: function () {
+        var px = x * T + dx, py = y * T;
+        if (j.k === 'weed') drawWeed(x, y, j.o, t, false);
+        else if (j.k === 'reed') { drawWeed(x, y, j.o, t, true); drawReeds({ x: x, y: y, o: j.o, k: 2 }, t); }
+        else if (j.k === 'rock') { var r = src.rock[j.o % 3]; cx.drawImage(IMG[r[4]], r[0], r[1], r[2], r[3], px + 8 - (r[2] >> 1), py + 15 - r[3], r[2], r[3]); }
+        else if (j.k === 'log') cx.drawImage(IMG['mm-natures'], 113, 49, 28, 14, px - 6, py + 2, 28, 14);
+        else if (j.k === 'stump') cx.drawImage(IMG['mw-objects'], 103, 0, 26, 18, px - 5, py - 2, 26, 18);
+        else if (j.k === 'boulder') cx.drawImage(IMG['mw-objects'], 145, 0, 15, 15, px - 7, py - 14, 30, 30);
+        else if (j.k === 'tree') {                            // a fallen tree across the road, leaves at one end
+          cx.drawImage(IMG['mm-natures'], 113, 49, 28, 14, px - 2, py + 2, 28, 14);
+          cx.drawImage(IMG['mm-natures'], 113, 49, 28, 14, px + 18, py + 2, 28, 14);
+          cx.drawImage(IMG['mw-objects'], 46, 0, 32, 32, px + 28, py - 14, 32, 32);
+        } else if (j.k === 'branch') {
+          cx.fillStyle = '#3b2027'; for (var b = 0; b < 12; b++) cx.fillRect(px + 2 + b, py + 11 - Math.floor(b / 3), 2, 3);
+          cx.fillStyle = '#8a4b2a'; for (var c = 0; c < 12; c++) cx.fillRect(px + 2 + c, py + 12 - Math.floor(c / 3), 1, 1);
+          cx.fillStyle = '#3b2027'; cx.fillRect(px + 7, py + 6, 1, 4); cx.fillRect(px + 10, py + 11, 3, 1);
+          cx.fillStyle = '#4f8a34'; cx.fillRect(px + 6, py + 5, 2, 2); if (j.o % 2) cx.fillRect(px + 12, py + 7, 2, 2);
+        }
+        if (n && K.hits > 1) {                                // how far along it is
+          cx.fillStyle = '#000'; cx.fillRect(px + 2, py - 4, 12, 3);
+          cx.fillStyle = '#ffd23f'; cx.fillRect(px + 3, py - 3, Math.round(10 * n / K.hits), 1);
+        }
+      } });
+    });
+  }
+  var COW_ROW = { left: 0, right: 0, down: 1, up: 2 };
+  function drawClover(t) {
+    var x = CLOVER.x * T + 8, y = CLOVER.y * T + 14, dx = st.x - x, dy = st.y - y, face = 'down';
+    if (dx * dx + dy * dy < 48 * 48) face = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+    var fr = Math.floor(t / 700) % 2 ? 2 : 0;
+    cx.save();
+    if (face === 'right') { cx.translate(x * 2, 0); cx.scale(-1, 1); }
+    cx.drawImage(IMG.cow, fr * 32, COW_ROW[face] * 32, 32, 32, x - 16, y - 31, 32, 32);
+    // her hat: a little green cap with a clover on top
+    var hx = face === 'down' || face === 'up' ? x - 3 : x - 11, hy = y - 22;
+    cx.fillStyle = '#3b2027'; cx.fillRect(hx - 1, hy - 1, 8, 4);
+    cx.fillStyle = '#4f9a3c'; cx.fillRect(hx, hy, 6, 2); cx.fillStyle = '#7cc95a'; cx.fillRect(hx + 1, hy, 3, 1);
+    cx.fillStyle = '#2f6a2a'; cx.fillRect(hx + 3, hy - 3, 1, 2);
+    cx.fillStyle = '#7cc95a'; cx.fillRect(hx + 1, hy - 5, 2, 2); cx.fillRect(hx + 4, hy - 5, 2, 2); cx.fillRect(hx + 2, hy - 7, 3, 2);
+    cx.restore();
+    if (st.tut === TUT.INTRO) {                               // a "!" until you first talk to her
+      var by2 = y - 42 + Math.round(Math.sin(t / 250) * 1.5);
+      cx.fillStyle = '#3b2027'; cx.fillRect(x - 2, by2 - 1, 5, 10); cx.fillStyle = '#ffd23f'; cx.fillRect(x - 1, by2, 3, 5); cx.fillRect(x - 1, by2 + 6, 3, 2);
+    }
   }
   function drawCamp(t, list) {
     var N = CAMP_N;
@@ -1317,6 +1739,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     cx.font = '8px "Press Start 2P", monospace'; cx.textAlign = 'center';
     fx.forEach(function (e) {
       var k = e.t / 900;
+      if (e.chip) { cx.fillStyle = e.chip; cx.fillRect(Math.round(e.x), Math.round(e.y), 2, 2); return; }
       if (e.crop) { var ei = info(e.crop); cx.globalAlpha = 1 - k; cx.drawImage(IMG.crops, ei.col * 16, ei.row * 16, 16, 16, e.x, e.y - 18 * k - 6, 16, 16); }
       else if (e.txt) { cx.globalAlpha = 1 - k; cx.fillStyle = '#000'; cx.fillText(e.txt, e.x + 1, e.y - 14 * k + 1); cx.fillStyle = e.col; cx.fillText(e.txt, e.x, e.y - 14 * k); }
       cx.globalAlpha = 1;
@@ -1357,7 +1780,8 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   function frame(t) {
     var dt = Math.min(50, last ? t - last : 16); last = t;
     step(dt); grow();
-    fx.forEach(function (e) { e.t += dt; }); fx = fx.filter(function (e) { return e.t < 900; });
+    fx.forEach(function (e) { e.t += dt; if (e.chip) { e.x += e.vx * dt / 16; e.y += e.vy * dt / 16; e.vy += 0.25 * dt / 16; } });
+    fx = fx.filter(function (e) { return e.t < (e.chip ? 450 : 900); });
     draw(t); prompt();
     requestAnimationFrame(frame);
   }
@@ -1376,7 +1800,12 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     put: function (tx, ty, dir, scene) { if (scene && scene !== st.scene) { st.scene = scene; buildGround(); } st.x = tx * T + 8; st.y = ty * T + 10; st.dir = dir; keys = {}; hud(); bar(); },
     target: target, act: act, here: function () { var w = whatHere(); return w && w.label; },
     skip: function (ms) { clock += ms; },
-    anim: function () { return !!anim; }, fading: function () { return !!fade; }
+    anim: function () { return !!anim; }, fading: function () { return !!fade; },
+    jobs: function () { return JOBS; },
+    skipTutorial: function () {                                // a farm that is already fixed up (for tests of the other features)
+      JOBS.forEach(function (j) { st.fix[j.id] = JOB[j.k].hits; }); st.tut = TUT.DONE; save(); buildGround(); hud(); bar();
+      Array.prototype.forEach.call(document.querySelectorAll('.panel-bg'), function (b) { b.remove(); });
+    }
   };
 })();
 </script>
