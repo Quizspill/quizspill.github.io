@@ -105,7 +105,8 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
 
   /* ---- images ---- */
   var IMG = {}, toLoad = ['player', 'player-actions', 'grass', 'farmland', 'path', 'water', 'house', 'oak', 'decor', 'crops',
-                          'interior', 'fences', 'maple', 'chest', 'bridge'];
+                          'interior', 'fences', 'maple', 'chest', 'bridge', 'oak-small', 'mw-objects', 'mm-natures', 'mm-props',
+                          'mm-props2', 'mm-plant1', 'mm-plant2', 'mm-plant3', 'mm-plant4', 'mm-lily', 'mm-lilies', 'mm-branches'];
   var loaded = 0;
   toLoad.forEach(function (n) {
     var im = new Image(); im.onload = function () { if (++loaded === toLoad.length) ready(); }; im.src = 'farm/' + n + '.png'; IMG[n] = im;
@@ -120,54 +121,134 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   var FIELD = { x: 11, y: 5, w: 9, h: 7 };                      // the only place you can till
   var FENCE = { x: 10, y: 4, w: 11, h: 9 };                     // a fence around the field...
   var GATE = { x: 15, y: 12 };                                  // ...with a gap at the bottom
-  var PONDS = [{ x: 22, y: 4, w: 6, h: 5 }, { x: 23, y: 9, w: 4, h: 2 }];
+  var POND = { cx: 25.2, cy: 7, rx: 3.4, ry: 3.6 };              // a round pond (tiles whose middle is inside a wobbly ellipse)
   var DOCK = { x: 24, y: 9, w: 2, h: 2 };                       // a wooden dock you can stand on, over the water
   var STAND = { x: 7, y: 10, w: 3, h: 3 };                      // the market stand (buy seeds, sell crops)
-  var PATHS = [{ x: 5, y: 10, w: 2, h: 5 }, { x: 5, y: 13, w: 18, h: 2 }];
-  function isPath(x, y) { return PATHS.some(function (r) { return inRect(r, x, y); }); }
-  function isWater(x, y) { return PONDS.some(function (r) { return inRect(r, x, y); }); }
+  // the road: a smooth curve through these points (in tiles), from the front door past the stand and the gate to the dock
+  var ROAD = [[5.5, 9.8], [5.6, 11.6], [6.6, 13.5], [9.2, 14.2], [12, 13.7], [15.5, 13.3], [18.5, 14.1], [21, 13.4], [23, 12.2], [24.9, 11.2]];
+  var PW = MW * T, PH = MH * T, ROAD_D = new Float32Array(PW * PH).fill(99);   // per pixel: how far inside (<0) or outside the road edge
+  (function road() {
+    function cr(p0, p1, p2, p3, u) {                            // Catmull-Rom spline
+      return 0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (3 * p1 - p0 - 3 * p2 + p3) * u * u * u);
+    }
+    for (var i = 0; i < ROAD.length - 1; i++) {
+      var a = ROAD[Math.max(0, i - 1)], b = ROAD[i], c = ROAD[i + 1], d = ROAD[Math.min(ROAD.length - 1, i + 2)];
+      for (var u = 0; u < 1; u += 0.04) {
+        var cxp = cr(a[0], b[0], c[0], d[0], u) * T, cyp = cr(a[1], b[1], c[1], d[1], u) * T;
+        var k = i + u, w = 9.5 + Math.sin(k * 2.3) * 1.5 + Math.sin(k * 5.1) * 1 - (i === ROAD.length - 2 ? u * 2 : 0);
+        for (var yy = Math.floor(cyp - w - 3); yy <= cyp + w + 3; yy++) for (var xx = Math.floor(cxp - w - 3); xx <= cxp + w + 3; xx++) {
+          if (xx < 0 || yy < 0 || xx >= PW || yy >= PH) continue;
+          var dd = Math.sqrt((xx + 0.5 - cxp) * (xx + 0.5 - cxp) + (yy + 0.5 - cyp) * (yy + 0.5 - cyp)) - w;
+          if (dd < ROAD_D[yy * PW + xx]) ROAD_D[yy * PW + xx] = dd;
+        }
+      }
+    }
+  })();
+  function roadAt(px, py) { return px < 0 || py < 0 || px >= PW || py >= PH ? 99 : ROAD_D[(py | 0) * PW + (px | 0)]; }
+  function isPath(x, y) {                                       // a tile the road covers or touches (nothing grows there)
+    return roadAt(x * T + 8, y * T + 8) < 6;
+  }
+  function pondDist(px, py) {                                   // < 1 inside the pond; px, py in tiles
+    var dx = (px - POND.cx) / POND.rx, dy = (py - POND.cy) / POND.ry;
+    return Math.sqrt(dx * dx + dy * dy) / (1 + 0.07 * Math.sin(Math.atan2(dy, dx) * 3 + 1));
+  }
+  function isWater(x, y) { return x >= 0 && y >= 0 && x < MW && y < MH && pondDist(x + 0.5, y + 0.5) < 1; }
+  function isShore(x, y) { return !isWater(x, y) && (isWater(x - 1, y) || isWater(x + 1, y) || isWater(x, y - 1) || isWater(x, y + 1) ||
+    isWater(x - 1, y - 1) || isWater(x + 1, y - 1) || isWater(x - 1, y + 1) || isWater(x + 1, y + 1)); }
+  function isSand(x, y) {                                       // the sandy south shore of the pond
+    return !isWater(x, y) && !isPath(x, y) && pondDist(x + 0.5, y + 0.5) < 1.35 && y + 0.5 > POND.cy + 1.5;
+  }
   function inField(x, y) { return inRect(FIELD, x, y); }
   function isFence(x, y) {
     if (x === GATE.x && y === GATE.y) return false;
     return inRect(FENCE, x, y) && !inRect({ x: FENCE.x + 1, y: FENCE.y + 1, w: FENCE.w - 2, h: FENCE.h - 2 }, x, y);
   }
   function inStand(x, y) { return x >= STAND.x && x < STAND.x + 3 && y >= STAND.y + 1 && y < STAND.y + 3; }
-  var TREES = [];                                               // {x, y, k}: the trunk tile; k = 'oak' or 'maple'
+  // trees and bushes: k picks the sprite (see TREE_ART); ax/ay = where the trunk base sits inside the sprite
+  var TREE_ART = {
+    oak:     { im: 'oak',        s: [0, 0, 64, 80],    ax: 32, ay: 76 },
+    oakGold: { im: 'oakGold',    s: [0, 0, 64, 80],    ax: 32, ay: 76 },
+    oakRed:  { im: 'oakRed',     s: [0, 0, 64, 80],    ax: 32, ay: 76 },
+    oakDeep: { im: 'oakDeep',    s: [0, 0, 64, 80],    ax: 32, ay: 76 },
+    wood:    { im: 'mw-objects', s: [0, 0, 45, 64],    ax: 22, ay: 58 },
+    bush:    { im: 'mw-objects', s: [46, 0, 32, 32],   ax: 16, ay: 28 },
+    tall:    { im: 'mw-objects', s: [79, 0, 23, 42],   ax: 11, ay: 39 },
+    maple:   { im: 'maple',      s: [70, 13, 22, 33],  ax: 11, ay: 34 },
+    mapleB:  { im: 'maple',      s: [96, 1, 32, 46],   ax: 16, ay: 45 },
+    small1:  { im: 'oak-small',  s: [37, 3, 23, 34],   ax: 11, ay: 32 },
+    small2:  { im: 'oak-small',  s: [69, 3, 23, 26],   ax: 11, ay: 24 },
+    shrubs:  { im: 'mm-natures', s: [115, 2, 43, 37],  ax: 21, ay: 34 }
+  };
+  var TREES = [];                                               // {x, y, k}: the trunk tile
   (function trees() {
-    for (var x = 1; x < MW; x += 3) { TREES.push({ x: x, y: 1, k: 'oak' }); TREES.push({ x: x + 1, y: MH - 1, k: 'oak' }); }
-    for (var y = 4; y < MH - 1; y += 3) { TREES.push({ x: 0, y: y, k: 'oak' }); TREES.push({ x: MW - 1, y: y + 1, k: 'oak' }); }
-    [[9, 2], [17, 16], [3, 16], [14, 17], [27, 14]].forEach(function (t) { TREES.push({ x: t[0], y: t[1], k: 'oak' }); });
-    [[2, 12], [12, 2], [19, 2], [8, 17], [20, 16], [25, 17], [27, 11], [11, 15], [1, 9]].forEach(function (t) { TREES.push({ x: t[0], y: t[1], k: 'maple' }); });
+    var RING = ['oak', 'wood', 'oak', 'oakGold', 'oakDeep', 'oak', 'wood', 'oakRed', 'oakDeep'];
+    function ring(x, y) { TREES.push({ x: x, y: y, k: RING[Math.floor(hash(x * 3 + 1, y * 5 + 2) * RING.length)] }); }
+    for (var x = 1; x < MW; x += 3) { ring(x, 1); ring(x + 1, MH - 1); }
+    for (var y = 4; y < MH - 1; y += 3) { ring(0, y); ring(MW - 1, y + 1); }
+    [[9, 2, 'oakGold'], [17, 16, 'wood'], [3, 16, 'oakRed'], [14, 17, 'oak'], [27, 14, 'wood'],
+     [2, 12, 'maple'], [12, 2, 'mapleB'], [19, 2, 'small1'], [8, 17, 'mapleB'], [20, 16, 'small2'], [25, 17, 'maple'],
+     [27, 11, 'small1'], [11, 15, 'mapleB'], [1, 9, 'small2'],
+     [22, 16, 'bush'], [9, 16, 'tall'], [1, 14, 'bush'], [5, 17, 'shrubs']
+    ].forEach(function (t) { TREES.push({ x: t[0], y: t[1], k: t[2] }); });
   })();
+  // things next to the market stand (they block the tile they stand on)
+  var PROPS = [
+    { x: 3, y: 11, im: 'mm-props', s: [35, 115, 10, 13] },     // a sack of seeds
+    { x: 4, y: 11, im: 'mm-props', s: [65, 130, 14, 14] },     // a barrel
+    { x: 3, y: 12, im: 'mm-props', s: [1, 52, 14, 12] },       // a crate of tomatoes
+    { x: 4, y: 12, im: 'mm-props', s: [65, 52, 14, 12] },      // a crate of potatoes
+    { x: 7, y: 15, im: 'mm-props', s: [19, 179, 10, 13] }      // a sign by the road
+  ];
+  function propAt(x, y) { return PROPS.some(function (p) { return p.x === x && p.y === y; }); }
   function treeAt(x, y) { return TREES.some(function (t) { return t.x === x && t.y === y; }); }
   function houseAt(x, y) { return x >= HOUSE.x && x < HOUSE.x + 6 && y >= HOUSE.y + 3 && y < HOUSE.y + 8; }
   function farmBlocked(x, y) {
     if (x < 0 || y < 0 || x >= MW || y >= MH) return true;
     if (inRect(DOCK, x, y)) return false;
-    return isWater(x, y) || houseAt(x, y) || inStand(x, y) || isFence(x, y) || treeAt(x, y);
+    return isWater(x, y) || houseAt(x, y) || inStand(x, y) || isFence(x, y) || treeAt(x, y) || propAt(x, y);
   }
   // open grass, where nature can grow
   function openGrass(x, y) {
-    return !farmBlocked(x, y) && !inRect(FENCE, x, y) && !isPath(x, y) && !inRect(DOCK, x, y) &&
+    return !farmBlocked(x, y) && !inRect(FENCE, x, y) && !isPath(x, y) && !inRect(DOCK, x, y) && !isSand(x, y) &&
       !(x >= HOUSE.x - 1 && x < HOUSE.x + 7 && y >= HOUSE.y && y < HOUSE.y + 9) &&
       !(x >= STAND.x - 1 && x <= STAND.x + 3 && y >= STAND.y - 1 && y <= STAND.y + 3);
   }
   function nearWater(x, y) { return isWater(x - 1, y) || isWater(x + 1, y) || isWater(x, y - 1) || isWater(x, y + 1); }
   function underCanopy(x, y) { return TREES.some(function (t) { return Math.abs(t.x - x) < 2 && t.y >= y && t.y - y < 4; }); }
-  // nature: flowers and stones from decor.png, saplings and stumps from maple.png, reeds by the pond, grass tufts
-  var DECOR = [], REEDS = [], TUFTS = [], LILIES = [];
+  // nature: flowers and stones from decor.png, animated flowers, stumps, logs, mushrooms and rocks,
+  // reeds by the pond, grass tufts, and lily pads, a branch and an old stump in the water
+  var DECOR = [], REEDS = [], TUFTS = [], LILIES = [], SHRUBS = [];
   var FLOWERS = [[0, 16], [16, 16], [32, 16], [0, 128], [16, 128], [32, 128], [48, 128], [0, 144], [16, 144], [32, 144]];
   var THINGS = [[16, 32], [32, 32], [32, 112]];                 // stones and a mushroom
+  var BLOOMS = [['mm-plant1', 4], ['mm-plant2', 3], ['mm-plant3', 2], ['mm-plant4', 2], ['mm-plant2', 3], ['mm-plant4', 2]];  // [sheet, frames]
+  var BITS = [                                                  // [sheet, sx, sy, w, h]
+    ['mm-natures', 0, 1, 16, 15], ['mm-natures', 19, 0, 11, 16], ['mm-natures', 32, 0, 16, 16], ['mm-natures', 50, 2, 14, 11],
+    ['mm-natures', 66, 2, 13, 12], ['mm-natures', 1, 18, 14, 12], ['mm-natures', 49, 33, 15, 12], ['mm-natures', 144, 52, 14, 12],
+    ['mm-natures', 113, 49, 28, 14], ['mw-objects', 145, 0, 15, 15], ['mw-objects', 103, 0, 26, 18], ['mm-natures', 32, 0, 16, 16]
+  ];
+  var WATER_BRANCH = { x: 23, y: 8 }, ROCKS_IN_WATER = [];
   for (var dy = 2; dy < MH - 1; dy++) for (var dx = 1; dx < MW - 1; dx++) {
     var h1 = hash(dx, dy), h2 = hash(dy * 7 + 3, dx * 5 + 1);
-    if (isWater(dx, dy) && !inRect(DOCK, dx, dy) && !nearWater2(dx, dy) && h1 < 0.3) LILIES.push({ x: dx, y: dy, o: Math.floor(h2 * 6) });
+    if (isWater(dx, dy) && !inRect(DOCK, dx, dy) && !nearDock(dx, dy)) {
+      if (nearWater2(dx, dy)) { var pd = pondDist(dx + 0.5, dy + 0.5); if (h1 < 0.4 && pd < 0.86 && dy < POND.cy + 2) ROCKS_IN_WATER.push({ x: dx, y: dy, o: Math.floor(h2 * 3) }); }
+      else if (h1 < 0.45 && !(dx === WATER_BRANCH.x && dy === WATER_BRANCH.y)) LILIES.push({ x: dx, y: dy, o: Math.floor(h2 * 6) });
+    }
+    if (inField(dx, dy)) { if (h1 < 0.55) TUFTS.push({ x: dx, y: dy, o: Math.floor(h2 * 9), n: 2 + Math.floor(h2 * 3), fl: h2 < 0.3 ? Math.floor(h2 * 30) % 4 : -1, field: true }); continue; }
     if (!openGrass(dx, dy) || underCanopy(dx, dy)) continue;
-    if (nearWater(dx, dy) && h1 < 0.75) { REEDS.push({ x: dx, y: dy, o: Math.floor(h2 * 8) }); continue; }
-    if (h1 < 0.11) DECOR.push({ x: dx, y: dy, k: FLOWERS[Math.floor(h2 * FLOWERS.length)], sway: true });
-    else if (h1 < 0.14) DECOR.push({ x: dx, y: dy, k: THINGS[Math.floor(h2 * THINGS.length)] });
-    else if (h1 < 0.15) DECOR.push({ x: dx, y: dy, maple: h2 < 0.5 ? [40, 32, 14, 16] : [136, 32, 16, 16] });   // a sapling or a stump
-    else if (h1 < 0.36) TUFTS.push({ x: dx, y: dy, o: Math.floor(h2 * 9), n: 2 + Math.floor(h2 * 3) });
+    if (isShore(dx, dy)) {                                      // reeds grow in clumps; bushes and rocks in between
+      if (hash(dx >> 1, (dy >> 1) + 50) < 0.6) REEDS.push({ x: dx, y: dy, o: Math.floor(h2 * 8), k: Math.floor(hash(dx * 5, dy * 3 + 9) * 5) })   // one of the 5 REED_KINDS;
+      else if (h1 < 0.5) DECOR.push({ x: dx, y: dy, bit: h2 < 0.6 ? ['mm-natures', 32, 0, 16, 16] : ['mm-natures', 49, 33, 15, 12] });
+      continue;
+    }
+    if (h1 < 0.09) DECOR.push({ x: dx, y: dy, bloom: BLOOMS[Math.floor(h2 * BLOOMS.length)], o: Math.floor(h2 * 40) });
+    else if (h1 < 0.18) DECOR.push({ x: dx, y: dy, k: FLOWERS[Math.floor(h2 * FLOWERS.length)], sway: true });
+    else if (h1 < 0.20) DECOR.push({ x: dx, y: dy, k: THINGS[Math.floor(h2 * THINGS.length)] });
+    else if (h1 < 0.24) DECOR.push({ x: dx, y: dy, bit: BITS[Math.floor(h2 * BITS.length)] });
+    else if (h1 < 0.29) SHRUBS.push({ x: dx, y: dy, k: Math.floor(h2 * 4), o: Math.floor(h2 * 50) });                // a small bush
+    else if (h1 < 0.30) DECOR.push({ x: dx, y: dy, maple: h2 < 0.5 ? [40, 32, 14, 16] : [136, 32, 16, 16] });   // a sapling or a stump
+    else if (h1 < 0.62) TUFTS.push({ x: dx, y: dy, o: Math.floor(h2 * 9), n: 2 + Math.floor(h2 * 3), fl: h2 < 0.45 ? Math.floor(h2 * 20) % 4 : -1 });
   }
+  function nearDock(x, y) { return x >= DOCK.x - 1 && x <= DOCK.x + DOCK.w && y >= DOCK.y - 1; }
   function nearWater2(x, y) { return !isWater(x - 1, y) || !isWater(x + 1, y) || !isWater(x, y - 1) || !isWater(x, y + 1); }
 
   /* ================= the house inside ================= */
@@ -474,8 +555,6 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     }
     ground.width = MW * T; ground.height = MH * T; gx.imageSmoothingEnabled = false;
     for (var gy = 0; gy < MH; gy++) for (var gxx = 0; gxx < MW; gxx++) {
-      if (isWater(gxx, gy)) { autotile(gx, IMG.water, gxx, gy, isWater, true); continue; }
-      if (isPath(gxx, gy)) { autotile(gx, IMG.path, gxx, gy, isPath, true); continue; }
       gx.drawImage(IMG.grass, gxx * T, gy * T);
       for (var k = 0; k < 4; k++) {                           // a little texture so the grass isn't flat
         var hx = hash(gxx * 4 + k, gy * 3 + k * 7), hy = hash(gy * 5 + k, gxx * 2 + k * 3);
@@ -483,8 +562,89 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
         gx.fillRect(gxx * T + Math.floor(hx * 14), gy * T + Math.floor(hy * 14), k % 2 ? 2 : 1, 1);
       }
     }
+    paintRoadAndPond();
     // the dock over the pond
     gx.drawImage(IMG.bridge, 58, 21, 28, 38, DOCK.x * T + 2, DOCK.y * T - 4, 28, 38);
+  }
+  // the road and the pond are painted pixel by pixel, so they have smooth round edges instead of tile steps
+  function sheetPixels(im, sx, sy) {                          // the 16x16 tile at (sx, sy) of an image, as RGBA bytes
+    var c = document.createElement('canvas'); c.width = 16; c.height = 16; var g = c.getContext('2d');
+    g.drawImage(im, sx, sy, 16, 16, 0, 0, 16, 16); return g.getImageData(0, 0, 16, 16).data;
+  }
+  function paintRoadAndPond() {
+    var dirt = sheetPixels(IMG.path, 16, 16), wat = sheetPixels(IMG.water, 16, 16);
+    var d = gx.getImageData(0, 0, PW, PH), px = d.data, R = Math.min(POND.rx, POND.ry) * T;
+    function put(i, r, g, b) { px[i] = r; px[i + 1] = g; px[i + 2] = b; px[i + 3] = 255; }
+    for (var y = 0; y < PH; y++) for (var x = 0; x < PW; x++) {
+      var i = (y * PW + x) * 4, n = hash(x * 7 + 3, y * 13 + 1), t = ((y & 15) * 16 + (x & 15)) * 4;
+      var e = (pondDist((x + 0.5) / T, (y + 0.5) / T) - 1) * R;            // pixels outside (+) or inside (-) the pond edge
+      if (e < 0) {                                              // water: deeper and darker in the middle, light rim at the edge
+        var depth = -e / R + (n - 0.5) * 0.05, band = depth > 0.62 ? 3 : depth > 0.42 ? 2 : depth > 0.2 ? 1 : 0;
+        var r = wat[t], g = wat[t + 1], b = wat[t + 2];
+        if (e > -2) { put(i, 196, 236, 255); continue; }        // foam line
+        if (e > -5) { r += 30; g += 26; b = Math.min(255, b + 10); }
+        put(i, r * (1 - band * 0.13), g * (1 - band * 0.09), b * (1 - band * 0.03));
+        continue;
+      }
+      // sand on the south shore: solid near the water, then thinning out into the grass (and at both ends)
+      var along = Math.max(0, Math.min(1, ((y + 0.5) / T - POND.cy - 0.2) / 1.6));
+      var sand = Math.max(0, Math.min(1, (20 + Math.sin(x / 9) * 3 - e) / 14)) * along;
+      if (e < 2) { if (sand > 0.5) put(i, 178, 150, 104); else put(i, 38, 62, 44); continue; }   // wet sand, or a dark grass bank
+      if (sand > 0 && n * 0.55 + vnoise(x, y, 4, 6) * 0.45 < sand) {
+        var sr = 236, sg = 208, sb = 150;
+        if (e < 6) { sr -= 22; sg -= 22; sb -= 18; }             // damp sand right by the water
+        if (n < 0.08) { sr -= 40; sg -= 40; sb -= 30; } else if (n > 0.93) { sr += 12; sg += 14; sb += 14; }
+        if (sand < 0.6) { var m = 0.35 + sand * 0.6; sr = px[i] + (sr - px[i]) * m; sg = px[i + 1] + (sg - px[i + 1]) * m; sb = px[i + 2] + (sb - px[i + 2]) * m; }
+        put(i, sr, sg, sb); continue;
+      }
+      // the road: trampled dirt with ragged edges that fade into the grass, packed ruts, and grass growing back in places
+      var rd = roadAt(x, y) + (vnoise(x, y, 6, 1) - 0.5) * 7 + (vnoise(x, y, 2.5, 2) - 0.5) * 3;
+      if (rd < 4) {
+        if (rd > 0 && n > (4 - rd) / 9) continue;               // loose specks of dirt in the grass
+        if (rd > -3 && n < 0.25) continue;                     // grass tufts along the edge
+        var regrow = vnoise(x, y, 7, 3);
+        if (rd < -3 && regrow > 0.72 && n < (regrow - 0.72) * 6) continue;   // grass coming back through the middle
+        var r2 = dirt[t] * 0.92, g2 = dirt[t + 1] * 0.88, b2 = dirt[t + 2] * 0.85;
+        var mud = vnoise(x, y, 9, 4);                          // damp, darker patches
+        if (mud > 0.62) { r2 -= 26; g2 -= 24; b2 -= 18; }
+        if (rd > -2.5) { r2 -= 20; g2 -= 16; b2 -= 14; }         // the edges are darker where it meets the grass
+        else if (Math.abs(rd + 5.5) < 1.1 && n < 0.6) { r2 -= 14; g2 -= 13; b2 -= 10; }   // worn ruts
+        if (n > 0.97) { r2 += 18; g2 += 16; b2 += 12; }
+        put(i, r2, g2, b2);
+      }
+    }
+    // pebbles, cracks and grass spilling over the road edge
+    for (var k = 0; k < 900; k++) {
+      var qx = Math.floor(hash(k, 911) * PW), qy = Math.floor(hash(k, 377) * PH), rq = roadAt(qx, qy), j;
+      if (rq > -1 && rq < 4 && hash(k, 5) < 0.7) {             // a grass blade or a tiny flower at the edge
+        var tall = 2 + Math.floor(hash(k, 6) * 3);
+        for (j = 0; j < tall; j++) { var ij = ((qy - j) * PW + qx) * 4; if (qy - j > 0) put(ij, j === tall - 1 ? 124 : 52, j === tall - 1 ? 196 : 112, j === tall - 1 ? 88 : 44); }
+        if (hash(k, 8) < 0.12) { var fi = ((qy - tall) * PW + qx) * 4; put(fi, 255, 238, 140); put(fi - 4, 255, 255, 255); put(fi + 4, 255, 255, 255); }
+      } else if (rq < -3) {
+        var pk = hash(k, 21);
+        if (pk < 0.2) {                                        // a pebble with a highlight and a shadow
+          var c0 = pk < 0.2 ? [150, 140, 132] : [176, 160, 140];
+          put((qy * PW + qx) * 4, c0[0], c0[1], c0[2]); put((qy * PW + qx + 1) * 4, c0[0] - 30, c0[1] - 30, c0[2] - 30);
+          put(((qy - 1) * PW + qx) * 4, c0[0] + 40, c0[1] + 40, c0[2] + 40); put(((qy + 1) * PW + qx) * 4, 110, 76, 52);
+        } else if (pk < 0.6) {                                  // a small crack
+          for (j = 0; j < 4; j++) put(((qy + (j >> 1)) * PW + qx + j) * 4, 132, 92, 64);
+        }
+      }
+    }
+    for (var f = 0; f < 70; f++) {                             // footprints pressed into the dirt
+      var fx1 = Math.floor(hash(f, 41) * PW), fy1 = Math.floor(hash(f, 43) * PH);
+      if (roadAt(fx1, fy1) > -4 || roadAt(fx1 + 4, fy1 + 3) > -4) continue;
+      [[0, 0], [4, 3]].forEach(function (o) {
+        for (var yy = 0; yy < 3; yy++) for (var xx = 0; xx < 2; xx++) put(((fy1 + o[1] + yy) * PW + fx1 + o[0] + xx) * 4, 128, 88, 60);
+      });
+    }
+    gx.putImageData(d, 0, 0);
+  }
+  function vnoise(x, y, sc, seed) {                           // smooth value noise, 0..1
+    var gx0 = Math.floor(x / sc), gy0 = Math.floor(y / sc), fx = x / sc - gx0, fy = y / sc - gy0;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    var a = hash(gx0 + seed * 1000, gy0), b = hash(gx0 + 1 + seed * 1000, gy0), c = hash(gx0 + seed * 1000, gy0 + 1), e = hash(gx0 + 1 + seed * 1000, gy0 + 1);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + e) * fx * fy;
   }
   function fencePiece(x, y) {                                 // which 16x16 piece of fences.png fits this fence tile
     var U = isFence(x, y - 1), D = isFence(x, y + 1), L = isFence(x - 1, y), R = isFence(x + 1, y);
@@ -493,28 +653,34 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     if (!col) return [0, row - 1];
     return [col, row];
   }
-  // stand: a hand-drawn market stall in the same style (dark outline, striped awning, produce on the counter)
-  var stand = null;
-  function makeStand() {
-    var c = document.createElement('canvas'); c.width = 48; c.height = 52; var g = c.getContext('2d');
-    var O = '#3b2027', WD = '#b56d3c', WL = '#d68d52', WK = '#8a4b2a';
-    function r(x, y, w, h, col) { g.fillStyle = col; g.fillRect(x, y, w, h); }
-    r(4, 50, 40, 2, 'rgba(0,0,0,.25)');
-    [4, 40].forEach(function (px) { r(px, 10, 4, 30, O); r(px + 1, 10, 2, 30, WK); });
-    r(1, 30, 46, 21, O); r(2, 31, 44, 19, WD); r(2, 31, 44, 3, WL);
-    [37, 43].forEach(function (py) { r(2, py, 44, 1, WK); });
-    [12, 24, 36].forEach(function (px) { r(px, 34, 1, 16, WK); });
-    r(0, 0, 48, 4, O); r(1, 1, 46, 2, WK);
-    for (var i = 0; i < 8; i++) {
-      var col = i % 2 ? '#f3e3c3' : '#d8483c', x0 = i * 6;
-      r(x0, 4, 6, 10, col); r(x0 + 1, 14, 4, 2, col); r(x0 + 2, 16, 2, 1, col);
-      r(x0, 14, 1, 2, O); r(x0 + 5, 14, 1, 2, O); r(x0 + 1, 16, 1, 1, O); r(x0 + 4, 16, 1, 1, O); r(x0 + 2, 17, 2, 1, O);
+  // tinted copies of the oak so the trees around the farm aren't all the same colour
+  function tintOak(fn) {
+    var c = document.createElement('canvas'); c.width = 64; c.height = 80; var g = c.getContext('2d');
+    g.drawImage(IMG.oak, 0, 0); var d = g.getImageData(0, 0, 64, 80), p = d.data;
+    for (var i = 0; i < p.length; i += 4) {
+      if (!p[i + 3] || p[i + 1] <= p[i] || p[i + 1] <= p[i + 2]) continue;    // only the green leaves
+      var o = fn(p[i], p[i + 1], p[i + 2]); p[i] = o[0]; p[i + 1] = o[1]; p[i + 2] = o[2];
     }
-    r(0, 3, 1, 12, O); r(47, 3, 1, 12, O); r(1, 4, 46, 1, 'rgba(255,255,255,.25)');
-    [['straw', 4], ['potato', 16], ['onion', 28], ['leek', 33]].forEach(function (p, i) {
-      g.drawImage(IMG.crops, CROPS[p[0]].item * 16, CROPS[p[0]].row * 16, 16, 16, p[1] + (i === 3 ? 6 : 0), 18 - (i === 3 ? 2 : 0), 16, 16);
+    g.putImageData(d, 0, 0); return c;
+  }
+  var SHRUB_ART = [];                                         // the small Magic Market bush in four colours
+  function makeShrubs() {
+    [null, [0.6, 1.05, 0.55], [1.15, 0.9, 0.5], [0.8, 0.95, 1.1]].forEach(function (m) {
+      var c = document.createElement('canvas'); c.width = 16; c.height = 16; var g = c.getContext('2d');
+      g.drawImage(IMG['mm-natures'], 32, 0, 16, 16, 0, 0, 16, 16);
+      if (m) {
+        var d = g.getImageData(0, 0, 16, 16), p = d.data;
+        for (var i = 0; i < p.length; i += 4) if (p[i + 3] && p[i + 1] > 60) { p[i] = Math.min(255, p[i] * m[0]); p[i + 1] = Math.min(255, p[i + 1] * m[1]); p[i + 2] = Math.min(255, p[i + 2] * m[2]); }
+        g.putImageData(d, 0, 0);
+      }
+      SHRUB_ART.push(c);
     });
-    return c;
+  }
+  function makeTints() {
+    makeShrubs();
+    IMG.oakGold = tintOak(function (r, g, b) { return [Math.min(255, g * 1.05 + 20), g * 0.82, b * 0.45]; });
+    IMG.oakRed = tintOak(function (r, g, b) { return [Math.min(255, g * 1.1 + 10), g * 0.5, b * 0.4]; });
+    IMG.oakDeep = tintOak(function (r, g, b) { return [r * 0.55, g * 0.78, Math.min(255, b * 0.9 + 18)]; });
   }
   var tilledAt = function (x, y) { return !!plotAt(x, y); };
   function drawCrop(p, x, y, t) {
@@ -528,13 +694,30 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     }
   }
   function sway(t, x, y, speed) { return Math.sin(t / (speed || 900) + x * 1.7 + y * 0.9) > 0.35 ? 1 : 0; }
+  // cattails: the same drawing in a few variants (clump size, height, head size, leaves, colour) so the shore isn't uniform
+  var REED_KINDS = [
+    { n: 4, h: [9, 6],  head: 4, every: 2, stalk: '#24502a', head1: '#6a3d22', head2: '#8f5a33', leaf: '#4f9a3c' },   // the original
+    { n: 5, h: [5, 4],  head: 3, every: 2, stalk: '#2c5a2c', head1: '#6a3d22', head2: '#8f5a33', leaf: '#5fae46' },   // short and bushy
+    { n: 3, h: [13, 5], head: 5, every: 1, stalk: '#1f4a26', head1: '#5a321c', head2: '#7f4c2a', leaf: '#3f8a36' },   // tall
+    { n: 4, h: [8, 5],  head: 4, every: 2, stalk: '#5f6a2a', head1: '#7a4a26', head2: '#a06a3a', leaf: '#8a9a3a' },   // dry, late summer
+    { n: 2, h: [10, 4], head: 4, every: 1, stalk: '#24502a', head1: '#6a3d22', head2: '#8f5a33', leaf: '#4f9a3c', blades: 3 }  // two heads, long leaves
+  ];
   function drawReeds(r, t) {
-    var bx = r.x * T, by = r.y * T + 14;
-    for (var i = 0; i < 3; i++) {
-      var sx = bx + 3 + ((r.o + i * 5) % 11), hgt = 7 + ((r.o + i * 3) % 5), s = sway(t, r.x + i, r.y, 700);
-      cx.fillStyle = '#24502a'; cx.fillRect(sx, by - hgt + 3, 1, hgt - 3); cx.fillRect(sx + s, by - hgt, 1, 3);
-      if (i !== 1) { cx.fillStyle = '#6a3d22'; cx.fillRect(sx + s - 1 + 1, by - hgt - 3, 2, 4); cx.fillStyle = '#8f5a33'; cx.fillRect(sx + s + 1, by - hgt - 2, 1, 2); }
-      else { cx.fillStyle = '#4f9a3c'; cx.fillRect(sx + 1, by - hgt + 4, 2, 1); }
+    var K = REED_KINDS[r.k || 0], bx = r.x * T, by = r.y * T + 14;
+    for (var i = 0; i < K.n; i++) {
+      var sx = bx + 2 + ((r.o + i * 4) % 12), hgt = K.h[0] + ((r.o + i * 3) % K.h[1]), s = sway(t, r.x + i, r.y, 700);
+      var lean = (r.o + i) % 3 === 0 ? -1 : 0;
+      cx.fillStyle = K.stalk; cx.fillRect(sx, by - hgt + 3, 1, hgt - 3); cx.fillRect(sx + s + lean, by - hgt, 1, 3);
+      if (i % K.every === 0) {
+        cx.fillStyle = K.head1; cx.fillRect(sx + s + lean, by - hgt - K.head + 1, 2, K.head);
+        cx.fillStyle = K.head2; cx.fillRect(sx + s + lean + 1, by - hgt - K.head + 2, 1, K.head - 2);
+        cx.fillStyle = K.stalk; cx.fillRect(sx + s + lean, by - hgt - K.head - 1, 1, 2);       // the thin tip above the head
+      } else { cx.fillStyle = K.leaf; cx.fillRect(sx + 1, by - hgt + 4, 2, 1); }
+    }
+    for (var j = 0; j < (K.blades || 0); j++) {                 // long curved leaves
+      var lx = bx + 3 + ((r.o + j * 5) % 10), dir = j % 2 ? 1 : -1, sw = sway(t, r.x + j, r.y + 3, 800);
+      cx.fillStyle = K.leaf;
+      for (var q = 0; q < 6; q++) cx.fillRect(lx + Math.floor(q * q / 9) * dir + (q > 3 ? sw : 0), by - q * 1.5 - 1, 1, 2);
     }
   }
   function drawTuft(u, t) {
@@ -544,29 +727,72 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
       cx.fillStyle = '#2f6a2a'; cx.fillRect(px, by - hgt + 1, 1, hgt);
       cx.fillStyle = '#7cc95a'; cx.fillRect(px + s, by - hgt, 1, 2);
     }
-  }
-  var LILY = ['..ggg..', '.gGGGg.', 'gGGG.Gg', 'gGGGGGg', '.gGGGg.', '..ggg..'];
-  function drawLily(l, t) {
-    var bx = l.x * T + 3 + (l.o % 5), by = l.y * T + 4 + (l.o % 4) + (Math.sin(t / 1300 + l.o) > 0.5 ? 1 : 0);
-    for (var yy = 0; yy < LILY.length; yy++) for (var xx = 0; xx < 7; xx++) {
-      var ch = LILY[yy][xx]; if (ch === '.') continue;
-      cx.fillStyle = ch === 'g' ? '#1f5a2a' : '#4fae48'; cx.fillRect(bx + xx, by + yy, 1, 1);
-    }
-    if (l.o % 3 === 0) { cx.fillStyle = '#ffd6e8'; cx.fillRect(bx + 3, by + 2, 2, 2); cx.fillStyle = '#ff8fb8'; cx.fillRect(bx + 3, by + 2, 1, 1); }
-  }
-  function drawWaterShine(t) {                                // small moving glints on the pond
-    PONDS.forEach(function (p) {
-      for (var y = p.y; y < p.y + p.h; y++) for (var x = p.x; x < p.x + p.w; x++) {
-        if (inRect(DOCK, x, y) || nearWater2(x, y)) continue;
-        for (var k = 0; k < 2; k++) {
-          var ph = hash(x * 3 + k, y * 7 - k) * 6.28, v = Math.sin(t / 700 + ph);
-          if (v < 0.2) continue;
-          var ox = Math.floor(hash(x + k * 9, y * 2) * 10) + 1, oy = Math.floor(hash(y + k * 4, x * 5) * 13) + 1;
-          cx.fillStyle = v > 0.75 ? 'rgba(255,255,255,.75)' : 'rgba(200,240,255,.45)';
-          cx.fillRect(x * T + ox, y * T + oy, v > 0.75 ? 4 : 3, 1);
-        }
+    if (u.fl >= 0) {                                          // tiny wildflowers in the grass
+      var FC = [['#ffffff', '#ffd94a'], ['#ffe066', '#e08a1e'], ['#c9a2ff', '#ffffff'], ['#ff9bc0', '#ffe9a0']][u.fl];
+      for (var f = 0; f < 3; f++) {
+        var fx0 = u.x * T + 2 + ((u.o * 3 + f * 5) % 12), fy0 = u.y * T + 3 + ((u.o + f * 4) % 10);
+        cx.fillStyle = '#2f6a2a'; cx.fillRect(fx0 + 1, fy0 + 2, 1, 2);
+        cx.fillStyle = FC[0]; cx.fillRect(fx0, fy0 + 1, 3, 1); cx.fillRect(fx0 + 1, fy0, 1, 3);
+        cx.fillStyle = FC[1]; cx.fillRect(fx0 + 1, fy0 + 1, 1, 1);
       }
-    });
+    }
+  }
+  function drawLily(l, t) {                                   // animated lily pads (Magic Market, recoloured green); some have a flower
+    var two = l.o % 3 === 0, n = two ? 3 : 4, f = Math.floor(t / 450 + l.o) % n, x = l.x * T + (l.o % 3) - 1, y = l.y * T + (l.o % 4) - 2;
+    cx.drawImage(IMG[two ? 'lilies' : 'lily'], f * 16, 0, 16, 16, x, y, 16, 16);
+    if (!two && l.o % 2 === 0) {
+      var fx0 = x + 7 - (f & 1), fy0 = y + 4 + (f >> 1);
+      cx.fillStyle = '#3b2027'; cx.fillRect(fx0 - 1, fy0, 5, 2); cx.fillRect(fx0, fy0 - 1, 3, 4);
+      cx.fillStyle = '#ffc9dd'; cx.fillRect(fx0, fy0, 3, 2); cx.fillRect(fx0 + 1, fy0 - 1, 1, 1);
+      cx.fillStyle = '#ffe27a'; cx.fillRect(fx0 + 1, fy0, 1, 1);
+    }
+  }
+  function greenLily(name) {
+    var im = IMG[name], c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+    var g = c.getContext('2d'); g.drawImage(im, 0, 0); var d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+    for (var i = 0; i < p.length; i += 4) if (p[i + 3] && p[i] > p[i + 2] + 20 && p[i + 1] > 90) { var v = p[i + 1]; p[i] = v * 0.42; p[i + 1] = v * 0.95 + 8; p[i + 2] = v * 0.45; }
+    g.putImageData(d, 0, 0); return c;
+  }
+  function drawRockInWater(r) {                               // a rock sitting in the shallows
+    var s = [[145, 0, 15, 15, 'mw-objects'], [1, 18, 14, 12, 'mm-natures'], [49, 33, 15, 12, 'mm-natures']][r.o];
+    var x = r.x * T + 8 - (s[2] >> 1), y = r.y * T + 12 - s[3];
+    cx.drawImage(IMG[s[4]], s[0], s[1], s[2], s[3], x, y + 3, s[2], s[3]);
+    cx.fillStyle = 'rgba(70,150,230,.75)'; cx.fillRect(x - 1, y + s[3], s[2] + 2, 3);
+    cx.fillStyle = 'rgba(255,255,255,.6)'; cx.fillRect(x, y + s[3], s[2], 1);
+  }
+  // now and then a fish jumps out of the pond and leaves rings on the water
+  function drawFish(t) {
+    var P = 4200, n = Math.floor(t / P), ph = (t % P) / P, spots = [];
+    for (var y = 0; y < MH; y++) for (var x = 0; x < MW; x++) if (isWater(x, y) && !nearWater2(x, y) && !inRect(DOCK, x, y) && !nearDock(x, y)) spots.push([x, y]);
+    if (!spots.length) return;
+    var sp = spots[Math.floor(hash(n, 77) * spots.length)], x0 = sp[0] * T + 4, y0 = sp[1] * T + 10, dir = hash(n, 13) < 0.5 ? 1 : -1;
+    if (ph < 0.16) {
+      var k = ph / 0.16, fx0 = x0 + dir * k * 9, fy0 = y0 - Math.sin(k * Math.PI) * 11;
+      cx.fillStyle = '#3b2027'; cx.fillRect(Math.round(fx0) - 1, Math.round(fy0) - 1, 7, 4);
+      cx.fillStyle = '#e8873a'; cx.fillRect(Math.round(fx0), Math.round(fy0), 5, 2);
+      cx.fillStyle = '#ffd08a'; cx.fillRect(Math.round(fx0) + (dir > 0 ? 3 : 1), Math.round(fy0), 1, 1);
+      cx.fillStyle = '#e8873a'; cx.fillRect(Math.round(fx0) + (dir > 0 ? -2 : 5), Math.round(fy0) - 1, 2, 3);
+      if (k < 0.25 || k > 0.75) { cx.fillStyle = 'rgba(255,255,255,.8)'; cx.fillRect(x0 + (k > 0.5 ? dir * 9 : 0) - 2, y0 - 2, 1, 1); cx.fillRect(x0 + (k > 0.5 ? dir * 9 : 0) + 3, y0 - 3, 1, 1); }
+    }
+    [[0, 0.1], [dir * 9, 0.16]].forEach(function (r) { ring(x0 + 2 + r[0], y0, (ph - r[1]) / 0.45); });
+  }
+  function ring(x, y, k) {                                    // an expanding pixel ring on the water, k from 0 to 1
+    if (k <= 0 || k >= 1) return;
+    var rw = 2 + Math.round(k * 9), rh = 1 + Math.round(k * 3);
+    cx.fillStyle = 'rgba(225,245,255,' + (0.8 * (1 - k)).toFixed(2) + ')';
+    cx.fillRect(x - rw, y - rh, rw * 2, 1); cx.fillRect(x - rw, y + rh, rw * 2, 1);
+    cx.fillRect(x - rw - 1, y - rh + 1, 1, rh * 2 - 1); cx.fillRect(x + rw, y - rh + 1, 1, rh * 2 - 1);
+  }
+  function drawWaterShine(t) {                                // soft glints that slowly drift and fade on the pond
+    for (var y = 0; y < MH; y++) for (var x = 0; x < MW; x++) {
+      if (!isWater(x, y) || inRect(DOCK, x, y) || nearWater2(x, y)) continue;
+      var ph = hash(x * 3, y * 7) * 6.28, v = Math.sin(t / 1400 + ph);
+      if (v < 0.35) continue;
+      var a = (v - 0.35) / 0.65, ox = Math.floor(hash(x + 9, y * 2) * 9) + 2 + Math.round(Math.sin(t / 2100 + ph) * 2), oy = Math.floor(hash(y + 4, x * 5) * 12) + 2;
+      cx.fillStyle = 'rgba(235,250,255,' + (0.55 * a).toFixed(2) + ')';
+      cx.fillRect(x * T + ox, y * T + oy, 4, 1);
+      if (a > 0.7) cx.fillRect(x * T + ox + 1, y * T + oy - 2, 2, 1);
+    }
   }
   var DIRROW = { down: 0, right: 1, left: 1, up: 2 };
   var ACTROW = { hoe: { right: 6, left: 6, down: 7, up: 8 }, water: { down: 9, up: 10, right: 11, left: 11 } };
@@ -586,30 +812,41 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   function img(im, s, x, y) { cx.drawImage(im, s[0], s[1], s[2], s[3], x, y, s[2], s[3]); }
   function drawFarm(t, list) {
     drawWaterShine(t);
+    drawFish(t);
     LILIES.forEach(function (l) { drawLily(l, t); });
+    ROCKS_IN_WATER.forEach(drawRockInWater);
     Object.keys(st.plots).forEach(function (k) {
       var p = st.plots[k], xy = k.split(','), px = +xy[0], py = +xy[1];
       autotile(cx, IMG.farmland, px, py, tilledAt);
       if (p.w) { cx.fillStyle = 'rgba(40,20,10,.35)'; cx.fillRect(px * T + 1, py * T + 1, T - 2, T - 2); }
     });
-    TUFTS.forEach(function (u) { drawTuft(u, t); });
+    TUFTS.forEach(function (u) { if (!u.field || !st.plots[u.x + ',' + u.y]) drawTuft(u, t); });   // tilling clears the grass
     DECOR.forEach(function (d) {
       if (d.maple) { img(IMG.maple, d.maple, d.x * T + 1, d.y * T); return; }
+      if (d.bit) { var b = d.bit; cx.drawImage(IMG[b[0]], b[1], b[2], b[3], b[4], d.x * T + 8 - (b[3] >> 1), d.y * T + 15 - b[4], b[3], b[4]); return; }
+      if (d.bloom) { var fr = Math.floor(t / 320 + d.o) % d.bloom[1]; cx.drawImage(IMG[d.bloom[0]], fr * 16, 0, 16, 16, d.x * T, d.y * T - 1, 16, 16); return; }
       cx.drawImage(IMG.decor, d.k[0], d.k[1], 16, 16, d.x * T + (d.sway ? sway(t, d.x, d.y, 1100) : 0), d.y * T, 16, 16);
     });
     Object.keys(st.plots).forEach(function (k) { var p = st.plots[k]; if (p.c) { var xy = k.split(','); list.push({ y: +xy[1] * T + 12, f: function () { drawCrop(p, +xy[0], +xy[1], t); } }); } });
     REEDS.forEach(function (r) { list.push({ y: r.y * T + 13, f: function () { drawReeds(r, t); } }); });
+    SHRUBS.forEach(function (b) { list.push({ y: b.y * T + 12, f: function () { cx.drawImage(SHRUB_ART[b.k], b.x * T + (b.o % 5) - 2, b.y * T - 2); } }); });
     TREES.forEach(function (tr) {
-      list.push({ y: tr.y * T + 14, f: tr.k === 'oak'
-        ? function () { cx.drawImage(IMG.oak, tr.x * T + 8 - 32, tr.y * T + 16 - 76); }
-        : function () { img(IMG.maple, [70, 13, 22, 33], tr.x * T - 3, tr.y * T + 15 - 33); } });
+      var a = TREE_ART[tr.k];
+      list.push({ y: tr.y * T + 14, f: function () { img(IMG[a.im], a.s, tr.x * T + 8 - a.ax, tr.y * T + 16 - a.ay); } });
     });
+    PROPS.forEach(function (p) { list.push({ y: p.y * T + 13, f: function () { img(IMG[p.im], p.s, p.x * T + 8 - (p.s[2] >> 1), p.y * T + 15 - p.s[3]); } }); });
+    var lf = Math.floor(t / 500) % 4;                          // a branch floating in the pond
+    cx.drawImage(IMG['mm-branches'], lf * 16, 0, 16, 16, WATER_BRANCH.x * T, WATER_BRANCH.y * T, 16, 16);
     for (var y = FENCE.y; y < FENCE.y + FENCE.h; y++) for (var x = FENCE.x; x < FENCE.x + FENCE.w; x++) {
       if (!isFence(x, y)) continue;
       (function (fx0, fy0) { var pc = fencePiece(fx0, fy0); list.push({ y: fy0 * T + 9, f: function () { cx.drawImage(IMG.fences, pc[0] * 16, pc[1] * 16, 16, 16, fx0 * T, fy0 * T - 4, 16, 16); } }); })(x, y);
     }
     list.push({ y: (HOUSE.y + 8) * T - 2, f: function () { cx.drawImage(IMG.house, HOUSE.x * T, HOUSE.y * T); } });
-    list.push({ y: (STAND.y + 3) * T - 2, f: function () { cx.drawImage(stand, STAND.x * T, (STAND.y + 3) * T - 50); } });
+    list.push({ y: (STAND.y + 3) * T - 2, f: function () {    // the Magic Market stall, with our crops on the counter
+      var sx = STAND.x * T + 2, sy = (STAND.y + 3) * T - 34;
+      img(IMG['mm-props2'], [18, 32, 44, 32], sx, sy);
+      ['straw', 'potato', 'onion'].forEach(function (k, i) { cx.drawImage(IMG.crops, CROPS[k].item * 16, CROPS[k].row * 16, 16, 16, sx + 3 + i * 13, sy + 11, 14, 14); });
+    } });
   }
   function drawHouse(t, list) {
     FURN.forEach(function (f) { if (f.flat) img(IMG.interior, f.src, f.x, f.y); });
@@ -689,7 +926,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   }
   function ready() {
     if (started) return; started = true;
-    stand = makeStand();
+    makeTints(); IMG.lily = greenLily('mm-lily'); IMG.lilies = greenLily('mm-lilies');
     if (st.scene !== 'house') st.scene = 'farm';
     if (!canStand(st.x, st.y)) { var f = fresh(); st.scene = 'farm'; st.x = f.x; st.y = f.y; }
     buildGround(); hud(); bar(); grow(); requestAnimationFrame(frame);

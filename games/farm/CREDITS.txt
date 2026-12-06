@@ -2,7 +2,7 @@ Art used by the Farm game (games/farm.html)
 
 Cute Fantasy RPG, free version, by Kenmi (kenmi-art.itch.io/cute-fantasy-rpg)
   player.png, player-actions.png, grass.png, farmland.png, path.png, water.png, house.png, oak.png, decor.png,
-  fences.png, chest.png, bridge.png
+  fences.png, chest.png, bridge.png, oak-small.png
   Free version license: non-commercial projects only; may be modified; may not be redistributed or resold.
   If QuizSpill ever charges money, buy the paid version (or replace these sprites) first.
 
@@ -13,4 +13,14 @@ Pixel Lands - Interiors Demo, by Trislin (trislin.itch.io/pixel-lands-interiors)
   interior.png
   License: commercial and non-commercial use; may not be redistributed or resold. Credit appreciated.
 
-The market stand is drawn in code (games/farm.html, makeStand).
+Mystic Woods, free version, by Game Endeavor (game-endeavor.itch.io/mystic-woods)
+  mw-objects.png (only the free tree, bushes, stump, sign and rock, cut out of objects.png)
+  License: non-commercial use; may be modified; may not be redistributed or resold.
+
+Magic Market, by DANI MACCARI (dani-maccari.itch.io)
+  mm-natures.png, mm-props.png, mm-props2.png (the market stall), mm-plant1.png to mm-plant4.png,
+  mm-lily.png, mm-lilies.png, mm-branches.png
+  License: CC0 (public domain, any use).
+
+Drawn in code (games/farm.html): the round pond, sand, dirt road, cattails, grass tufts, wildflowers,
+the jumping fish, and the recoloured trees, bushes and lily pads.

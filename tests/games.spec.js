@@ -470,7 +470,7 @@ test('farm: walking uses 25 energy a second, standing uses none, and running out
   await page.keyboard.down('ArrowRight'); await page.waitForTimeout(1000); await page.keyboard.up('ArrowRight');
   const used = 500 - await en();
   expect(used).toBeGreaterThan(15); expect(used).toBeLessThan(35);
-  await page.evaluate(() => { __farm.state().energy = 3; __farm.put(6, 15, 'right'); });   // open grass to the right
+  await page.evaluate(() => { __farm.state().energy = 3; __farm.put(13, 14, 'right'); });  // open road to the right
   await page.keyboard.down('ArrowRight'); await page.waitForTimeout(400); await page.keyboard.up('ArrowRight');
   await expect(page.locator('.quiz-box h3')).toHaveText('Out of energy!');
   await answer(page, true);

@@ -94,6 +94,13 @@ The owner's idea: each student plays their own single-player game at the same ti
    - **Market stand (decided by the owner):** a stall by the path is the only place to buy seeds and sell crops (the corner Shop button is gone), so trips cost walking energy.
    - **House interior (decided by the owner):** face the door to go in, walk out the bottom doorway. A cozy room (bed, bookshelf, table, armchair, plant, rugs; art from the Pixel Lands Interiors demo pack), a storage chest for crops, and a bed that saves the farm and reports to the app like Done.
    - **Nature (decided by the owner):** more trees (oaks and maples), flowers that sway, grass tufts, stones, stumps, saplings; a fence around the field with a gate; an L-shaped pond with glinting water, lily pads, reeds and a wooden dock.
+   - **Scenery pass 2 (decided by the owner):** art from the free Mystic Woods and Magic Market packs (credits in `games/farm/CREDITS.txt`).
+     - Trees vary: big oaks in four leaf colours, Mystic Woods trees, small oaks, maples, bushes and tall bushes.
+     - The market stall is the Magic Market stall with our crops on the counter, plus a barrel, sack, crates and a road sign.
+     - Pond: a round shape painted pixel by pixel, deeper colour in the middle, a foam line, a sandy south shore that fades into the grass, green animated lily pads (some with flowers), rocks in the shallows, a floating branch, a fish that jumps now and then, and soft drifting shine.
+     - Cattails come in five variants of the original drawing (short, tall, dry, leafy, classic) and grow in clumps.
+     - The road is a winding trampled dirt track (ragged edges, grass growing back, ruts, footprints) from the door past the stand and the gate to the dock.
+     - More ground detail: animated flowers, wildflowers in the grass, small bushes in four colours, mushrooms, rocks, logs and stumps. Grass and wildflowers grow on untilled field tiles and disappear when tilled.
    - Choices made while building that the owner can still change: going in or out of the house, the chest, the bed and the market cost no energy (only walking and farming actions do); a new farm starts with 500 energy, 10 coins and 3 strawberry seeds; selling happens in the same shop that sells seeds; a watered crop grows one stage in 20 seconds (also while the game is closed), then needs water again.
 2. Town and quests from townspeople (next).
 3. Save to the student's account in Firebase: show the owner the exact rules and data change first and get an OK. The whole save is one small JSON object, so it can move to Firebase as one document per student.
