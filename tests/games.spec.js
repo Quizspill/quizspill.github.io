@@ -620,3 +620,114 @@ test('farm: sleeping in the bed saves the farm and reports to the app', async ({
   expect(end[0]).toMatchObject({ game: 'farm', won: true });
   expect(errors).toEqual([]);
 });
+
+test('farm: the road east leads to the campground, and back to the farm', async ({ page }) => {
+  const errors = await openFarm(page);
+  await page.evaluate(() => __farm.put(28, 13, 'right'));
+  await page.keyboard.down('ArrowRight'); await page.waitForTimeout(900); await page.keyboard.up('ArrowRight');
+  await expect.poll(() => page.evaluate(() => __farm.state().scene)).toBe('camp');
+  await expect.poll(() => page.evaluate(() => __farm.fading())).toBe(false);
+  let s = await page.evaluate(() => __farm.state());
+  expect(Math.floor(s.y / 16)).toBe(9);
+  await page.evaluate(() => __farm.put(1, 9, 'left'));
+  await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(800); await page.keyboard.up('ArrowLeft');
+  await expect.poll(() => page.evaluate(() => __farm.state().scene)).toBe('farm');
+  s = await page.evaluate(() => __farm.state());
+  expect(Math.floor(s.x / 16)).toBe(29); expect(Math.floor(s.y / 16)).toBe(13);
+  expect(errors).toEqual([]);
+});
+
+test('farm: travelers give requests in order; giving the crops pays coins and the next traveler asks', async ({ page }) => {
+  const errors = await openFarm(page);
+  await page.evaluate(() => { __farm.state().bag.straw = 3; __farm.put(11, 13, 'left', 'camp'); });   // Bram first: not his turn
+  await expect(page.locator('#prompt')).toContainText('Talk to Bram');
+  await page.keyboard.press('Space');
+  await expect(page.locator('.panel h2')).toHaveText('Bram');
+  await expect(page.locator('.panel .rows')).toContainText('Mira could use a hand first');
+  await page.locator('.panel .close').click();
+  await page.evaluate(() => __farm.put(5, 8, 'up'));
+  await expect(page.locator('#prompt')).toContainText('Talk to Mira');
+  await page.keyboard.press('Space');
+  await expect(page.locator('.panel .rows')).toContainText('Request 1 of 6');
+  await page.locator('[data-give="straw"]').click();
+  const s = await page.evaluate(() => __farm.state());
+  expect(s.coins).toBe(40); expect(s.bag.straw).toBe(0); expect(s.quest).toBe(1);
+  await expect(page.locator('.panel .rows')).toContainText('Bram could use a hand first');
+  await page.locator('.panel .close').click();
+  await page.evaluate(() => __farm.put(11, 13, 'left'));
+  await page.keyboard.press('Space');
+  await expect(page.locator('.panel .rows')).toContainText('Request 2 of 6');
+  await expect(page.locator('[data-give="leek"]')).toBeDisabled();             // no leeks yet
+  expect(errors).toEqual([]);
+});
+
+test('farm: the last request pays 120 coins and the gift', async ({ page }) => {
+  const errors = await openFarm(page);
+  await page.evaluate(() => { const s = __farm.state(); s.quest = 5; s.bag.straw_s = 2; __farm.put(12, 7, 'up', 'camp'); });
+  await page.keyboard.press('Space');
+  await expect(page.locator('.panel .rows')).toContainText('Request 6 of 6');
+  await page.locator('[data-give="straw_s"]').click();
+  const s = await page.evaluate(() => __farm.state());
+  expect(s.coins).toBe(130); expect(s.gifts).toBe(1); expect(s.quest).toBe(6);
+  await expect(page.locator('.panel .rows')).toContainText('All requests done');
+  expect(errors).toEqual([]);
+});
+
+test('farm: resting by the campfire saves and reports to the app', async ({ page }) => {
+  const errors = await openFarm(page);
+  await page.evaluate(() => { window.sent = []; window.parent.postMessage = m => window.sent.push(m); });
+  await page.evaluate(() => __farm.put(8, 12, 'down', 'camp'));
+  await expect(page.locator('#prompt')).toContainText('Rest by the fire');
+  await page.keyboard.press('Space');
+  await expect(page.locator('.panel h2')).toHaveText('Rested by the fire');
+  expect(await page.evaluate(() => window.sent.filter(m => m.type === 'gameEnd').length)).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('farm: the peddler sells bigger watering cans, fertilizer and star seeds', async ({ page }) => {
+  const errors = await openFarm(page);
+  await page.evaluate(() => { __farm.state().coins = 300; __farm.put(22, 9, 'up', 'camp'); });
+  await expect(page.locator('#prompt')).toContainText('Trade with Fennick');
+  await page.keyboard.press('Space');
+  await page.locator('[data-buy="can"]').click();
+  await expect(page.locator('#can')).toHaveText('10/10');
+  await expect(page.locator('[data-buy="can"]')).toHaveText('Buy 150');
+  await page.locator('[data-buy="can"]').click();
+  await expect(page.locator('#can')).toHaveText('15/15');
+  await expect(page.locator('[data-buy="can"]')).toHaveCount(0);              // the biggest one
+  await page.locator('[data-buy="fert"]').click();
+  await page.locator('[data-buy="straw_s"]').click();                        // 3 x 4
+  await page.locator('[data-buy="straw_g"]').click();                        // 6 x 4
+  const s = await page.evaluate(() => __farm.state());
+  expect(s.coins).toBe(300 - 60 - 150 - 5 - 12 - 24);
+  expect(s.fert).toBe(1); expect(s.seeds.straw_s).toBe(1); expect(s.seeds.straw_g).toBe(1);
+  await page.locator('.panel .close').click();
+  await expect(page.locator('.seed[data-crop="straw_s"]')).toHaveCount(1);   // they show up in the hotbar
+  await expect(page.locator('.seed[data-crop="fert"]')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('farm: fertilizer makes a crop grow twice as fast, and a silver star crop sells for double', async ({ page }) => {
+  const errors = await openFarm(page);
+  await page.evaluate(() => { const s = __farm.state(); s.seeds.straw_s = 1; s.fert = 1; s.plots['13,7'] = { c: null, s: 0, w: 0 }; __farm.put(12, 7, 'right'); });
+  await page.locator('.seed[data-crop="straw_s"]').click();
+  await expect(page.locator('#prompt')).toContainText('Plant Silver Star Strawberry');
+  await page.keyboard.press('Space');
+  await expect.poll(() => page.evaluate(() => __farm.state().plots['13,7'].q)).toBe('s');
+  await page.locator('.seed[data-crop="fert"]').click();
+  await expect(page.locator('#prompt')).toContainText('Fertilize');
+  await page.keyboard.press('Space');
+  await expect.poll(() => page.evaluate(() => __farm.state().plots['13,7'].f)).toBe(1);
+  for (let i = 0; i < 5; i++) {                                              // water, then half the usual wait
+    await page.evaluate(k => { const p = __farm.state().plots['13,7']; p.w = Date.now() + k; __farm.skip(10001); }, i * 10001);
+    await expect.poll(() => page.evaluate(() => __farm.state().plots['13,7'].s)).toBe(i + 1);
+  }
+  await expect(page.locator('#prompt')).toContainText('Harvest Silver Star Strawberry');
+  await page.keyboard.press('Space');
+  await expect.poll(() => page.evaluate(() => __farm.state().bag.straw_s)).toBe(1);
+  await page.evaluate(() => __farm.put(8, 13, 'up'));
+  await page.keyboard.press('Space');
+  await page.locator('[data-sell="straw_s"]').click();
+  expect(await page.evaluate(() => __farm.state().coins)).toBe(10 + 20);
+  expect(errors).toEqual([]);
+});

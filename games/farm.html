@@ -10,6 +10,8 @@
    question from the teacher's quiz pops up: right = +500 energy, wrong = nothing lost, another question.
    Harvested crops go in the bag; selling them at the market stand is the only way to earn coins. Watering uses the
    watering can (5 waters), refilled at the pond (100 energy). The house has a storage chest and a bed that saves.
+   East along the road is the campground: travelers with requests, a campfire to rest at (saves), and across the
+   creek a peddler who sells a bigger watering can, fertilizer (grows twice as fast) and silver / gold star seeds.
    The farm is saved on this device (localStorage) for now. Art credits: games/farm/CREDITS.txt */
 :root{--yellow:#ffd23f;--green:#5cc96b}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -32,7 +34,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
 .prompt{background:rgba(0,0,0,.75);padding:6px 10px;font-size:9px;min-height:26px}
 .prompt:empty{visibility:hidden}
 .prompt .k{color:var(--yellow)}
-.seeds{display:flex;gap:6px;pointer-events:auto}
+.seeds{display:flex;flex-wrap:wrap;justify-content:center;max-width:96vw;gap:6px;pointer-events:auto}
 .seed{position:relative;background:#000;border:3px solid #fff;padding:4px;cursor:pointer;width:52px;height:52px;display:flex;align-items:center;justify-content:center;font-family:inherit;color:#fff}
 .seed img{width:32px;height:32px}
 .seed .n{position:absolute;right:2px;bottom:1px;font-size:8px}
@@ -91,7 +93,9 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   var T = 16, MW = 30, MH = 20;
   var GROW = 20000;                           // ms a watered crop takes to reach its next stage
   var ENERGY_ANSWER = 500, ENERGY_ACTION = 100, ENERGY_WALK = 25;   // a right answer gives; an action costs; walking costs a second
-  var CAN_SIZE = 5;                           // waterings per full watering can
+  var CAN_SIZE = 5;                           // waterings per full watering can (the peddler sells bigger ones)
+  var CAN_UP = [[10, 60], [15, 150]];         // [size, price] of the watering can upgrades, in order
+  var FERT_PRICE = 5;                         // one use of fertilizer: that plant grows twice as fast until it is harvested
   var SAVE_KEY = 'farm.save';
 
   /* ---- crops: row in crops.png, the column of each growth stage (first = just planted), seed price, sell price ---- */
@@ -102,11 +106,19 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     onion:  { name: 'Onion',      row: 7, stages: [1, 2, 3, 4, 5],    seed: 10, sell: 24, pack: 7, item: 8 }
   };
   var CROP_IDS = ['straw', 'leek', 'potato', 'onion'];
+  // star crops: the same plant from the peddler's seeds. 'straw_s' = silver star, 'straw_g' = gold star.
+  // Silver seeds cost 3x and the crop sells for 2x; gold seeds cost 6x and sell for 4x. In crops.png they sit right of the crop.
+  var STAR = { '': { name: '', cost: 1, sell: 1, col: 0 }, s: { name: 'Silver Star ', cost: 3, sell: 2, col: 1 }, g: { name: 'Gold Star ', cost: 6, sell: 4, col: 2 } };
+  function info(id) {                         // everything about a crop or seed id, star or not
+    var b = id.split('_')[0], q = id.split('_')[1] || '', c = CROPS[b], k = STAR[q];
+    return { id: id, base: b, q: q, name: k.name + c.name, seed: c.seed * k.cost, sell: c.sell * k.sell, col: c.item + k.col, pack: c.pack, row: c.row };
+  }
 
   /* ---- images ---- */
   var IMG = {}, toLoad = ['player', 'player-actions', 'grass', 'farmland', 'path', 'water', 'house', 'oak', 'decor', 'crops',
                           'interior', 'fences', 'maple', 'chest', 'bridge', 'oak-small', 'mw-objects', 'mm-natures', 'mm-props',
-                          'mm-props2', 'mm-plant1', 'mm-plant2', 'mm-plant3', 'mm-plant4', 'mm-lily', 'mm-lilies', 'mm-branches'];
+                          'mm-props2', 'mm-plant1', 'mm-plant2', 'mm-plant3', 'mm-plant4', 'mm-lily', 'mm-lilies', 'mm-branches', 'mw-floor',
+                          'npc-man', 'npc-woman'];
   var loaded = 0;
   toLoad.forEach(function (n) {
     var im = new Image(); im.onload = function () { if (++loaded === toLoad.length) ready(); }; im.src = 'farm/' + n + '.png'; IMG[n] = im;
@@ -126,24 +138,28 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   var STAND = { x: 7, y: 10, w: 3, h: 3 };                      // the market stand (buy seeds, sell crops)
   // the road: a smooth curve through these points (in tiles), from the front door past the stand and the gate to the dock
   var ROAD = [[5.5, 9.8], [5.6, 11.6], [6.6, 13.5], [9.2, 14.2], [12, 13.7], [15.5, 13.3], [18.5, 14.1], [21, 13.4], [23, 12.2], [24.9, 11.2]];
+  var EAST_ROAD = [[21, 13.4], [23.5, 13.9], [26, 13.5], [28.5, 13.2], [31.5, 13.4]];   // ...and a branch off the east edge to the campground
   var PW = MW * T, PH = MH * T, ROAD_D = new Float32Array(PW * PH).fill(99);   // per pixel: how far inside (<0) or outside the road edge
-  (function road() {
+  // stamp a road along a smooth curve into a distance map D (w x h pixels); the last stretch narrows if `taper`
+  function stampRoad(D, w, h, pts, width, taper) {
     function cr(p0, p1, p2, p3, u) {                            // Catmull-Rom spline
       return 0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (3 * p1 - p0 - 3 * p2 + p3) * u * u * u);
     }
-    for (var i = 0; i < ROAD.length - 1; i++) {
-      var a = ROAD[Math.max(0, i - 1)], b = ROAD[i], c = ROAD[i + 1], d = ROAD[Math.min(ROAD.length - 1, i + 2)];
+    for (var i = 0; i < pts.length - 1; i++) {
+      var a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[Math.min(pts.length - 1, i + 2)];
       for (var u = 0; u < 1; u += 0.04) {
         var cxp = cr(a[0], b[0], c[0], d[0], u) * T, cyp = cr(a[1], b[1], c[1], d[1], u) * T;
-        var k = i + u, w = 9.5 + Math.sin(k * 2.3) * 1.5 + Math.sin(k * 5.1) * 1 - (i === ROAD.length - 2 ? u * 2 : 0);
-        for (var yy = Math.floor(cyp - w - 3); yy <= cyp + w + 3; yy++) for (var xx = Math.floor(cxp - w - 3); xx <= cxp + w + 3; xx++) {
-          if (xx < 0 || yy < 0 || xx >= PW || yy >= PH) continue;
-          var dd = Math.sqrt((xx + 0.5 - cxp) * (xx + 0.5 - cxp) + (yy + 0.5 - cyp) * (yy + 0.5 - cyp)) - w;
-          if (dd < ROAD_D[yy * PW + xx]) ROAD_D[yy * PW + xx] = dd;
+        var k = i + u, rw = width + Math.sin(k * 2.3) * 1.5 + Math.sin(k * 5.1) * 1 - (taper && i === pts.length - 2 ? u * 2 : 0);
+        for (var yy = Math.floor(cyp - rw - 3); yy <= cyp + rw + 3; yy++) for (var xx = Math.floor(cxp - rw - 3); xx <= cxp + rw + 3; xx++) {
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          var dd = Math.sqrt((xx + 0.5 - cxp) * (xx + 0.5 - cxp) + (yy + 0.5 - cyp) * (yy + 0.5 - cyp)) - rw;
+          if (dd < D[yy * w + xx]) D[yy * w + xx] = dd;
         }
       }
     }
-  })();
+  }
+  stampRoad(ROAD_D, PW, PH, ROAD, 9.5, true);
+  stampRoad(ROAD_D, PW, PH, EAST_ROAD, 8.5, false);
   function roadAt(px, py) { return px < 0 || py < 0 || px >= PW || py >= PH ? 99 : ROAD_D[(py | 0) * PW + (px | 0)]; }
   function isPath(x, y) {                                       // a tile the road covers or touches (nothing grows there)
     return roadAt(x * T + 8, y * T + 8) < 6;
@@ -185,7 +201,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     function ring(x, y) { TREES.push({ x: x, y: y, k: RING[Math.floor(hash(x * 3 + 1, y * 5 + 2) * RING.length)] }); }
     for (var x = 1; x < MW; x += 3) { ring(x, 1); ring(x + 1, MH - 1); }
     for (var y = 4; y < MH - 1; y += 3) { ring(0, y); ring(MW - 1, y + 1); }
-    [[9, 2, 'oakGold'], [17, 16, 'wood'], [3, 16, 'oakRed'], [14, 17, 'oak'], [27, 14, 'wood'],
+    [[9, 2, 'oakGold'], [17, 16, 'wood'], [3, 16, 'oakRed'], [14, 17, 'oak'], [27, 16, 'wood'],
      [2, 12, 'maple'], [12, 2, 'mapleB'], [19, 2, 'small1'], [8, 17, 'mapleB'], [20, 16, 'small2'], [25, 17, 'maple'],
      [27, 11, 'small1'], [11, 15, 'mapleB'], [1, 9, 'small2'],
      [22, 16, 'bush'], [9, 16, 'tall'], [1, 14, 'bush'], [5, 17, 'shrubs']
@@ -197,12 +213,15 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     { x: 4, y: 11, im: 'mm-props', s: [65, 130, 14, 14] },     // a barrel
     { x: 3, y: 12, im: 'mm-props', s: [1, 52, 14, 12] },       // a crate of tomatoes
     { x: 4, y: 12, im: 'mm-props', s: [65, 52, 14, 12] },      // a crate of potatoes
-    { x: 7, y: 15, im: 'mm-props', s: [19, 179, 10, 13] }      // a sign by the road
+    { x: 7, y: 15, im: 'mm-props', s: [19, 179, 10, 13] },     // a sign by the road
+    { x: 25, y: 12, im: 'mm-props', s: [19, 179, 10, 13], msg: 'East: the campground. Travelers, and a peddler across the creek.' }
   ];
+  var FARM_EXIT = { y: 13 };                                    // walk off the east edge on this row to reach the campground
   function propAt(x, y) { return PROPS.some(function (p) { return p.x === x && p.y === y; }); }
   function treeAt(x, y) { return TREES.some(function (t) { return t.x === x && t.y === y; }); }
   function houseAt(x, y) { return x >= HOUSE.x && x < HOUSE.x + 6 && y >= HOUSE.y + 3 && y < HOUSE.y + 8; }
   function farmBlocked(x, y) {
+    if (x === MW && y === FARM_EXIT.y) return false;            // the road east, off the map to the campground
     if (x < 0 || y < 0 || x >= MW || y >= MH) return true;
     if (inRect(DOCK, x, y)) return false;
     return isWater(x, y) || houseAt(x, y) || inStand(x, y) || isFence(x, y) || treeAt(x, y) || propAt(x, y);
@@ -214,7 +233,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
       !(x >= STAND.x - 1 && x <= STAND.x + 3 && y >= STAND.y - 1 && y <= STAND.y + 3);
   }
   function nearWater(x, y) { return isWater(x - 1, y) || isWater(x + 1, y) || isWater(x, y - 1) || isWater(x, y + 1); }
-  function underCanopy(x, y) { return TREES.some(function (t) { return Math.abs(t.x - x) < 2 && t.y >= y && t.y - y < 4; }); }
+  function underCanopy(x, y, list) { return (list || TREES).some(function (t) { return Math.abs(t.x - x) < 2 && t.y >= y && t.y - y < 4; }); }
   // nature: flowers and stones from decor.png, animated flowers, stumps, logs, mushrooms and rocks,
   // reeds by the pond, grass tufts, and lily pads, a branch and an old stump in the water
   var DECOR = [], REEDS = [], TUFTS = [], LILIES = [], SHRUBS = [];
@@ -251,19 +270,137 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   function nearDock(x, y) { return x >= DOCK.x - 1 && x <= DOCK.x + DOCK.w && y >= DOCK.y - 1; }
   function nearWater2(x, y) { return !isWater(x - 1, y) || !isWater(x + 1, y) || !isWater(x, y - 1) || !isWater(x, y + 1); }
 
+  /* ================= the campground (east of the farm) ================= */
+  // The road comes in on the west edge, past three tents and a campfire with travelers around it. A creek runs
+  // top to bottom with a wooden bridge; across it, the peddler's wagon in a small clearing, then thick forest.
+  var CW = 30, CH = 20, CPW = CW * T, CPH = CH * T;
+  var CAMP_IN = { y: 9 };                                       // the road row on the west edge (back to the farm)
+  var CAMP_ROAD = [[-1.5, 9.5], [3, 9.7], [7, 9.3], [11, 8.9], [14, 8.9], [20, 8.9], [22.5, 8.6], [24, 7.9]];
+  var CAMP_D = new Float32Array(CPW * CPH).fill(99);
+  stampRoad(CAMP_D, CPW, CPH, CAMP_ROAD, 8, true);
+  stampRoad(CAMP_D, CPW, CPH, [[8, 9.3], [8.6, 11], [8.2, 12.2]], 6, true);   // a footpath down to the campfire
+  function campRoadAt(px, py) { return px < 0 || py < 0 || px >= CPW || py >= CPH ? 99 : CAMP_D[(py | 0) * CPW + (px | 0)]; }
+  function campPath(x, y) { return campRoadAt(x * T + 8, y * T + 8) < 6; }
+  function creekMid(py) { return 17 * T + Math.sin(py * 0.045) * 14 + Math.sin(py * 0.11) * 4; }
+  function creekHalf(py) { return 20 + Math.sin(py * 0.07) * 3; }
+  function creekE(px, py) { return Math.abs(px - creekMid(py)) - creekHalf(py); }   // pixels outside (+) or inside (-) the water
+  function isCreek(x, y) { return y >= 0 && y < CH && x >= 0 && x < CW && creekE(x * T + 8, y * T + 8) < 0; }
+  var BRIDGE = { x: 15, y: 8, w: 5, h: 2 };                     // walkable boards over the creek
+  var FIRE = { x: 8, y: 13 };
+  var WAGON = { x: 21, y: 5, w: 4, h: 2 };                      // the peddler's covered wagon (blocks these tiles)
+  var TENTS = [                                                 // sprite in mm-props2, where its bottom-left sits, tiles it blocks, cloth colour
+    { s: [0, 64, 32, 32], x: 2, y: 5, block: [2, 4, 3, 5], tint: null },
+    { s: [117, 32, 38, 32], x: 9, y: 5, block: [9, 4, 11, 5], tint: null },
+    { s: [0, 64, 32, 32], x: 2, y: 15, block: [2, 14, 3, 15], tint: 'green' }
+  ];
+  var LOGS = [{ x: 7, y: 11 }, { x: 7, y: 15 }];                // log seats above and below the fire (two tiles each)
+  var CAMP_PROPS = [
+    { x: 1, y: 8, im: 'mm-props', s: [19, 179, 10, 13], msg: 'West: back to the farm.' },
+    { x: 6, y: 14, im: 'mm-props2', s: [65, 74, 15, 22] },      // a bucket by the fire
+    { x: 12, y: 4, im: 'mm-props2', s: [36, 65, 22, 29] },     // a telescope by the round tent
+    { x: 20, y: 7, im: 'mm-props', s: [65, 130, 14, 14] },     // the peddler's barrel...
+    { x: 25, y: 7, im: 'mm-props', s: [1, 52, 14, 12] },       // ...and crates
+    { x: 25, y: 8, im: 'mm-props', s: [65, 52, 14, 12] }
+  ];
+  // the travelers. sheet: npc-man / npc-woman recoloured (see makeNpcs); face: which way they look when nobody is near
+  var NPCS = [
+    { id: 'mira',  name: 'Mira',  x: 5,  y: 7,  face: 'down',  look: 'womanB',
+      lines: ['I walk a new trail every summer. This one smells like strawberries.', 'The creek is cold, but the bridge is sturdy. I checked.', 'Every traveler here owes the peddler a coin or two.'] },
+    { id: 'bram',  name: 'Bram',  x: 10, y: 13, face: 'left',  look: 'man',
+      lines: ['Sit, sit. The fire is free and the soup is almost free.', 'A good stew needs good vegetables. Farmers make the best neighbors.', 'Resting by the fire saves your farm, just like your own bed.'] },
+    { id: 'tove',  name: 'Tove',  x: 12, y: 6,  face: 'down',  look: 'woman',
+      lines: ['I paint what I find on the road. Today: your turnips. Or potatoes.', 'Have you seen the star crops? They shine like little coins.', 'The forest past the wagon is too thick to cross. That is where the map ends.'] },
+    { id: 'pike',  name: 'Old Pike', x: 13, y: 13, face: 'right', look: 'manB', fishing: true,
+      lines: ['Shh. The fish are listening.', 'Forty years of fishing and the creek still wins most days.', 'A bigger watering can? Ask the peddler over the bridge.'] },
+    { id: 'peddler', name: 'Fennick the Peddler', x: 22, y: 8, face: 'down', look: 'manC', shop: true,
+      lines: ['Fine goods from far roads! Have a look.', 'Gold star seeds, straight from the hills. Worth every coin.', 'Fertilizer: one scoop per plant, and it grows twice as fast.'] }
+  ];
+  // the requests: done in this order, two from each of the three travelers; coins grow as they get bigger
+  var QUESTS = [
+    { by: 'mira', need: { straw: 3 },            pay: 30,  ask: 'Could you spare 3 strawberries for the trail?', thanks: 'Sweet! These will keep me walking all day.' },
+    { by: 'bram', need: { leek: 3 },             pay: 45,  ask: 'I am out of leeks for the soup. Bring me 3?', thanks: 'Leek soup for everyone tonight. Thank you!' },
+    { by: 'tove', need: { potato: 4 },           pay: 60,  ask: 'I want to paint a pile of potatoes. 4 would be perfect.', thanks: 'Look at those lumps. A masterpiece.' },
+    { by: 'mira', need: { onion: 5 },            pay: 75,  ask: 'I pickle onions for long trips. Could you find me 5?', thanks: 'My pack will smell for weeks. Worth it.' },
+    { by: 'bram', need: { potato: 4, onion: 3 }, pay: 95,  ask: 'A real campfire stew: 4 potatoes and 3 onions.', thanks: 'The whole camp will eat well. You are a hero.' },
+    { by: 'tove', need: { straw_s: 2 },          pay: 120, ask: 'One last painting: 2 Silver Star Strawberries. The peddler has the seeds.', thanks: 'They really shine! Take this, and my thanks.', gift: true }
+  ];
+  var GIFT_NAME = "Traveler's Gift";                            // TBD: what the final reward is (see docs/roadmap.md)
+  function npcAt(x, y) { for (var i = 0; i < NPCS.length; i++) if (NPCS[i].x === x && NPCS[i].y === y) return NPCS[i]; return null; }
+  function onBridge(x, y) { return inRect(BRIDGE, x, y); }
+  var C_TREES = [];
+  (function campTrees() {
+    var RING = ['oak', 'wood', 'oakDeep', 'oak', 'oakGold', 'wood', 'oakDeep', 'oakRed'];
+    function pick(x, y) { return RING[Math.floor(hash(x * 5 + 7, y * 3 + 11) * RING.length)]; }
+    for (var x = 0; x < 26; x += 3) { if (!isCreek(x, 1) && !isCreek(x + 1, CH - 2)) { C_TREES.push({ x: x, y: 1, k: pick(x, 1) }); C_TREES.push({ x: x + 1, y: CH, k: pick(x + 1, CH) }); } }
+    [2, 5, 13, 16, 19].forEach(function (y) { C_TREES.push({ x: 0, y: y, k: pick(0, y) }); });
+    for (var fy = 0; fy < CH + 2; fy++) for (var fx = 25; fx < CW; fx++) {   // the thick forest at the east end
+      var h = hash(fx * 9 + 1, fy * 7 + 3);
+      if ((fx + fy) % 2 === 0 && h < 0.85 && !(fx === 25 && fy > 4 && fy < 11))
+        C_TREES.push({ x: fx, y: fy, k: h < 0.2 ? 'tall' : h < 0.35 ? 'wood' : pick(fx, fy) });
+    }
+    [[21, 2, 'small1'], [23, 3, 'mapleB'], [20, 13, 'oak'], [22, 15, 'oakDeep'], [24, 12, 'small2'], [21, 11, 'bush'],
+     [5, 2, 'maple'], [14, 2, 'small2'], [13, 16, 'mapleB'], [6, 16, 'small1'], [11, 16, 'bush'], [19, 4, 'tall'], [20, 16, 'wood']
+    ].forEach(function (t) { C_TREES.push({ x: t[0], y: t[1], k: t[2] }); });
+  })();
+  function campBlocked(x, y) {
+    if (x === -1 && y === CAMP_IN.y) return false;              // the road west, back to the farm
+    if (x < 0 || y < 1 || x >= CW || y >= CH) return true;
+    if (onBridge(x, y)) return false;
+    if (x >= 26 || isCreek(x, y)) return true;
+    if (TENTS.some(function (t) { return x >= t.block[0] && x <= t.block[2] && y >= t.block[1] && y <= t.block[3]; })) return true;
+    if (x === FIRE.x && y === FIRE.y) return true;
+    if (LOGS.some(function (l) { return (x === l.x || x === l.x + 1) && y === l.y; })) return true;
+    if (inRect(WAGON, x, y) || npcAt(x, y)) return true;
+    if (CAMP_PROPS.some(function (p) { return p.x === x && p.y === y; })) return true;
+    return C_TREES.some(function (t) { return t.x === x && t.y === y; });
+  }
+  // grass, flowers, bushes and reeds for the campground (the same kinds as the farm)
+  var CAMP_N = { DECOR: [], TUFTS: [], SHRUBS: [], REEDS: [], ROCKS: [], TREES: C_TREES };
+  (function campNature() {
+    function shore(x, y) { return !isCreek(x, y) && (isCreek(x - 1, y) || isCreek(x + 1, y)); }
+    function nearCamp(x, y) {
+      return (Math.abs(x - FIRE.x) < 3 && Math.abs(y - FIRE.y) < 3) || npcAt(x, y) || npcAt(x, y + 1) || inRect({ x: WAGON.x - 1, y: WAGON.y - 1, w: WAGON.w + 2, h: WAGON.h + 4 }, x, y) ||
+        TENTS.some(function (t) { return x >= t.block[0] - 1 && x <= t.block[2] + 1 && y >= t.block[1] - 2 && y <= t.block[3] + 1; });
+    }
+    for (var y = 2; y < CH; y++) for (var x = 1; x < 25; x++) {
+      var h1 = hash(x + 400, y + 90), h2 = hash(y * 7 + 403, x * 5 + 91);
+      if (isCreek(x, y)) {
+        if (!onBridge(x, y) && Math.abs(y - BRIDGE.y) > 1 && h1 < 0.2) CAMP_N.ROCKS.push({ x: x, y: y, o: Math.floor(h2 * 3) });
+        continue;
+      }
+      if (campBlocked(x, y) || campPath(x, y) || nearCamp(x, y) || onBridge(x, y) || underCanopy(x, y, C_TREES)) continue;
+      if (shore(x, y)) {
+        if (Math.abs(y - BRIDGE.y) > 1 && hash(x >> 1, (y >> 1) + 70) < 0.6) CAMP_N.REEDS.push({ x: x, y: y, o: Math.floor(h2 * 8), k: Math.floor(hash(x * 5 + 2, y * 3) * 5) });
+        continue;
+      }
+      if (h1 < 0.08) CAMP_N.DECOR.push({ x: x, y: y, bloom: BLOOMS[Math.floor(h2 * BLOOMS.length)], o: Math.floor(h2 * 40) });
+      else if (h1 < 0.17) CAMP_N.DECOR.push({ x: x, y: y, k: FLOWERS[Math.floor(h2 * FLOWERS.length)], sway: true });
+      else if (h1 < 0.20) CAMP_N.DECOR.push({ x: x, y: y, bit: BITS[Math.floor(h2 * BITS.length)] });
+      else if (h1 < 0.26) CAMP_N.SHRUBS.push({ x: x, y: y, k: Math.floor(h2 * 4), o: Math.floor(h2 * 50) });
+      else if (h1 < 0.60) CAMP_N.TUFTS.push({ x: x, y: y, o: Math.floor(h2 * 9), n: 2 + Math.floor(h2 * 3), fl: h2 < 0.45 ? Math.floor(h2 * 20) % 4 : -1 });
+    }
+  })();
+
   /* ================= the house inside ================= */
   var IW = 10, IH = 10, ROOM_DOOR = [4, 5];                     // floor rows 3..9; the door is in the bottom wall
-  var FURN = [                                                  // [sx, sy, w, h] in interior.png, drawn at (x, y), blocks tiles [x0, y0, x1, y1]
-    { id: 'rug',  src: [81, 81, 46, 46],   x: 81,  y: 92,  flat: true },
-    { id: 'mat',  src: [80, 53, 32, 22],   x: 64,  y: 146, flat: true },
-    { id: 'win1', src: [103, 9, 18, 18],   x: 68,  y: 10,  flat: true },
-    { id: 'win2', src: [103, 9, 18, 18],   x: 100, y: 10,  flat: true },
-    { id: 'frame', src: [240, 160, 16, 16], x: 132, y: 4,  flat: true },
-    { id: 'bed',  src: [177, 37, 46, 59],  x: 6,   y: 22, block: [0, 2, 2, 4] },
-    { id: 'shelf', src: [160, 128, 32, 48], x: 128, y: 16, block: [8, 2, 9, 3] },
-    { id: 'table', src: [192, 128, 48, 48], x: 80,  y: 92, block: [5, 6, 7, 7] },
-    { id: 'chair', src: [130, 2, 28, 30],  x: 2,   y: 114, block: [0, 7, 1, 8] },
-    { id: 'plant', src: [224, 97, 16, 31], x: 144, y: 116, block: [9, 8, 9, 8] }
+  var FURN = [                                                  // [sx, sy, w, h] in the sheet (im, default interior.png), drawn at (x, y), blocks tiles [x0, y0, x1, y1]
+    // living corner on the left: bed, nightstand, a rug with the coffee table, the leather armchair, and the couch against the bottom wall
+    { id: 'rug',    src: [81, 81, 46, 46],   x: 2,   y: 84,  flat: true },
+    { id: 'mat',    src: [80, 53, 32, 22],   x: 64,  y: 146, flat: true },
+    { id: 'win1',   src: [40, 60, 15, 13],   x: 70,  y: 14,  flat: true, im: 'house' },
+    { id: 'win2',   src: [40, 60, 15, 13],   x: 102, y: 14,  flat: true, im: 'house' },
+    { id: 'frame',  src: [240, 160, 16, 16], x: 132, y: 4,   flat: true },
+    { id: 'bed',    src: [177, 37, 46, 59],  x: 6,   y: 22,  block: [0, 2, 2, 4] },
+    { id: 'stand',  src: [144, 44, 16, 20],  x: 54,  y: 41,  block: [3, 3, 3, 3] },
+    { id: 'coffee', src: [161, 0, 32, 16],   x: 9,   y: 97,  block: [0, 6, 2, 6], im: 'mwR' },
+    { id: 'chair',  src: [232, 0, 23, 32],   x: 50,  y: 84,  block: [3, 6, 3, 6] },
+    { id: 'couch',  src: [80, 135, 47, 25],  x: 4,   y: 135, block: [0, 8, 2, 9] },
+    // dining on the right: a small table with a chair on each side, the bookshelf, and a plant in the corner
+    { id: 'shelf',  src: [160, 128, 32, 48], x: 128, y: 16,  block: [8, 2, 9, 3] },
+    { id: 'table',  src: [116, 58, 24, 22],  x: 116, y: 88,  block: [7, 5, 8, 6] },
+    { id: 'seatL',  src: [144, 97, 16, 32],  x: 100, y: 80,  block: [6, 6, 6, 6] },
+    { id: 'seatR',  src: [176, 97, 16, 32],  x: 140, y: 80,  block: [9, 6, 9, 6] },
+    { id: 'plant',  src: [224, 97, 16, 31],  x: 144, y: 128, block: [9, 9, 9, 9] }
   ];
   var CHEST = { x: 6, y: 3 };
   function furnAt(x, y) {
@@ -279,13 +416,13 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
 
   /* ---- save ---- */
   var st;
-  function fresh() { return { v: 1, coins: 10, seeds: { straw: 3, leek: 0, potato: 0, onion: 0 }, sel: 'straw', plots: {}, x: (HOUSE.x + 3) * T, y: (HOUSE.y + 8) * T + 10, dir: 'down', harvested: 0, energy: ENERGY_ANSWER, bag: {}, chest: {}, can: CAN_SIZE, scene: 'farm' }; }
+  function fresh() { return { v: 1, coins: 10, seeds: { straw: 3, leek: 0, potato: 0, onion: 0 }, sel: 'straw', plots: {}, x: (HOUSE.x + 3) * T, y: (HOUSE.y + 8) * T + 10, dir: 'down', harvested: 0, energy: ENERGY_ANSWER, bag: {}, chest: {}, can: CAN_SIZE, scene: 'farm', canMax: CAN_SIZE, fert: 0, quest: 0, gifts: 0 }; }
   function load() {
     try {
       var s = JSON.parse(localStorage.getItem(SAVE_KEY));
       if (s && s.v === 1 && s.plots && s.seeds) {
         var f = fresh();
-        ['energy', 'bag', 'chest', 'can', 'scene'].forEach(function (k) { if (s[k] === undefined) s[k] = f[k]; });
+        ['energy', 'bag', 'chest', 'can', 'scene', 'canMax', 'fert', 'quest', 'gifts'].forEach(function (k) { if (s[k] === undefined) s[k] = f[k]; });
         return s;
       }
     } catch (e) {}
@@ -295,7 +432,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   st = load();
   var earned = 0;                                             // coins earned since this game was opened (the score sent to the app)
   var answers = [];
-  function blocked(x, y) { return st.scene === 'house' ? houseBlocked(x, y) : farmBlocked(x, y); }
+  function blocked(x, y) { return st.scene === 'house' ? houseBlocked(x, y) : st.scene === 'camp' ? campBlocked(x, y) : farmBlocked(x, y); }
 
   /* ---- questions ---- */
   if (window.parent === window && !QUESTIONS.length)          // opened on its own for testing
@@ -344,7 +481,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     if (busy()) return;
     if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); }
     if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) act(); }
-    var n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code); if (n >= 0) pick(CROP_IDS[n]);
+    var n = /^Digit[1-9]$/.test(e.code) ? +e.code.slice(5) - 1 : -1, ids = barIds(); if (n >= 0 && ids[n]) pick(ids[n]);
   });
   addEventListener('keyup', function (e) { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; });
   addEventListener('blur', function () { keys = {}; });
@@ -378,6 +515,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   }
 
   /* what the action key would do on the tile in front: {label, run} or {label, msg} */
+  function growTime(p) { return p.f ? GROW / 2 : GROW; }     // fertilizer makes a plant grow twice as fast
   function whatHere() {
     var t = target();
     if (st.scene === 'house') {
@@ -386,11 +524,26 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
       if (f && f.id === 'bed') return { label: 'Sleep (saves your farm)', run: sleep };
       return null;
     }
+    if (st.scene === 'camp') {
+      var np = npcAt(t.x, t.y);
+      if (np) return { label: (np.shop ? 'Trade with ' : 'Talk to ') + np.name, run: function () { talkTo(np); } };
+      if (t.x === FIRE.x && t.y === FIRE.y) return { label: 'Rest by the fire (saves your farm)', run: rest };
+      var cp = CAMP_PROPS.filter(function (q) { return q.msg && q.x === t.x && q.y === t.y; })[0];
+      if (cp) return { label: 'Read the sign', msg: cp.msg };
+      if (isCreek(t.x, t.y) && !onBridge(t.x, t.y)) {
+        if (st.can >= st.canMax) return { label: 'Watering can is full', msg: 'Your watering can is already full.' };
+        return { label: 'Fill the watering can', run: function () { spend(ENERGY_ACTION, function () { st.can = st.canMax; save(); hud();
+          fx.push({ x: t.x * T + 8, y: t.y * T, txt: 'Full', t: 0, col: '#9fd8ff' }); }); } };
+      }
+      return null;
+    }
+    var sg = PROPS.filter(function (q) { return q.msg && q.x === t.x && q.y === t.y; })[0];
+    if (sg) return { label: 'Read the sign', msg: sg.msg };
     if (t.x === DOOR.x && t.y === DOOR.y) return { label: 'Go inside', run: function () { goTo('house', 4.5 * T + 8, (IH - 1) * T + 10, 'up'); } };
     if (inStand(t.x, t.y)) return { label: 'Open the market', run: openShop };
     if (isWater(t.x, t.y) && !inRect(DOCK, t.x, t.y)) {
-      if (st.can >= CAN_SIZE) return { label: 'Watering can is full', msg: 'Your watering can is already full.' };
-      return { label: 'Fill the watering can', run: function () { spend(ENERGY_ACTION, function () { st.can = CAN_SIZE; save(); hud();
+      if (st.can >= st.canMax) return { label: 'Watering can is full', msg: 'Your watering can is already full.' };
+      return { label: 'Fill the watering can', run: function () { spend(ENERGY_ACTION, function () { st.can = st.canMax; save(); hud();
         fx.push({ x: t.x * T + 8, y: t.y * T, txt: 'Full', t: 0, col: '#9fd8ff' }); }); } };
     }
     if (!inField(t.x, t.y)) return null;
@@ -398,18 +551,28 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     if (!p) return { label: 'Till the soil', run: function () { spend(ENERGY_ACTION, function () { swing('hoe', function () { st.plots[t.x + ',' + t.y] = { c: null, s: 0, w: 0 }; save(); }); }); } };
     if (!p.c) {
       var c = st.sel;
-      if (!st.seeds[c]) return { label: 'No ' + CROPS[c].name + ' seeds', msg: 'Buy ' + CROPS[c].name + ' seeds at the market' };
-      return { label: 'Plant ' + CROPS[c].name, run: function () { spend(ENERGY_ACTION, function () {
-        st.seeds[c]--; p.c = c; p.s = 0; p.w = 0; save(); bar();
+      if (c === 'fert') return { label: 'Plant seeds first', msg: 'Fertilizer goes on a plant. Pick a seed packet to plant here.' };
+      var ci = info(c);
+      if (!st.seeds[c]) return { label: 'No ' + ci.name + ' seeds', msg: 'Buy ' + ci.name + ' seeds at the ' + (ci.q ? 'peddler' : 'market') };
+      return { label: 'Plant ' + ci.name, run: function () { spend(ENERGY_ACTION, function () {
+        st.seeds[c]--; p.c = ci.base; p.q = ci.q; p.f = 0; p.s = 0; p.w = 0; if (!st.seeds[c] && ci.q) st.sel = 'straw'; save(); bar();
       }); } };
     }
-    if (ripe(p)) return { label: 'Harvest ' + CROPS[p.c].name, run: function () { spend(ENERGY_ACTION, function () {
-      var c = p.c; flyUp(t, c); st.bag[c] = (st.bag[c] || 0) + 1; p.c = null; p.s = 0; p.w = 0; st.harvested++; save();
+    var pi = info(p.c + (p.q ? '_' + p.q : ''));
+    if (ripe(p)) return { label: 'Harvest ' + pi.name, run: function () { spend(ENERGY_ACTION, function () {
+      flyUp(t, pi.id); st.bag[pi.id] = (st.bag[pi.id] || 0) + 1; p.c = null; p.q = ''; p.f = 0; p.s = 0; p.w = 0; st.harvested++; save();
       fx.push({ x: t.x * T + 8, y: t.y * T - 2, txt: '+1', t: 0, col: '#fff' });
     }); } };
-    if (p.w) return { label: CROPS[p.c].name + ': growing (' + Math.max(1, Math.ceil((GROW - (now() - p.w)) / 1000)) + 's)', msg: 'Already watered. Come back soon.' };
+    if (st.sel === 'fert' && !p.f) {
+      if (!st.fert) return { label: 'No fertilizer', msg: 'Buy fertilizer from the peddler at the campground.' };
+      return { label: 'Fertilize ' + pi.name, run: function () { spend(ENERGY_ACTION, function () {
+        st.fert--; p.f = 1; if (!st.fert) st.sel = 'straw'; save(); bar();
+        fx.push({ x: t.x * T + 8, y: t.y * T - 2, txt: 'x2', t: 0, col: '#9be07d' });
+      }); } };
+    }
+    if (p.w) return { label: pi.name + ': growing (' + Math.max(1, Math.ceil((growTime(p) - (now() - p.w)) / 1000)) + 's)', msg: 'Already watered. Come back soon.' };
     if (st.can <= 0) return { label: 'Watering can is empty', msg: 'Your watering can is empty. Fill it at the pond.' };
-    return { label: 'Water ' + CROPS[p.c].name, run: function () { spend(ENERGY_ACTION, function () {
+    return { label: 'Water ' + pi.name, run: function () { spend(ENERGY_ACTION, function () {
       st.can--; hud();
       swing('water', function () { p.w = now(); save(); });
     }); } };
@@ -428,7 +591,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     var changed = false;
     Object.keys(st.plots).forEach(function (k) {
       var p = st.plots[k];
-      if (p.c && p.w && now() - p.w >= GROW && !ripe(p)) { p.s++; p.w = 0; changed = true; }
+      if (p.c && p.w && now() - p.w >= growTime(p) && !ripe(p)) { p.s++; p.w = 0; changed = true; }
     });
     if (changed) save();
   }
@@ -446,19 +609,52 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   function hud() {
     $('coins').textContent = st.coins; $('energy').textContent = Math.floor(st.energy);
     $('energyChip').classList.toggle('low', st.energy < ENERGY_ACTION);
-    $('can').textContent = st.can + '/' + CAN_SIZE; $('canChip').classList.toggle('low', st.can <= 0);
+    $('can').textContent = st.can + '/' + st.canMax; $('canChip').classList.toggle('low', st.can <= 0);
   }
+  var iconCache = {};
   function icon(col, row) {
+    var key = col + ',' + row; if (iconCache[key]) return iconCache[key];
     var c = document.createElement('canvas'); c.width = c.height = 16;
-    var g = c.getContext('2d'); g.drawImage(IMG.crops, col * 16, row * 16, 16, 16, 0, 0, 16, 16); return c.toDataURL();
+    var g = c.getContext('2d'); g.drawImage(IMG.crops, col * 16, row * 16, 16, 16, 0, 0, 16, 16); return (iconCache[key] = c.toDataURL());
+  }
+  function packIcon(id) {                                     // a seed packet; star seeds get the star from the crop sprite in the corner
+    var ci = info(id), key = 'pack' + id; if (iconCache[key]) return iconCache[key];
+    var c = document.createElement('canvas'); c.width = c.height = 16; var g = c.getContext('2d');
+    g.drawImage(IMG.crops, ci.pack * 16, ci.row * 16, 16, 16, 0, 0, 16, 16);
+    if (ci.q) g.drawImage(IMG.crops, ci.col * 16 + 8, ci.row * 16 + 9, 8, 7, 8, 9, 8, 7);
+    return (iconCache[key] = c.toDataURL());
+  }
+  function itemIcon(id) { var ci = info(id); return icon(ci.col, ci.row); }
+  function drawnIcon(kind) {                                  // small icons drawn in code: fertilizer sack, watering can, the gift
+    if (iconCache[kind]) return iconCache[kind];
+    var c = document.createElement('canvas'); c.width = c.height = 16; var g = c.getContext('2d');
+    function r(col, x, y, w, h) { g.fillStyle = col; g.fillRect(x, y, w, h); }
+    if (kind === 'fert') {
+      r('#3b2027', 3, 4, 10, 11); r('#c49a62', 4, 5, 8, 9); r('#a07a48', 4, 12, 8, 2); r('#3b2027', 5, 2, 6, 3); r('#c49a62', 6, 3, 4, 1);
+      r('#4f9a3c', 6, 7, 2, 3); r('#7cc95a', 8, 6, 2, 3); r('#2f6a2a', 7, 9, 1, 3);
+    } else if (kind === 'can') {
+      r('#3b2027', 2, 5, 10, 9); r('#5b8fd6', 3, 6, 8, 7); r('#9fd8ff', 4, 7, 2, 2); r('#3b2027', 11, 6, 4, 2); r('#5b8fd6', 12, 6, 2, 1);
+      r('#3b2027', 4, 2, 6, 2); r('#3b2027', 4, 3, 1, 3); r('#3b2027', 9, 3, 1, 3);
+    } else {
+      r('#3b2027', 2, 6, 12, 9); r('#7a4fa0', 3, 7, 10, 7); r('#ffd23f', 7, 7, 2, 7); r('#3b2027', 3, 3, 10, 4); r('#ffd23f', 4, 4, 8, 2); r('#ffd23f', 6, 1, 1, 3); r('#ffd23f', 9, 1, 1, 3);
+    }
+    return (iconCache[kind] = c.toDataURL());
+  }
+  // the hotbar: the four seeds, any star seeds you own, and fertilizer when you have some
+  function barIds() {
+    var ids = CROP_IDS.slice();
+    ['s', 'g'].forEach(function (q) { CROP_IDS.forEach(function (c) { if (st.seeds[c + '_' + q] || st.sel === c + '_' + q) ids.push(c + '_' + q); }); });
+    if (st.fert || st.sel === 'fert') ids.push('fert');
+    return ids;
   }
   function bar() {
     var box = $('seeds'); box.innerHTML = '';
-    CROP_IDS.forEach(function (id, i) {
+    barIds().forEach(function (id, i) {
       var b = document.createElement('button'); b.type = 'button';
-      b.className = 'seed' + (st.sel === id ? ' on' : '') + (st.seeds[id] ? '' : ' none');
-      b.title = CROPS[id].name + ' seeds'; b.dataset.crop = id;
-      b.innerHTML = '<span class="key">' + (i + 1) + '</span><img class="pxi" alt="" src="' + icon(CROPS[id].pack, CROPS[id].row) + '"><span class="n">' + (st.seeds[id] || 0) + '</span>';
+      var cnt = id === 'fert' ? st.fert : st.seeds[id] || 0;
+      b.className = 'seed' + (st.sel === id ? ' on' : '') + (cnt ? '' : ' none');
+      b.title = id === 'fert' ? 'Fertilizer' : info(id).name + ' seeds'; b.dataset.crop = id;
+      b.innerHTML = (i < 9 ? '<span class="key">' + (i + 1) + '</span>' : '') + '<img class="pxi" alt="" src="' + (id === 'fert' ? drawnIcon('fert') : packIcon(id)) + '"><span class="n">' + cnt + '</span>';
       b.onclick = function () { pick(id); };
       box.appendChild(b);
     });
@@ -484,9 +680,9 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     bg.querySelector('.close').onclick = function () { bg.remove(); };
     return bg;
   }
-  function row(box, id, text, small, buttons) {
-    var c = CROPS[id], r = document.createElement('div'); r.className = 'row';
-    r.innerHTML = '<img class="pxi" alt="" src="' + icon(c.item, c.row) + '"><div class="info">' + text + '<small>' + small + '</small></div>';
+  function row(box, id, text, small, buttons, src) {          // src: the icon (default: the crop itself)
+    var r = document.createElement('div'); r.className = 'row';
+    r.innerHTML = '<img class="pxi" alt="" src="' + (src || itemIcon(id)) + '"><div class="info">' + text + '<small>' + small + '</small></div>';
     buttons.forEach(function (bt) {
       var b = document.createElement('button'); b.type = 'button'; b.textContent = bt.label; b.dataset[bt.data] = id;
       b.disabled = !bt.ok; if (bt.alt) b.className = 'alt';
@@ -506,19 +702,73 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
           { label: 'Sell ' + c.sell, data: 'sell', alt: true, ok: !!st.bag[id], run: function () { st.bag[id]--; st.coins += c.sell; earned += c.sell; save(); hud(); redraw(); } }
         ]);
       });
+      starIds().forEach(function (id) {                         // star crops: only when you have some
+        if (!st.bag[id]) return;
+        var ci = info(id);
+        row(box, id, ci.name, 'Sells for ' + ci.sell + '. You have ' + n(st.bag[id], 'crop') + '.', [
+          { label: 'Sell ' + ci.sell, data: 'sell', alt: true, ok: !!st.bag[id], run: function () { st.bag[id]--; st.coins += ci.sell; earned += ci.sell; save(); hud(); redraw(); } }
+        ]);
+      });
     });
   }
   /* ---- storage chest (in the house) ---- */
+  function starIds() { var a = []; ['s', 'g'].forEach(function (q) { CROP_IDS.forEach(function (c) { a.push(c + '_' + q); }); }); return a; }
   function openChest() {
     panel('Chest', 'Keep crops here to sell later.', function (box, redraw) {
-      CROP_IDS.forEach(function (id) {
-        row(box, id, CROPS[id].name, 'Bag ' + (st.bag[id] || 0) + ', chest ' + (st.chest[id] || 0) + '.', [
+      CROP_IDS.concat(starIds().filter(function (id) { return st.bag[id] || st.chest[id]; })).forEach(function (id) {
+        row(box, id, info(id).name, 'Bag ' + (st.bag[id] || 0) + ', chest ' + (st.chest[id] || 0) + '.', [
           { label: 'Store', data: 'store', ok: !!st.bag[id], run: function () { st.bag[id]--; st.chest[id] = (st.chest[id] || 0) + 1; save(); redraw(); } },
           { label: 'Take', data: 'take', alt: true, ok: !!st.chest[id], run: function () { st.chest[id]--; st.bag[id] = (st.bag[id] || 0) + 1; save(); redraw(); } }
         ]);
       });
     });
   }
+
+  /* ---- the campground: travelers, their requests, and the peddler ---- */
+  var talkN = {};
+  function talkTo(np) {
+    var line = np.lines[(talkN[np.id] = ((talkN[np.id] === undefined ? -1 : talkN[np.id]) + 1)) % np.lines.length];
+    if (np.shop) return openPeddler(line);
+    panel(np.name, escHtml(line), function (box, redraw) {
+      var q = QUESTS[st.quest];
+      var r = document.createElement('div'); r.className = 'row';
+      if (np.fishing || !QUESTS.some(function (k) { return k.by === np.id; })) { r.innerHTML = '<div class="info">Old Pike just likes the company.</div>'; box.appendChild(r); return; }
+      if (!q) { r.innerHTML = '<div class="info">All requests done.<small>Thank you for helping everyone at the camp.</small></div>'; box.appendChild(r); return; }
+      if (q.by !== np.id) {
+        var who = NPCS.filter(function (k) { return k.id === q.by; })[0];
+        r.innerHTML = '<div class="info">No request right now.<small>' + who.name + ' could use a hand first.</small></div>'; box.appendChild(r); return;
+      }
+      var ids = Object.keys(q.need), have = ids.every(function (id) { return (st.bag[id] || 0) >= q.need[id]; });
+      var want = ids.map(function (id) { return q.need[id] + ' ' + info(id).name + ' (you have ' + (st.bag[id] || 0) + ')'; }).join(', ');
+      row(box, ids[0], 'Request ' + (st.quest + 1) + ' of ' + QUESTS.length + ': ' + escHtml(q.ask), 'Bring ' + want + '. Reward: ' + q.pay + ' coins' + (q.gift ? ' and a ' + GIFT_NAME : '') + '.', [
+        { label: 'Give', data: 'give', ok: have, run: function () {
+          ids.forEach(function (id) { st.bag[id] -= q.need[id]; });
+          st.coins += q.pay; earned += q.pay; if (q.gift) st.gifts++; st.quest++; save(); hud();
+          toast(np.name + ': ' + q.thanks + ' +' + q.pay + ' coins' + (q.gift ? ', and a ' + GIFT_NAME + '!' : ''));
+          redraw();
+        } }
+      ]);
+    });
+  }
+  function openPeddler(line) {
+    panel('Fennick the Peddler', escHtml(line), function (box, redraw) {
+      var up = CAN_UP.filter(function (u) { return u[0] > st.canMax; })[0];
+      if (up) row(box, 'can', 'Bigger watering can', 'Holds ' + up[0] + ' waters (now ' + st.canMax + '). Comes full.', [
+        { label: 'Buy ' + up[1], data: 'buy', ok: st.coins >= up[1], run: function () { st.coins -= up[1]; st.canMax = up[0]; st.can = up[0]; save(); hud(); redraw(); } }
+      ], drawnIcon('can'));
+      else row(box, 'can', 'Watering can', 'Yours is the biggest there is: ' + st.canMax + ' waters.', [], drawnIcon('can'));
+      row(box, 'fert', 'Fertilizer', 'One use per plant: it grows twice as fast until harvest. You have ' + st.fert + '.', [
+        { label: 'Buy ' + FERT_PRICE, data: 'buy', ok: st.coins >= FERT_PRICE, run: function () { st.coins -= FERT_PRICE; st.fert++; save(); hud(); bar(); redraw(); } }
+      ], drawnIcon('fert'));
+      starIds().forEach(function (id) {
+        var ci = info(id);
+        row(box, id, ci.name + ' seeds', 'Sells for ' + ci.sell + ' (' + STAR[ci.q].sell + 'x). You have ' + n(st.seeds[id], 'seed') + '.', [
+          { label: 'Buy ' + ci.seed, data: 'buy', ok: st.coins >= ci.seed, run: function () { st.coins -= ci.seed; st.seeds[id] = (st.seeds[id] || 0) + 1; save(); hud(); bar(); redraw(); } }
+        ], packIcon(id));
+      });
+    });
+  }
+  function rest() { report('Rested by the fire'); }
 
   /* ---- Done and the bed: report this visit to the app; the farm stays saved ---- */
   function report(title) {
@@ -548,13 +798,17 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   function buildGround() {
     if (st.scene === 'house') {
       ground.width = IW * T; ground.height = IH * T + 8; gx.imageSmoothingEnabled = false;
-      for (var y = 3; y < IH; y++) for (var x = 0; x < IW; x++) gx.drawImage(IMG.interior, 112, 32, 16, 16, x * T, y * T, 16, 16);
-      for (var wx = 0; wx < IW; wx++) gx.drawImage(IMG.interior, wx === 0 ? 0 : wx === IW - 1 ? 32 : 16, 0, 16, 48, wx * T, 0, 16, 48);
-      ROOM_DOOR.forEach(function (dx) { gx.drawImage(IMG.interior, 112, 32, 16, 16, dx * T, IH * T, 16, 8); });
+      // wooden floor (Mystic Woods, recoloured) and plank walls cut from the outside of the house, so inside matches outside
+      for (var y = 3; y < IH; y++) for (var x = 0; x < IW; x++) gx.drawImage(IMG.floorR, 0, 0, 16, 16, x * T, y * T, 16, 16);
+      for (var wx = 0; wx < IW; wx++) { gx.drawImage(IMG.house, 17, 86, 16, 24, wx * T, 4, 16, 24); gx.drawImage(IMG.house, 17, 86, 16, 20, wx * T, 28, 16, 20); }
+      gx.fillStyle = '#3b2027'; gx.fillRect(0, 0, IW * T, 4); gx.fillRect(0, 46, IW * T, 3);           // ceiling beam and skirting board
+      gx.fillStyle = '#8a4b2a'; gx.fillRect(0, 2, IW * T, 1); gx.fillStyle = 'rgba(0,0,0,.25)'; gx.fillRect(0, 49, IW * T, 3);   // shadow on the floor
+      ROOM_DOOR.forEach(function (dx) { gx.drawImage(IMG.floorR, 0, 0, 16, 8, dx * T, IH * T, 16, 8); });
       return;
     }
-    ground.width = MW * T; ground.height = MH * T; gx.imageSmoothingEnabled = false;
-    for (var gy = 0; gy < MH; gy++) for (var gxx = 0; gxx < MW; gxx++) {
+    var camp = st.scene === 'camp', mw = camp ? CW : MW, mh = camp ? CH : MH;
+    ground.width = mw * T; ground.height = mh * T; gx.imageSmoothingEnabled = false;
+    for (var gy = 0; gy < mh; gy++) for (var gxx = 0; gxx < mw; gxx++) {
       gx.drawImage(IMG.grass, gxx * T, gy * T);
       for (var k = 0; k < 4; k++) {                           // a little texture so the grass isn't flat
         var hx = hash(gxx * 4 + k, gy * 3 + k * 7), hy = hash(gy * 5 + k, gxx * 2 + k * 3);
@@ -562,36 +816,64 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
         gx.fillRect(gxx * T + Math.floor(hx * 14), gy * T + Math.floor(hy * 14), k % 2 ? 2 : 1, 1);
       }
     }
-    paintRoadAndPond();
+    if (camp) { paintCampGround(); drawBridgeDeck(); return; }
+    paintFarmGround();
     // the dock over the pond
     gx.drawImage(IMG.bridge, 58, 21, 28, 38, DOCK.x * T + 2, DOCK.y * T - 4, 28, 38);
+  }
+  // the bridge over the creek: plank deck (bridge.png) with a shadow on the water; the rails are drawn with the sprites
+  function drawBridgeDeck() {
+    var x0 = BRIDGE.x * T, y0 = BRIDGE.y * T, w = BRIDGE.w * T, h = BRIDGE.h * T;
+    gx.fillStyle = 'rgba(10,30,60,.35)'; gx.fillRect(x0 + 2, y0 + h, w - 4, 4);
+    for (var x = 0; x < w; x += 32) for (var y = 0; y < h; y += 16) gx.drawImage(IMG.bridge, 8, 0, Math.min(32, w - x), 16, x0 + x, y0 + y, Math.min(32, w - x), 16);
+    gx.fillStyle = '#3b2027'; gx.fillRect(x0, y0, 1, h); gx.fillRect(x0 + w - 1, y0, 1, h);
   }
   // the road and the pond are painted pixel by pixel, so they have smooth round edges instead of tile steps
   function sheetPixels(im, sx, sy) {                          // the 16x16 tile at (sx, sy) of an image, as RGBA bytes
     var c = document.createElement('canvas'); c.width = 16; c.height = 16; var g = c.getContext('2d');
     g.drawImage(im, sx, sy, 16, 16, 0, 0, 16, 16); return g.getImageData(0, 0, 16, 16).data;
   }
-  function paintRoadAndPond() {
+  // o: {w, h, road(x, y) -> px from the road edge, water(x, y) -> px from the water edge (- inside), depth(x, y, e) -> 0..1,
+  //     sand(x, y, e) -> 0..1 how much sand / gravel, sandCol [r, g, b]}
+  function paintFarmGround() {
+    var R = Math.min(POND.rx, POND.ry) * T;
+    paintTerrain({ w: PW, h: PH, road: roadAt,
+      water: function (x, y) { return (pondDist((x + 0.5) / T, (y + 0.5) / T) - 1) * R; },
+      depth: function (x, y, e) { return -e / R; },
+      sand: function (x, y, e) {                                // the south shore: solid near the water, thinning into the grass
+        var along = Math.max(0, Math.min(1, ((y + 0.5) / T - POND.cy - 0.2) / 1.6));
+        return Math.max(0, Math.min(1, (20 + Math.sin(x / 9) * 3 - e) / 14)) * along;
+      }, sandCol: [236, 208, 150] });
+  }
+  function paintCampGround() {
+    paintTerrain({ w: CPW, h: CPH, road: campRoadAt,
+      water: function (x, y) { return creekE(x + 0.5, y + 0.5); },
+      depth: function (x, y, e) { return -e / creekHalf(y) * 0.8; },
+      sand: function (x, y, e) {                                // gravel banks on both sides, wider where the creek bends
+        return Math.max(0, Math.min(1, (9 + Math.sin(y / 11) * 4 + vnoise(x, y, 5, 8) * 4 - e) / 8));
+      }, sandCol: [196, 178, 146] });
+  }
+  function paintTerrain(o) {
+    var PW = o.w, PH = o.h, roadAt = o.road, sc = o.sandCol;
     var dirt = sheetPixels(IMG.path, 16, 16), wat = sheetPixels(IMG.water, 16, 16);
-    var d = gx.getImageData(0, 0, PW, PH), px = d.data, R = Math.min(POND.rx, POND.ry) * T;
+    var d = gx.getImageData(0, 0, PW, PH), px = d.data;
     function put(i, r, g, b) { px[i] = r; px[i + 1] = g; px[i + 2] = b; px[i + 3] = 255; }
     for (var y = 0; y < PH; y++) for (var x = 0; x < PW; x++) {
       var i = (y * PW + x) * 4, n = hash(x * 7 + 3, y * 13 + 1), t = ((y & 15) * 16 + (x & 15)) * 4;
-      var e = (pondDist((x + 0.5) / T, (y + 0.5) / T) - 1) * R;            // pixels outside (+) or inside (-) the pond edge
+      var e = o.water(x, y);                                    // pixels outside (+) or inside (-) the water's edge
       if (e < 0) {                                              // water: deeper and darker in the middle, light rim at the edge
-        var depth = -e / R + (n - 0.5) * 0.05, band = depth > 0.62 ? 3 : depth > 0.42 ? 2 : depth > 0.2 ? 1 : 0;
+        var depth = o.depth(x, y, e) + (n - 0.5) * 0.05, band = depth > 0.62 ? 3 : depth > 0.42 ? 2 : depth > 0.2 ? 1 : 0;
         var r = wat[t], g = wat[t + 1], b = wat[t + 2];
         if (e > -2) { put(i, 196, 236, 255); continue; }        // foam line
         if (e > -5) { r += 30; g += 26; b = Math.min(255, b + 10); }
         put(i, r * (1 - band * 0.13), g * (1 - band * 0.09), b * (1 - band * 0.03));
         continue;
       }
-      // sand on the south shore: solid near the water, then thinning out into the grass (and at both ends)
-      var along = Math.max(0, Math.min(1, ((y + 0.5) / T - POND.cy - 0.2) / 1.6));
-      var sand = Math.max(0, Math.min(1, (20 + Math.sin(x / 9) * 3 - e) / 14)) * along;
+      // sand: solid near the water, then thinning out into the grass
+      var sand = e < 40 ? o.sand(x, y, e) : 0;
       if (e < 2) { if (sand > 0.5) put(i, 178, 150, 104); else put(i, 38, 62, 44); continue; }   // wet sand, or a dark grass bank
       if (sand > 0 && n * 0.55 + vnoise(x, y, 4, 6) * 0.45 < sand) {
-        var sr = 236, sg = 208, sb = 150;
+        var sr = sc[0], sg = sc[1], sb = sc[2];
         if (e < 6) { sr -= 22; sg -= 22; sb -= 18; }             // damp sand right by the water
         if (n < 0.08) { sr -= 40; sg -= 40; sb -= 30; } else if (n > 0.93) { sr += 12; sg += 14; sb += 14; }
         if (sand < 0.6) { var m = 0.35 + sand * 0.6; sr = px[i] + (sr - px[i]) * m; sg = px[i + 1] + (sg - px[i + 1]) * m; sb = px[i + 2] + (sb - px[i + 2]) * m; }
@@ -676,7 +958,63 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
       SHRUB_ART.push(c);
     });
   }
+  // the furniture comes from another pack: snap every colour to the nearest colour the farm art uses,
+  // and give each piece the same dark outline, so the inside of the house matches the rest of the game
+  function restyle(im, outline) {
+    var pal = [], seen = {};
+    ['house', 'oak', 'chest', 'decor', 'player', 'fences', 'bridge', 'crops', 'water'].forEach(function (n) {
+      var c = document.createElement('canvas'); c.width = IMG[n].width; c.height = IMG[n].height; var g = c.getContext('2d');
+      g.drawImage(IMG[n], 0, 0); var p = g.getImageData(0, 0, c.width, c.height).data;
+      for (var i = 0; i < p.length; i += 4) if (p[i + 3] === 255) { var k = p[i] << 16 | p[i + 1] << 8 | p[i + 2]; if (!seen[k]) { seen[k] = 1; pal.push([p[i], p[i + 1], p[i + 2]]); } }
+    });
+    var cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; var cg = cv.getContext('2d');
+    cg.drawImage(im, 0, 0); var d = cg.getImageData(0, 0, cv.width, cv.height), px = d.data, W0 = cv.width, H0 = cv.height, memo = {};
+    function near(r, g, b) {
+      var key = r << 16 | g << 8 | b; if (memo[key]) return memo[key];
+      var best = null, bd = 1e9;
+      for (var j = 0; j < pal.length; j++) {
+        var q = pal[j], rm = (r + q[0]) / 2, dr = r - q[0], dg = g - q[1], db = b - q[2];
+        var dd = (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db;
+        if (dd < bd) { bd = dd; best = q; }
+      }
+      return (memo[key] = best);
+    }
+    var solid = new Uint8Array(W0 * H0);
+    for (var i = 0; i < W0 * H0; i++) solid[i] = px[i * 4 + 3] > 128 ? 1 : 0;
+    for (var y = 0; y < H0; y++) for (var x = 0; x < W0; x++) {
+      var o = y * W0 + x, i4 = o * 4; if (!solid[o]) { px[i4 + 3] = 0; continue; }
+      var edge = outline && (x === 0 || y === 0 || x === W0 - 1 || y === H0 - 1 || !solid[o - 1] || !solid[o + 1] || !solid[o - W0] || !solid[o + W0]);
+      var c = edge ? [59, 32, 39] : near(px[i4], px[i4 + 1], px[i4 + 2]);
+      px[i4] = c[0]; px[i4 + 1] = c[1]; px[i4 + 2] = c[2]; px[i4 + 3] = 255;
+    }
+    cg.putImageData(d, 0, 0); return cv;
+  }
+  // the travelers: two free character sheets, given different hair and clothes by swapping exact colours
+  function swapColours(im, map) {
+    var c = document.createElement('canvas'); c.width = im.width; c.height = im.height; var g = c.getContext('2d');
+    g.drawImage(im, 0, 0); var d = g.getImageData(0, 0, c.width, c.height), p = d.data, m = {};
+    Object.keys(map).forEach(function (k) { m[parseInt(k.slice(1), 16)] = parseInt(map[k].slice(1), 16); });
+    for (var i = 0; i < p.length; i += 4) {
+      if (!p[i + 3]) continue;
+      var to = m[p[i] << 16 | p[i + 1] << 8 | p[i + 2]];
+      if (to !== undefined) { p[i] = to >> 16; p[i + 1] = to >> 8 & 255; p[i + 2] = to & 255; }
+    }
+    g.putImageData(d, 0, 0); return c;
+  }
+  function makeNpcs() {
+    IMG.man = IMG['npc-man']; IMG.woman = IMG['npc-woman'];
+    IMG.womanB = swapColours(IMG['npc-woman'], { '#484a77': '#8a3a2a', '#323353': '#5a2418', '#4d65b4': '#b5523a', '#e83b3b': '#3f7fbf', '#f68181': '#7fb4e8' });
+    IMG.manB = swapColours(IMG['npc-man'], { '#f79617': '#7a4a2a', '#f9c22b': '#a0683a', '#fb6b1d': '#5c341e', '#e83b3b': '#4f9a3c', '#ae2334': '#2f6a2a' });
+    IMG.manC = swapColours(IMG['npc-man'], { '#f79617': '#9a9aa6', '#f9c22b': '#c9c9d2', '#fb6b1d': '#6c6c78', '#e83b3b': '#7a4fa0', '#ae2334': '#4f2f70' });
+    // a green copy of the tent (only the red cloth changes)
+    var c = document.createElement('canvas'), im = IMG['mm-props2']; c.width = im.width; c.height = im.height; var g = c.getContext('2d');
+    g.drawImage(im, 0, 0); var d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+    for (var i = 0; i < p.length; i += 4) if (p[i + 3] && p[i] > p[i + 1] + 40 && p[i] > p[i + 2] + 40) { var r = p[i], gg = p[i + 1]; p[i] = gg * 0.7; p[i + 1] = r * 0.72; p[i + 2] = gg * 0.55; }
+    g.putImageData(d, 0, 0); IMG.tentGreen = c;
+  }
   function makeTints() {
+    makeNpcs();
+    IMG.interiorR = restyle(IMG.interior, true); IMG.floorR = IMG['mw-floor']; IMG.mwR = restyle(IMG['mw-objects'], true);
     makeShrubs();
     IMG.oakGold = tintOak(function (r, g, b) { return [Math.min(255, g * 1.05 + 20), g * 0.82, b * 0.45]; });
     IMG.oakRed = tintOak(function (r, g, b) { return [Math.min(255, g * 1.1 + 10), g * 0.5, b * 0.4]; });
@@ -686,7 +1024,18 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   function drawCrop(p, x, y, t) {
     var c = CROPS[p.c], col = c.stages[Math.min(p.s, c.stages.length - 1)];
     var bob = ripe(p) ? Math.round(Math.sin(t / 250 + x) * 0.6) : 0;
+    if (p.f) {                                                // fertilizer: a few light granules on the soil
+      cx.fillStyle = '#d9c9a0'; [[3, 12], [11, 13], [7, 14], [13, 10]].forEach(function (o) { cx.fillRect(x * T + o[0], y * T + o[1], 1, 1); });
+    }
     cx.drawImage(IMG.crops, col * 16, c.row * 16, 16, 16, x * T, y * T - 3 + bob, 16, 16);
+    if (p.q && ripe(p)) {                                     // a ripe star crop twinkles silver or gold
+      var tw = Math.floor(t / 300 + x * 3) % 4, sx = x * T + 12, sy = y * T - 3;
+      if (tw < 3) {
+        cx.fillStyle = p.q === 'g' ? '#ffd23f' : '#e8eef7';
+        cx.fillRect(sx, sy - (tw === 1 ? 2 : 1), 1, tw === 1 ? 5 : 3); cx.fillRect(sx - (tw === 1 ? 2 : 1), sy, tw === 1 ? 5 : 3, 1);
+        cx.fillStyle = '#fff'; cx.fillRect(sx, sy, 1, 1);
+      }
+    }
     if (!p.w && !ripe(p)) {                                   // thirsty: a small water drop above the crop
       var dy = y * T - 6 + Math.round(Math.sin(t / 200 + x * 2));
       cx.fillStyle = '#123a6b'; cx.fillRect(x * T + 11, dy, 4, 5); cx.fillRect(x * T + 12, dy - 1, 2, 1);
@@ -848,9 +1197,95 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
       ['straw', 'potato', 'onion'].forEach(function (k, i) { cx.drawImage(IMG.crops, CROPS[k].item * 16, CROPS[k].row * 16, 16, 16, sx + 3 + i * 13, sy + 11, 14, 14); });
     } });
   }
+  function drawCamp(t, list) {
+    var N = CAMP_N;
+    drawCreekFlow(t);
+    N.ROCKS.forEach(drawRockInWater);
+    N.TUFTS.forEach(function (u) { drawTuft(u, t); });
+    N.DECOR.forEach(function (d) {
+      if (d.bit) { var b = d.bit; cx.drawImage(IMG[b[0]], b[1], b[2], b[3], b[4], d.x * T + 8 - (b[3] >> 1), d.y * T + 15 - b[4], b[3], b[4]); return; }
+      if (d.bloom) { var fr = Math.floor(t / 320 + d.o) % d.bloom[1]; cx.drawImage(IMG[d.bloom[0]], fr * 16, 0, 16, 16, d.x * T, d.y * T - 1, 16, 16); return; }
+      cx.drawImage(IMG.decor, d.k[0], d.k[1], 16, 16, d.x * T + sway(t, d.x, d.y, 1100), d.y * T, 16, 16);
+    });
+    N.REEDS.forEach(function (r) { list.push({ y: r.y * T + 13, f: function () { drawReeds(r, t); } }); });
+    N.SHRUBS.forEach(function (b) { list.push({ y: b.y * T + 12, f: function () { cx.drawImage(SHRUB_ART[b.k], b.x * T + (b.o % 5) - 2, b.y * T - 2); } }); });
+    N.TREES.forEach(function (tr) {
+      var a = TREE_ART[tr.k];
+      list.push({ y: tr.y * T + 14, f: function () { img(IMG[a.im], a.s, tr.x * T + 8 - a.ax, tr.y * T + 16 - a.ay); } });
+    });
+    TENTS.forEach(function (tn) {
+      list.push({ y: tn.y * T + 12, f: function () { img(tn.tint ? IMG.tentGreen : IMG['mm-props2'], tn.s, tn.x * T, tn.y * T + 16 - tn.s[3]); } });
+    });
+    LOGS.forEach(function (l) { list.push({ y: l.y * T + 10, f: function () { img(IMG['mm-natures'], [113, 49, 28, 14], l.x * T + 2, l.y * T + 1); } }); });
+    list.push({ y: FIRE.y * T + 12, f: function () { drawFire(t); } });
+    CAMP_PROPS.forEach(function (p) { list.push({ y: p.y * T + 13, f: function () { img(IMG[p.im], p.s, p.x * T + 8 - (p.s[2] >> 1), p.y * T + 15 - p.s[3]); } }); });
+    list.push({ y: (WAGON.y + WAGON.h) * T - 2, f: function () { img(IMG['mm-props2'], [0, 0, 60, 32], WAGON.x * T + 2, (WAGON.y + WAGON.h) * T - 32); } });
+    // bunting strung between the two tents on the left
+    list.push({ y: 3 * T, f: function () { img(IMG['mm-props2'], [86, 64, 36, 16], 4 * T - 2, 3 * T - 2); } });
+    // bridge rails: the far one behind the player, the near one in front
+    list.push({ y: BRIDGE.y * T - 1, f: function () { drawRail(BRIDGE.y * T - 6); } });
+    list.push({ y: (BRIDGE.y + BRIDGE.h) * T + 2, f: function () { drawRail((BRIDGE.y + BRIDGE.h) * T - 6); } });
+    NPCS.forEach(function (np) { list.push({ y: np.y * T + 12, f: function () { drawNpc(np, t); } }); });
+  }
+  function drawRail(y) {                                      // a wooden rail with a post at each end and in the middle
+    var x0 = BRIDGE.x * T, w = BRIDGE.w * T;
+    cx.fillStyle = '#3b2027'; cx.fillRect(x0, y, w, 4);
+    cx.fillStyle = '#b86f50'; cx.fillRect(x0 + 1, y + 1, w - 2, 1); cx.fillStyle = '#8a4b2a'; cx.fillRect(x0 + 1, y + 2, w - 2, 1);
+    [0, (w >> 1) - 3, w - 6].forEach(function (px) {
+      cx.fillStyle = '#3b2027'; cx.fillRect(x0 + px, y - 3, 6, 10);
+      cx.fillStyle = '#b86f50'; cx.fillRect(x0 + px + 1, y - 2, 4, 8); cx.fillStyle = '#f2c9a0'; cx.fillRect(x0 + px + 1, y - 2, 4, 2);
+    });
+  }
+  function drawFire(t) {                                      // stones, crossed logs, flickering flames, sparks and a warm glow
+    var x = FIRE.x * T + 8, y = FIRE.y * T + 11, f = Math.floor(t / 120);
+    var gl = cx.createRadialGradient(x, y - 4, 2, x, y - 4, 34 + Math.sin(t / 180) * 2);
+    gl.addColorStop(0, 'rgba(255,190,90,.28)'); gl.addColorStop(1, 'rgba(255,150,60,0)');
+    cx.fillStyle = gl; cx.fillRect(x - 40, y - 44, 80, 80);
+    [[-7, 0], [-5, -3], [5, -3], [7, 0], [-4, 2], [0, 3], [4, 2]].forEach(function (o) {
+      cx.fillStyle = '#3b2027'; cx.fillRect(x + o[0] - 2, y + o[1] - 1, 4, 3); cx.fillStyle = '#9a9aa6'; cx.fillRect(x + o[0] - 1, y + o[1] - 1, 2, 2);
+    });
+    cx.fillStyle = '#5a2e1e'; cx.fillRect(x - 6, y - 1, 12, 2); cx.fillStyle = '#8a4b2a'; cx.fillRect(x - 5, y - 2, 10, 1);
+    var flames = [[-3, 6, '#e8452c'], [0, 9, '#f08a2a'], [3, 6, '#e8452c'], [-1, 6, '#ffd23f'], [1, 5, '#ffd23f'], [0, 3, '#fff3b0']];
+    flames.forEach(function (fl, i) {
+      var hgt = fl[1] + ((f + i * 3) % 3) - 1, w = fl[2] === '#fff3b0' ? 2 : 3;
+      cx.fillStyle = fl[2]; cx.fillRect(x + fl[0] - (w >> 1), y - 2 - hgt, w, hgt);
+    });
+    for (var k = 0; k < 3; k++) {                               // sparks drifting up
+      var ph = ((t / 900) + k / 3) % 1, sx = x + Math.round(Math.sin(t / 300 + k * 2) * 4);
+      cx.fillStyle = 'rgba(255,220,120,' + (1 - ph).toFixed(2) + ')'; cx.fillRect(sx, y - 12 - Math.round(ph * 18), 1, 1);
+    }
+  }
+  function drawCreekFlow(t) {                                 // little streaks drifting downstream, and glints
+    for (var y = 0; y < CH; y++) for (var x = 13; x < 22; x++) {
+      if (!isCreek(x, y) || onBridge(x, y)) continue;
+      for (var k = 0; k < 2; k++) {
+        var ph = hash(x * 3 + k, y * 7), py = y * T + ((t / 45 + ph * 16) % 16), px = x * T + 2 + Math.floor(hash(x + k * 9, y) * 11);
+        if (creekE(px, py) > -4) continue;
+        cx.fillStyle = 'rgba(225,245,255,.45)'; cx.fillRect(px, Math.floor(py), 1, 3);
+      }
+    }
+  }
+  var NPC_ROW = { down: 0, left: 1, right: 2, up: 3 };
+  function drawNpc(np, t) {
+    var x = np.x * T + 8, y = np.y * T + 14, dx = st.x - x, dy = st.y - y, face = np.face;
+    if (dx * dx + dy * dy < 40 * 40 && !np.fishing) face = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+    var fr = Math.floor(t / 260 + np.x) % 4;
+    cx.drawImage(IMG[np.look], fr * 32, NPC_ROW[face] * 32, 32, 32, x - 16, y - 31, 32, 32);
+    if (np.fishing) {                                         // a rod, a line and a bobber in the creek
+      var bx = (np.x + 2) * T + 4, by = np.y * T + 9 + Math.round(Math.sin(t / 400) * 1);
+      cx.fillStyle = '#5a2e1e'; for (var i = 0; i < 9; i++) cx.fillRect(x + 4 + i, y - 12 - Math.floor(i * 0.9), 1, 1);
+      cx.fillStyle = 'rgba(255,255,255,.7)'; for (var j = 0; j < 10; j++) cx.fillRect(x + 13 + Math.round(j * (bx - x - 13) / 10), y - 20 + Math.round(j * j * (by - y + 20) / 100), 1, 1);
+      cx.fillStyle = '#3b2027'; cx.fillRect(bx - 1, by - 1, 4, 4); cx.fillStyle = '#e83b3b'; cx.fillRect(bx, by, 2, 1); cx.fillStyle = '#fff'; cx.fillRect(bx, by + 1, 2, 1);
+    }
+    var q = QUESTS[st.quest];                                 // a "!" over whoever has a request waiting
+    if (q && q.by === np.id) {
+      var by2 = y - 34 + Math.round(Math.sin(t / 250) * 1.5);
+      cx.fillStyle = '#3b2027'; cx.fillRect(x - 2, by2 - 1, 5, 10); cx.fillStyle = '#ffd23f'; cx.fillRect(x - 1, by2, 3, 5); cx.fillRect(x - 1, by2 + 6, 3, 2);
+    }
+  }
   function drawHouse(t, list) {
-    FURN.forEach(function (f) { if (f.flat) img(IMG.interior, f.src, f.x, f.y); });
-    FURN.forEach(function (f) { if (!f.flat) list.push({ y: f.block[3] * T + 14, f: function () { img(IMG.interior, f.src, f.x, f.y); } }); });
+    FURN.forEach(function (f) { if (f.flat) img(IMG[f.im || 'interiorR'], f.src, f.x, f.y); });
+    FURN.forEach(function (f) { if (!f.flat) list.push({ y: f.block[3] * T + 14, f: function () { img(IMG[f.im || 'interiorR'], f.src, f.x, f.y); } }); });
     list.push({ y: CHEST.y * T + 14, f: function () { cx.drawImage(IMG.chest, 0, 0, 16, 16, CHEST.x * T, CHEST.y * T - 2, 16, 16); } });
     // room walls around the floor
     cx.fillStyle = '#2a1a17';
@@ -858,7 +1293,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     cx.fillRect(-4, IH * T, ROOM_DOOR[0] * T + 4, 4); cx.fillRect((ROOM_DOOR[1] + 1) * T, IH * T, (IW - ROOM_DOOR[1] - 1) * T + 4, 4);
   }
   function draw(t) {
-    var mw = st.scene === 'house' ? IW * T : MW * T, mh = st.scene === 'house' ? IH * T + 8 : MH * T;
+    var sc = st.scene, mw = sc === 'house' ? IW * T : sc === 'camp' ? CPW : MW * T, mh = sc === 'house' ? IH * T + 8 : sc === 'camp' ? CPH : MH * T;
     var camX = Math.round(Math.max(0, Math.min(mw - W, st.x - W / 2))), camY = Math.round(Math.max(0, Math.min(mh - H, st.y - H / 2)));
     if (mw < W) camX = -Math.floor((W - mw) / 2);
     if (mh < H) camY = -Math.floor((H - mh) / 2);
@@ -866,7 +1301,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     cx.save(); cx.translate(-camX, -camY);
     cx.drawImage(ground, 0, 0);
     var list = [];
-    if (st.scene === 'house') drawHouse(t, list); else drawFarm(t, list);
+    if (sc === 'house') drawHouse(t, list); else if (sc === 'camp') drawCamp(t, list); else drawFarm(t, list);
     list.push({ y: st.y, f: function () { drawPlayer(t); } });
     list.sort(function (a, b) { return a.y - b.y; }).forEach(function (o) { o.f(); });
     // the tile the action key works on
@@ -882,7 +1317,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     cx.font = '8px "Press Start 2P", monospace'; cx.textAlign = 'center';
     fx.forEach(function (e) {
       var k = e.t / 900;
-      if (e.crop) { cx.globalAlpha = 1 - k; cx.drawImage(IMG.crops, CROPS[e.crop].item * 16, CROPS[e.crop].row * 16, 16, 16, e.x, e.y - 18 * k - 6, 16, 16); }
+      if (e.crop) { var ei = info(e.crop); cx.globalAlpha = 1 - k; cx.drawImage(IMG.crops, ei.col * 16, ei.row * 16, 16, 16, e.x, e.y - 18 * k - 6, 16, 16); }
       else if (e.txt) { cx.globalAlpha = 1 - k; cx.fillStyle = '#000'; cx.fillText(e.txt, e.x + 1, e.y - 14 * k + 1); cx.fillStyle = e.col; cx.fillText(e.txt, e.x, e.y - 14 * k); }
       cx.globalAlpha = 1;
     });
@@ -914,6 +1349,8 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
     if (canStand(st.x, st.y + vy * sp)) st.y += vy * sp;
     if (st.x !== ox || st.y !== oy) { st.energy = Math.max(0, st.energy - ENERGY_WALK * dt / 1000); hud(); }
     if (st.scene === 'house' && st.y > IH * T + 3) goTo('farm', DOOR.x * T + 8, (DOOR.y + 1) * T + 10, 'down');   // out the door
+    else if (st.scene === 'farm' && st.x > MW * T + 2) goTo('camp', 10, CAMP_IN.y * T + 10, 'right');               // east to the campground
+    else if (st.scene === 'camp' && st.x < -2) goTo('farm', MW * T - 8, FARM_EXIT.y * T + 10, 'left');               // west, back home
     walkT += dt;
     saveT += dt; if (saveT > 2000) { saveT = 0; save(); }
   }
@@ -927,7 +1364,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   function ready() {
     if (started) return; started = true;
     makeTints(); IMG.lily = greenLily('mm-lily'); IMG.lilies = greenLily('mm-lilies');
-    if (st.scene !== 'house') st.scene = 'farm';
+    if (st.scene !== 'house' && st.scene !== 'camp') st.scene = 'farm';
     if (!canStand(st.x, st.y)) { var f = fresh(); st.scene = 'farm'; st.x = f.x; st.y = f.y; }
     buildGround(); hud(); bar(); grow(); requestAnimationFrame(frame);
   }
@@ -936,7 +1373,7 @@ canvas#game{position:fixed;left:0;top:0;touch-action:none}
   // test hook
   window.__farm = {
     state: function () { return st; },
-    put: function (tx, ty, dir, scene) { if (scene && scene !== st.scene) { st.scene = scene; buildGround(); } st.x = tx * T + 8; st.y = ty * T + 10; st.dir = dir; keys = {}; },
+    put: function (tx, ty, dir, scene) { if (scene && scene !== st.scene) { st.scene = scene; buildGround(); } st.x = tx * T + 8; st.y = ty * T + 10; st.dir = dir; keys = {}; hud(); bar(); },
     target: target, act: act, here: function () { var w = whatHere(); return w && w.label; },
     skip: function (ms) { clock += ms; },
     anim: function () { return !!anim; }, fading: function () { return !!fade; }

@@ -101,10 +101,20 @@ The owner's idea: each student plays their own single-player game at the same ti
      - Cattails come in five variants of the original drawing (short, tall, dry, leafy, classic) and grow in clumps.
      - The road is a winding trampled dirt track (ragged edges, grass growing back, ruts, footprints) from the door past the stand and the gate to the dock.
      - More ground detail: animated flowers, wildflowers in the grass, small bushes in four colours, mushrooms, rocks, logs and stumps. Grass and wildflowers grow on untilled field tiles and disappear when tilled.
+   - **House interior restyle (decided by the owner):** the furniture keeps its shapes but is recoloured to the farm's colours with dark outlines; plank walls from the house, the Mystic Woods wood floor, the house's own windows.
+     - Layout: bed with a nightstand; a rug with a coffee table between the bed and the couch, which stands against the bottom wall; the leather armchair facing the coffee table; a small dining table with two chairs; bookshelf; plant in the corner.
    - Choices made while building that the owner can still change: going in or out of the house, the chest, the bed and the market cost no energy (only walking and farming actions do); a new farm starts with 500 energy, 10 coins and 3 strawberry seeds; selling happens in the same shop that sells seeds; a watered crop grows one stage in 20 seconds (also while the game is closed), then needs water again.
-2. Town and quests from townspeople (next).
-3. Save to the student's account in Firebase: show the owner the exact rules and data change first and get an OK. The whole save is one small JSON object, so it can move to Firebase as one document per student.
-4. Animals, decorations, house upgrades.
+2. **Campground (stage 2 part 1, built).** Walk off the farm's east edge along the road (a sign points the way) to a separate camp map. Friendly only, no sneaking.
+   - **Layout (decided by the owner):** camp first (3 tents, bunting, a campfire with log seats, a telescope), then a creek running top to bottom with a wooden bridge, then the peddler's covered wagon in a small clearing, then thick forest where the map ends. Walk off the west edge to go home. The creek also refills the watering can.
+   - **Travelers (decided by the owner): talk, requests, trade, campfire rest.** Mira, Bram and Tove give requests; Old Pike fishes and only talks; Fennick the Peddler trades. Each has a few lines that rotate. Resting by the campfire saves and reports to the app, like the bed. Characters are the free pixelserial character pack, recoloured into 5 looks.
+   - **Requests (decided by the owner): a fixed list of 6, done in order, 2 from each traveler.** A "!" floats over whoever is asking. 3 Strawberries (30 coins), 3 Leeks (45), 4 Potatoes (60), 5 Onions (75), 4 Potatoes and 3 Onions (95), 2 Silver Star Strawberries (120 plus the final gift).
+     - **TBD: what the final gift is.** For now it is a placeholder called "Traveler's Gift" (counted in the save as `gifts`) that does nothing yet. Ask the owner.
+   - **Peddler (prices approved by the owner):** bigger watering can 10 waters for 60, then 15 for 150; fertilizer 5 coins a use (that plant grows twice as fast until harvest); silver star seeds cost 3x and the crop sells for 2x; gold star seeds cost 6x and sell for 4x. Star crops use the star sprites from crops.png; seed packets show the star.
+   - Hotbar: the 4 seeds, plus any star seeds you own, plus fertilizer when you have some (keys 1 to 9). Pick fertilizer, then face a planted crop to use it.
+   - Choices made while building that the owner can still change: the requests' wording and the travelers' names; requests take crops from the bag (not the chest); talking and trading cost no energy.
+3. Stage 2 part 2: town and more quests (next; ask the owner first).
+4. Save to the student's account in Firebase: show the owner the exact rules and data change first and get an OK. The whole save is one small JSON object, so it can move to Firebase as one document per student.
+5. Animals, decorations, house upgrades.
 
 ### Art packs the owner has uploaded (not in the repo yet)
 - **Farm RPG FREE 16x16 Tiny Asset Pack** (Emanuelle, emanuelledev.itch.io/farm-rpg): farmer with idle/walk in 4 directions and a portrait, chickens, cows, a house plus interior furniture, maple tree, fences, path, stones, chest, 4 crops with growth stages, spring grass tiles. No license file inside; check the itch page. The paid full version reportedly adds a village, UI, slime enemies and more.
