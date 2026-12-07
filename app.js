@@ -125,7 +125,7 @@ function classActivity(c) {
   }));
   return out.sort((a, b) => b.time - a.time);
 }
-const OLD_GAMES = { connect4: 'Connect 4', tetris: 'Tetris', bubble: 'Bubble Shooter', blockblast: 'Block Blast', hangman: 'Hangman' };   // removed games: their saved results still show a proper name
+const OLD_GAMES = { connect4: 'Connect 4', tetris: 'Tetris', bubble: 'Bubble Shooter', blockblast: 'Block Blast', hangman: 'Hangman', farm: 'Farm' };   // removed games: their saved results still show a proper name
 const gameName = id => (GAMES.find(g => g.id === id) || { name: OLD_GAMES[id] || id || 'a game' }).name;
 const activityLine = a => `<div class="li"><span><b>${esc(a.name)}</b> played ${esc(gameName(a.game))}${a.total ? ` · ${a.correct}/${a.total} correct` : ''}</span><span>${fmt(a.time)}</span></div>`;
 // Class leaderboard, best first: [{sid, name, correct, answered}]. The teacher's device works it out from the
@@ -1927,7 +1927,7 @@ function closeQuestionEditor() {
 /* ===================== Game launcher ===================== */
 /* ---- THE GAMES LIST: to add a game, copy games/_template.html and add ONE line here ---- */
 // bump GAMES_V after changing anything in games/, so phones load the new game instead of an old saved copy
-const GAMES_V = 20;
+const GAMES_V = 21;
 const GAMES = [
   { id: 'battleship', name: 'Battleship',     icon: 'bxs-ship',   color: '#2F65C8', file: 'games/battleship.html' },
   { id: 'asteroids',  name: 'Asteroids',      icon: 'bxs-planet', color: '#0d9488', file: 'games/asteroids.html' },
@@ -1935,9 +1935,8 @@ const GAMES = [
   { id: 'match3',     name: 'Match 3',        icon: 'bxs-diamond', color: '#db2777', file: 'games/match3.html' },
   { id: 'checkers',   name: 'Checkers',       icon: 'bxs-crown',  color: '#b45309', file: 'games/checkers.html' },
   { id: 'towerdefense', name: 'Castle Defense', icon: 'bxs-castle', color: '#4b3fd0', file: 'games/towerdefense.html' },
-  { id: 'farm', name: 'Farm', icon: 'bxs-leaf', color: '#3f9a3a', file: 'games/farm.html' },
 ];
-const GAME_DESC = { battleship: 'Sink the enemy fleet', asteroids: 'Blast the space rocks', platformer: 'Run, jump, reach the trophy', match3: 'Swap tiles to match 3', checkers: 'Jump and capture the robot', towerdefense: 'Defend the castle', farm: 'Grow crops, earn coins' };
+const GAME_DESC = { battleship: 'Sink the enemy fleet', asteroids: 'Blast the space rocks', platformer: 'Run, jump, reach the trophy', match3: 'Swap tiles to match 3', checkers: 'Jump and capture the robot', towerdefense: 'Defend the castle' };
 const gameBtns = (attr, id) => `<button class="playbtn browse" data-browse="${id}"><i class='bx bxs-joystick'></i> Browse games</button>`;
 function openGamePicker(quizId, set) {
   openModal(`<h3>Pick a game</h3><p class="sub">Every game uses the same questions.</p>
@@ -1956,6 +1955,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-play
 function openGame(type, qs) {
   if (type === 'connect4') type = 'towerdefense';   // older Connect 4 assignments open its replacement
   if (type === 'tetris') type = 'platformer';       // and older Tetris ones open the Platformer
+  if (type === 'farm') type = 'towerdefense';       // the Farm was removed: its old assignments open Castle Defense
   const frame = $('#battleFrame');
   const qs_ = (qs && Array.isArray(qs.questions) && qs.questions.length) ? qs : { id: 'preset', title: 'Preset Quiz', questions: PRESET_QUESTIONS };
   frame.onload = () => {

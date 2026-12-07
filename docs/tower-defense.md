@@ -1,74 +1,90 @@
-# Castle Defense: game spec
+# Tower Defence: game spec (3D rebuild)
 
-A new QuizSpill mini-game that replaces Connect 4 in the games list. It is a fantasy tower defense game in the same chunky retro pixel style as Asteroids (`games/asteroids.html`), with quiz questions built in. It is decided by the project owner, so don't change the decisions below without asking.
+This replaces the old pixel-art "Castle Defense" spec. The old game is still in git history (`games/towerdefense.html` before the rebuild).
+Everything below was decided by the project owner, one question at a time. Don't change a decision without asking.
+Items marked **(choice)** were filled in by Claude as sensible defaults; the owner can still change them.
+
+## Summary
+A brand-new **3D** tower defense game: **stone castle towers vs alien UFOs**, built from the free Kenney Tower Defense Kit (CC0, 3D models).
+Students build towers on grass beside a path while UFOs fly to their castle. Quiz questions earn the coins that pay for towers and upgrades.
 
 ## Where it lives
-- The game is one file, `games/towerdefense.html`, loaded in the app's game iframe like the other games (`?v=GAMES_V`).
-- In `app.js`:
-  - the GAMES list entry `connect4` is replaced by `{ id: 'towerdefense', name: 'Castle Defense', ... file: 'games/towerdefense.html' }`;
-  - `GAME_DESC.towerdefense` is "Defend the castle".
-- `games/connect4.html` is deleted, and the tests that used it switch to the new game.
-- Old Connect 4 scores already saved in Firebase stay there untouched; they just stop showing up as a playable game.
-- Shared code it uses:
-  - `games/pixel.js` (`PX.map` for pixel sprites);
-  - `games/quiz-modal.js` (`makeQuizModal` for the question popup);
-  - the same postMessage contract as the other games: it receives `loadQuiz` and sends `gameEnd` with `{game:'towerdefense', quizId, won:false, score, answers}`.
-- Canvas is drawn at 1/3 scale (chunky 3x3 pixels), like Asteroids. It must work on iPad (touch) and PC (mouse).
-- No emoji in the UI.
+- It replaces the old Castle Defense game: same file `games/towerdefense.html` and same game id `towerdefense`. Old assignments and saved scores keep working.
+- The name shown in the games list is **"Tower Defence"** (owner's wording; confirm the spelling, "Defence" or "Defense").
+- It uses the same postMessage contract as the other games.
+  - It receives `loadQuiz`.
+  - It sends `quizAnswer` per answer and `gameEnd` with `{game:'towerdefense', quizId, won:false, score, answers}`.
+- The question popup is the shared `games/quiz-modal.js`.
+- It must work on iPad (touch, Safari) and PC (mouse). No emoji in the UI.
 
-## Core loop
-- **One map:** a grass field with **one winding S-shaped dirt road** that runs from the left or top edge to the **castle**.
-- **Enemies** walk along the road toward the castle.
-  - The castle has **20 hearts**. Each enemy that reaches it removes hearts: 1 for normal enemies, more for brutes and bosses.
-  - At 0 hearts the game is over.
-- **Endless waves.** Each wave is harder than the last, and there is **a boss every 5 waves**. Score shows how far you got: the wave reached, plus points from kills.
-- Between waves there is a short build phase with a "Start wave" button.
-
-## Questions (both ways)
-1. **Between waves:** after each wave, a few questions (3). Each right answer gives a big coin reward and each wrong answer a small one.
-2. **"Get coins" button, usable anytime** (even mid-wave): the game pauses for 1 question. Right = big coins, wrong = small coins. This works like Asteroids ammo reloads.
-
-With no quiz loaded (for example in tests), questions are skipped and count as right, the same as `quiz-modal.js` fallback.
-
-## Defenders
-- They are placed **anywhere on grass that's off the road**, not on fixed pads.
-- They can't overlap each other or the road, and a ghost preview shows red where placement isn't allowed.
-- They all stay where they are placed (none of them move).
-- Every defender has the stats **range, damage, attack speed, and health**, and can be **upgraded with coins** (several levels; each upgrade raises those stats).
-- Enemies can damage defenders. A defender at 0 health is destroyed, and you can rebuild it with coins.
-- Health comes back two ways: a nearby **Healer**, or **paying coins to repair** it (a repair button on the selected defender).
-
-| Defender | Role |
-|---|---|
-| Archer tower | Cheap, fast single shots. The basic tower. |
-| Cannon tower | Slow, with splash damage that hits groups. Best against Orc Brutes. |
-| Wizard | Magic bolt that also slows the enemy it hits. |
-| Dragon | Expensive; fire breath that damages everything in a cone or area in front of it. Stays put. |
-| Healer | Doesn't attack; slowly heals every defender in its range. |
-
-The exact numbers (cost, damage, range, upgrade prices) are starting guesses for the balance pass.
-
-## Enemies
-| Enemy | Behavior |
-|---|---|
-| Slime | Slow, weak, comes in big groups. Splits into 2 small slimes when killed. |
-| Goblin | Fast runner, low health. |
-| Goblin Archer | Stops in range of a defender and shoots it, then keeps walking. |
-| Orc Brute | Slow, lots of health and armor. Costs more hearts if it gets through. |
-| Knight + army | Armored knight leading a squad of foot soldiers that march together. |
-
-Killing an enemy gives a few coins and points.
-
-## Bosses (every 5 waves, taking turns, tougher each time round)
-The order is Dark Knight → Slime King → Orc Warlord → repeat. Each boss has a big health bar at the top of the screen.
-
-- **Dark Knight:** charges fast in bursts and calls in a squad of knights.
-- **Slime King:** splits into smaller slimes as it loses health.
-- **Orc Warlord:** throws axes at defenders near the road and makes nearby orcs tougher.
-
-The boss sprites are the redrawn 21x28 outlined designs the owner approved (tall and slim, dark outlines and shading, not squat). Option 1 (Troll King) was not picked.
+## The Farm game is deleted (same change)
+- Delete `games/farm.html`, `games/farm/`, the farm tests, and the Farm entry in the games list.
+- Old assignments that name `farm` open Tower Defence instead (like `connect4` → `towerdefense`).
+- Farm scores already saved in Firebase stay untouched.
+- The roadmap's farm sections are marked as removed.
 
 ## Look
-- Fantasy castle: green grass, dirt road, a stone castle at the end, trees and rocks as decoration.
-- All sprites are pixel-art drawn with `PX.map` and use dark outlines and shading, so they don't look low quality.
-- HUD shows: hearts, coins, wave, score, the "Get coins" button, and the mute and new game buttons.
+- Real 3D, drawn live with the Three.js library, using the kit's GLB models and its single shared color texture.
+- **Camera: full control.** Rotate, tilt and zoom freely.
+  - Touch: one finger rotates, two fingers pinch to zoom and drag to pan.
+  - Mouse: left-drag rotates, wheel zooms, right-drag pans.
+  - A "reset view" button returns to the default angled view of the whole map.
+  - Tapping (not dragging) selects a tile or tower.
+
+## Maps (3, all open from the start)
+1. **Grass:** green meadow with a river crossed by the path on bridges.
+2. **Autumn:** the kit's orange autumn colors (its "Variation A" texture).
+3. **Snow:** the kit's snow tiles.
+- Each map is a grid of kit tiles: a path from a UFO spawn pad to the castle, with trees, rocks and crystals as decoration.
+- The exact path shapes are a **(choice)**, to be shown to the owner as screenshots.
+- A map picker opens the game. You can **switch maps at any time** (from a button in the game), which starts that map fresh.
+
+## Waves
+- **Endless waves** on every map. Each wave is harder than the last.
+- **Nothing is saved between plays.** Every map starts at wave 1, every time.
+- Between waves there is a short build phase with a "Start wave" button.
+- The castle has hearts **(choice: 20)**. A UFO that reaches it costs hearts. At 0 hearts the game is over: show the wave reached and score, send `gameEnd`, and offer "Play again".
+- Score: wave reached plus points for UFOs shot down.
+
+## Mothership boss: every 10 waves (waves 10, 20, 30...)
+- A giant UFO (a scaled-up kit UFO) with a big health bar at the top of the screen.
+- It drops smaller UFOs as it flies, and it gets tougher each time.
+
+## Towers (5)
+- Build on **any empty grass tile** next to the path or anywhere off it. Not on the path, water, trees or rocks.
+- Placement: tap a tile, then pick a tower from a build menu. Invalid tiles show red.
+- Each tower is a stone tower body from the kit with a weapon on top that **turns to aim**.
+
+| Tower | Role |
+|---|---|
+| Ballista | Cheap, fast arrows, one UFO at a time. The basic tower. |
+| Cannon | Slow cannonballs with splash damage that hit a group. |
+| Catapult | Longest range, lobs boulders in an arc, slowest and hardest-hitting. |
+| Turret | Rapid-fire bullets, short range. |
+| Crystal tower | The kit's purple crystal tower: magic that slows UFOs. |
+
+- Stats: range, damage, fire rate and health. All numbers are starting guesses for a balance pass.
+
+### Upgrades: the stone changes color
+- 4 levels: **grey → bronze → silver → gold**. Each costs coins and makes the tower stronger (damage, range, fire rate).
+- Tower health and repair (because UFOs fight back): a selected tower shows its health. "Repair" costs coins. A destroyed tower is gone, and its tile is free to build on again.
+- Selling a tower for part of its cost is a **(choice)**.
+
+## UFOs: they fight back and abduct
+The kit has 4 UFO designs (a, b, c, d), each also in an armed version, plus a tractor beam.
+- They hover along the path to the castle.
+- Kinds (which model plays which kind is a **(choice)**):
+  - **Scout:** fast, weak.
+  - **Saucer:** the basic UFO.
+  - **Tank:** slow, lots of health.
+  - **Gunship:** the armed model. It stops and zaps nearby towers, damaging them.
+  - **Abductor:** uses the tractor beam to lift a tower away. The beam takes a few seconds; shoot the UFO down in time and the tower is saved. If not, the tower is lost.
+- Each UFO shot down gives a few coins and points.
+
+## Questions earn coins
+1. **Between waves:** a few questions **(choice: 3)**. A right answer gives big coins, a wrong one small coins.
+2. **"Get coins" button, usable any time:** the game pauses for 1 question, with the same rewards.
+- With no quiz loaded (tests), questions are skipped and count as right, like `quiz-modal.js` already does.
+
+## Open questions for the owner
+- Spelling of the name: "Tower Defence" or "Tower Defense".

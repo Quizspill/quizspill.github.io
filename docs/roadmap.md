@@ -6,7 +6,7 @@ This file is the memory between work sessions. Read it before starting new featu
 - QuizSpill is a classroom quiz app: teachers make question sets (by hand or with the AI Quiz Maker), make classes with join codes and assign quizzes; students answer the questions inside retro pixel-art mini-games.
 - Live at https://quizspill.github.io (GitHub Pages; repo `Quizspill/quizspill.github.io`). Vanilla JS, no build step.
 - `data.js` is the only file that talks to Firebase (project `classquiz-646fe`): Auth plus Firestore. `firestore.rules` holds the security rules.
-- The games (each its own page in `games/`, loaded in an iframe): Battleship, Asteroids, Platformer (3 worlds of 10 levels: normal, Ice, Beach), Match 3, Checkers, Castle Defense, Farm (stage 1 of the cozy farm game, Idea 3).
+- The games (each its own page in `games/`, loaded in an iframe): Battleship, Asteroids, Platformer (3 worlds of 10 levels: normal, Ice, Beach), Match 3, Checkers, Castle Defense (being rebuilt in 3D as "Tower Defence", castles vs UFOs: spec in `docs/tower-defense.md`).
   - Removed games: Connect 4, Tetris, Block Blast, Bubble Shooter, Hangman. They are listed in `OLD_GAMES` in `app.js` so old results keep their names.
 - Every game is single-player today. A game gets its questions by postMessage (`loadQuiz`) and reports back with `quizAnswer` / `gameEnd`.
 - The site isn't public yet, so breaking old links is fine for now.
@@ -82,7 +82,9 @@ The owner's idea: each student plays their own single-player game at the same ti
 3. How a game is run: the teacher starts it, picks a game (or lets students pick), sets a timer, and ends it?
 4. Whether all students must play the same game in one session.
 
-## Idea 3: an RPG game (planning)
+## Idea 3: an RPG game (removed)
+**Removed by the owner (Dec 2026):** the Farm game (`games/farm.html`, `games/farm/`) and its tests were deleted. Old Farm assignments open Castle Defense, and old Farm results keep the name "Farm". The notes below are kept only as history; the code is in git history before the removal.
+
 **Decided (latest):** a cozy game with **farming and town quests only. No fighting for now** (monster battles are shelved; enemy packs aren't needed yet). It has a **save system** so a student's farm and progress carry over between plays, which the owner compares to Blooket's Tower Defense. **Decided:** progress is saved to the student's QuizSpill account, so it works on any device. This needs a new place in Firebase for each student's save: ask the owner before changing the data layout or rules. **Decided:** one farm per student that keeps growing all year, whatever class or quiz they play it with. **Decided game loop, in the spirit of Prodigy English (our own design, not a copy):** actions (plant, water, harvest, build, a quest step) pop up a question from the teacher's quiz first. A right answer makes the action work and pays coins or items; a wrong answer loses nothing, and the student just gets another question. Coins buy seeds, animals, decorations and house upgrades. Townspeople give quests. Nothing is built yet; ask the owner how it plays, one topic at a time, before building.
 (Earlier idea, now paused: adventure areas with monster battles.)
 
