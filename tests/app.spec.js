@@ -88,6 +88,15 @@ test('Castle Defense replaced Connect 4 in the games list; old Connect 4 results
   expect(errors).toEqual([]);
 });
 
+test('the Farm is gone; old Farm assignments open Castle Defense and old results keep their name', async ({ page }) => {
+  const errors = await openApp(page);
+  expect(await page.evaluate(() => GAMES.map(g => g.id))).not.toContain('farm');
+  expect(await page.evaluate(() => gameName('farm'))).toBe('Farm');
+  await page.evaluate(() => openGame('farm', qsets.find(x => x.id === 'qs_preset')));    // an old assignment
+  await expect(page.locator('#battleFrame')).toHaveAttribute('src', /games\/towerdefense\.html/);
+  expect(errors).toEqual([]);
+});
+
 test('Platformer replaced Tetris in the games list; old Tetris results keep their name', async ({ page }) => {
   const errors = await openApp(page);
   const ids = await page.evaluate(() => GAMES.map(g => g.id));
@@ -101,7 +110,7 @@ test('Platformer replaced Tetris in the games list; old Tetris results keep thei
 
 test('Block Blast, Bubble Shooter and Hangman are gone; old results keep their names', async ({ page }) => {
   const errors = await openApp(page);
-  expect(await page.evaluate(() => GAMES.map(g => g.id))).toEqual(['battleship', 'asteroids', 'platformer', 'match3', 'checkers', 'towerdefense', 'farm']);
+  expect(await page.evaluate(() => GAMES.map(g => g.id))).toEqual(['battleship', 'asteroids', 'platformer', 'match3', 'checkers', 'towerdefense']);
   expect(await page.evaluate(() => ['blockblast', 'bubble', 'hangman'].map(gameName))).toEqual(['Block Blast', 'Bubble Shooter', 'Hangman']);
   await page.evaluate(() => openGame('hangman', qsets.find(x => x.id === 'qs_preset')));    // an old link opens the first game
   await expect(page.locator('#battleFrame')).toHaveAttribute('src', /games\/battleship\.html/);
