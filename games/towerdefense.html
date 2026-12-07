@@ -6,73 +6,123 @@
 <title>Tower Defence</title>
 <!-- Tower Defence: 3D castles vs UFOs, drawn with Three.js and the Kenney Tower Defense Kit (CC0). Spec: docs/tower-defense.md -->
 <style>
-:root{--ink:#14213d;--panel:rgba(20,28,52,.92);--line:rgba(255,255,255,.18);--yellow:#ffcf3f;--red:#ff5a5a;--green:#59d67b;--blue:#4aa3ff;--purple:#b57bff}
+:root{--glass:rgba(17,24,48,.74);--glass2:rgba(255,255,255,.08);--line:rgba(255,255,255,.16);--yellow:#ffcf3f;--red:#ff5a5a;--green:#3fcf6e;--blue:#4aa3ff;--purple:#b57bff;--soft:#c9d3f0;--sky1:#c4e8ff;--sky2:#7cc4ef}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#9fd6f0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;user-select:none;-webkit-user-select:none}
+body{background:linear-gradient(180deg,var(--sky1),var(--sky2));transition:background .6s}
 button{font-family:inherit;touch-action:manipulation}
 #view{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none}
 .hidden{display:none!important}
+.glass{background:var(--glass);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px rgba(10,16,40,.28);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 
+/* top bar */
 .hud{position:fixed;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:flex-start;justify-content:space-between;pointer-events:none;z-index:20}
-.chips,.tools{display:flex;gap:6px;flex-wrap:wrap;pointer-events:auto}
-.tools{justify-content:flex-end}
-.chip{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:6px 10px;font-weight:800;font-size:14px;display:flex;align-items:center;gap:6px;white-space:nowrap}
-.chip svg{width:16px;height:16px}
-.chip.hearts{color:#ff8b8b}.chip.coins{color:var(--yellow)}
-.chip.hearts.low{background:#b3261e;color:#fff}
-.tbtn{background:var(--panel);border:2px solid var(--line);border-radius:12px;color:#fff;font-weight:800;font-size:13px;padding:7px 11px;cursor:pointer;display:flex;align-items:center;gap:6px}
-.tbtn svg{width:16px;height:16px}
-.tbtn.gold{background:var(--yellow);color:#3a2a00;border-color:#fff3}
-.tbtn:active,.big:active,.tw:active{transform:translateY(2px)}
+.left{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.chips{display:flex;align-items:stretch;pointer-events:auto;padding:0 4px}
+.chip{display:flex;align-items:center;gap:6px;padding:8px 11px;font-weight:800;font-size:15px;white-space:nowrap;position:relative}
+.chip+.chip::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:1px;background:var(--line)}
+.chip svg{width:18px;height:18px;flex:none}
+.chip small{font-size:11px;font-weight:700;color:var(--soft);text-transform:uppercase;letter-spacing:.5px}
+.chip.hearts svg{color:#ff7b8a}.chip.coins svg{color:var(--yellow)}.chip.coins{color:var(--yellow)}
+.chip.hearts.low{color:#ff8b8b;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.45}}
+.strip{pointer-events:none;padding:6px 12px;font-size:12px;font-weight:800;min-width:150px;color:var(--soft)}
+.strip .bar{height:6px;border-radius:4px;background:#0006;margin-top:5px;overflow:hidden}
+.strip .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4aa3ff,#b57bff);transition:width .3s}
+.tools{display:flex;gap:6px;pointer-events:auto;align-items:center}
+.ibtn{width:44px;height:44px;border-radius:14px;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.ibtn svg{width:20px;height:20px}
+.gbtn{height:44px;border-radius:14px;border:none;background:linear-gradient(180deg,#ffdc5e,#f5b820);color:#3a2a00;font-weight:900;font-size:14px;padding:0 14px;cursor:pointer;display:flex;align-items:center;gap:7px;box-shadow:0 4px 0 #b9860c,0 8px 18px rgba(0,0,0,.2)}
+.gbtn svg{width:18px;height:18px}
+.gbtn:disabled{opacity:.5;cursor:default}
+.ibtn:active,.gbtn:active,.start:active,.big:active,.tw:active:not(:disabled),.acts button:active:not(:disabled){transform:translateY(2px)}
 
-.bossbar{position:fixed;top:58px;left:50%;transform:translateX(-50%);width:min(420px,70vw);background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:6px 10px;z-index:20;pointer-events:none}
-.bossbar b{font-size:12px;letter-spacing:.5px}
-.bossbar .bar{height:10px;border-radius:6px;background:#0008;margin-top:4px;overflow:hidden}
-.bossbar .bar i{display:block;height:100%;background:linear-gradient(90deg,#ff5a5a,#ff9d5a);width:100%}
+.bossbar{position:fixed;top:64px;left:50%;transform:translateX(-50%);width:min(440px,64vw);padding:8px 12px;z-index:20;pointer-events:none;text-align:center}
+.bossbar b{font-size:12px;letter-spacing:2px;color:#ffb38a}
+.bossbar .bar{height:12px;border-radius:7px;background:#0008;margin-top:5px;overflow:hidden}
+.bossbar .bar i{display:block;height:100%;background:linear-gradient(90deg,#ff4d6d,#ff9d5a);width:100%;transition:width .2s}
 
-.start{position:fixed;right:14px;bottom:14px;z-index:25;background:var(--green);color:#063b17;border:3px solid #fff;border-radius:16px;font-size:18px;font-weight:900;padding:12px 20px;cursor:pointer;box-shadow:0 6px 0 #0004}
-.panel{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:10px 12px;z-index:30}
-.panel .hd{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-weight:800}
-.panel .hd .x{margin-left:auto;background:#fff2;border:none;color:#fff;border-radius:10px;width:34px;height:34px;font-size:18px;cursor:pointer}
-.towers{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.tw{background:#ffffff14;border:2px solid var(--line);border-radius:12px;color:#fff;padding:8px 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font-weight:800;font-size:12px}
-.tw .dot{width:22px;height:22px;border-radius:50%;border:2px solid #fff8}
-.tw small{color:var(--yellow);font-size:12px}
-.tw:disabled{opacity:.4;cursor:default}
-.tw .desc{font-weight:500;font-size:10px;color:#cdd6f4;text-align:center;line-height:1.2}
-.info{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:#dbe4ff;margin-bottom:8px}
-.hpbar{height:8px;background:#0008;border-radius:5px;overflow:hidden;margin:2px 0 8px}
-.hpbar i{display:block;height:100%;background:var(--green)}
-.acts{display:flex;gap:6px;flex-wrap:wrap}
-.acts button{flex:1;min-width:110px;border:none;border-radius:12px;padding:10px;font-weight:800;font-size:14px;cursor:pointer}
-.acts .up{background:var(--yellow);color:#3a2a00}.acts .rep{background:var(--blue);color:#001a33}.acts .sell{background:#ffffff22;color:#fff}
-.acts button:disabled{opacity:.45;cursor:default}
-.lvl{display:inline-flex;gap:3px;margin-left:6px}.lvl i{width:12px;height:12px;border-radius:50%;border:2px solid #fff6;display:block}
+.start{position:fixed;right:14px;bottom:14px;z-index:25;background:linear-gradient(180deg,#5be38a,#27b457);color:#05361a;border:none;border-radius:18px;font-size:19px;font-weight:900;padding:12px 24px 22px;cursor:pointer;box-shadow:0 5px 0 #16823b,0 10px 24px rgba(0,0,0,.25);min-width:170px}
+.start::after{content:attr(data-sub);position:absolute;left:0;right:0;bottom:7px;font-size:11px;font-weight:800;opacity:.75;letter-spacing:.3px}
 
-.toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:10px 16px;font-weight:800;z-index:40;pointer-events:none;opacity:0;transition:opacity .25s}
+/* bottom sheet */
+.panel{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(620px,calc(100vw - 24px));padding:12px;z-index:30;animation:rise .18s ease-out}
+@keyframes rise{from{transform:translate(-50%,14px);opacity:0}}
+.panel .hd{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-weight:900;font-size:16px}
+.panel .hd small{font-weight:700;color:var(--soft);font-size:12px}
+.panel .x{margin-left:auto;background:var(--glass2);border:1px solid var(--line);color:#fff;border-radius:12px;width:36px;height:36px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none}
+.panel .x svg{width:16px;height:16px}
+.towers{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.tw{background:var(--glass2);border:1px solid var(--line);border-radius:14px;color:#fff;padding:6px 4px 8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:900;font-size:13px;transition:background .15s,border-color .15s}
+.tw:hover:not(:disabled){background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.4)}
+.tw img,.tw .ph{width:64px;height:64px;display:block}
+.tw .ph{border-radius:50%;margin:6px}
+.tw .desc{font-weight:600;font-size:11px;color:var(--soft);text-align:center;line-height:1.2}
+.cost{display:inline-flex;align-items:center;gap:4px;background:#0005;border-radius:20px;padding:2px 8px;color:var(--yellow);font-size:12px;font-weight:900;margin-top:3px}
+.cost svg{width:12px;height:12px}
+.tw:disabled{cursor:default}
+.tw:disabled img,.tw:disabled .ph{filter:grayscale(1);opacity:.5}
+.tw:disabled .cost{color:#ff9b9b}
+.tinfo{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.tinfo img,.tinfo .ph{width:84px;height:84px;flex:none;border-radius:14px;background:var(--glass2)}
+.stats{flex:1;display:grid;gap:5px;font-size:12px;font-weight:700;color:var(--soft)}
+.stat{display:grid;grid-template-columns:64px 1fr 44px;align-items:center;gap:8px}
+.stat .bar{height:7px;border-radius:4px;background:#0006;overflow:hidden}
+.stat .bar i{display:block;height:100%;border-radius:4px}
+.stat b{color:#fff;text-align:right}
+.lvchip{font-size:11px;font-weight:900;border-radius:20px;padding:3px 9px;color:#1b1b1b}
+.lvl{display:inline-flex;gap:3px}.lvl i{width:10px;height:10px;border-radius:50%;border:2px solid #fff6;display:block}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.acts button{flex:1;min-width:120px;border:none;border-radius:13px;padding:11px 10px;font-weight:900;font-size:14px;cursor:pointer}
+.acts .up{background:linear-gradient(180deg,#ffdc5e,#f5b820);color:#3a2a00;box-shadow:0 3px 0 #b9860c}
+.acts .rep{background:linear-gradient(180deg,#6cb6ff,#3a8ef0);color:#001a33;box-shadow:0 3px 0 #2265b8}
+.acts .sell{background:var(--glass2);border:1px solid var(--line);color:#fff}
+.acts button:disabled{opacity:.45;cursor:default;box-shadow:none}
+
+.toast{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);padding:10px 18px;font-weight:800;z-index:40;pointer-events:none;opacity:0;transition:opacity .25s}
 .toast.show{opacity:1}
-.banner{position:fixed;left:0;right:0;top:30%;text-align:center;z-index:40;pointer-events:none;opacity:0;transition:opacity .35s}
-.banner.show{opacity:1}
-.banner b{display:inline-block;font-size:34px;font-weight:900;color:#fff;text-shadow:0 3px 0 #0006,0 0 18px #0006}
-.banner span{display:block;margin-top:6px;font-weight:800;text-shadow:0 2px 0 #0006}
+.banner{position:fixed;left:0;right:0;top:26%;text-align:center;z-index:40;pointer-events:none;opacity:0;transform:scale(.92);transition:opacity .35s,transform .35s}
+.banner.show{opacity:1;transform:none}
+.banner b{display:inline-block;font-size:40px;font-weight:900;color:#fff;letter-spacing:.5px;text-shadow:0 3px 0 rgba(0,0,0,.35),0 0 24px rgba(0,0,0,.35)}
+.banner span{display:block;margin-top:6px;font-weight:800;font-size:15px;text-shadow:0 2px 0 rgba(0,0,0,.4)}
 
-.screen{position:fixed;inset:0;background:rgba(14,20,40,.82);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px;overflow-y:auto}
-.card{background:#1b2547;border:2px solid var(--line);border-radius:20px;padding:22px;max-width:720px;width:100%;text-align:center}
-.card h1{margin:0 0 4px;font-size:30px;font-weight:900}
-.card p{margin:0 0 16px;color:#cdd6f4}
-.maps{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
-.map{border:3px solid #fff3;border-radius:16px;padding:0 0 12px;cursor:pointer;color:#fff;background:#ffffff10;overflow:hidden;font-weight:900;font-size:17px}
-.map .sw{height:90px;margin-bottom:10px;display:flex;align-items:flex-end;justify-content:center;gap:6px;padding-bottom:12px}
-.map .sw i{width:28px;border-radius:6px 6px 0 0;display:block}
-.map small{display:block;font-weight:600;font-size:12px;color:#cdd6f4;margin-top:4px;padding:0 10px}
-.big{border:none;border-radius:14px;padding:12px 22px;font-weight:900;font-size:16px;cursor:pointer;margin:4px}
-.big.go{background:var(--green);color:#063b17}.big.alt{background:#ffffff22;color:#fff}
-.load{font-weight:800;font-size:16px}
+/* full screens */
+.screen{position:fixed;inset:0;background:rgba(12,18,40,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px;overflow-y:auto}
+.card{background:rgba(20,28,58,.9);border:1px solid var(--line);border-radius:24px;padding:24px;max-width:760px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35);margin:auto}
+.card h1{margin:0 0 6px;font-size:32px;font-weight:900;letter-spacing:.3px}
+.card p{margin:0 0 18px;color:var(--soft);line-height:1.4}
+.maps{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.map{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;border:2px solid var(--line);border-radius:18px;padding:0 0 14px;cursor:pointer;color:#fff;background:var(--glass2);overflow:hidden;font-weight:900;font-size:18px;transition:transform .15s,border-color .15s}
+.map:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.5)}
+.map .pic{height:130px;margin-bottom:10px;display:flex;align-items:center;justify-content:center}
+.map .pic img{width:100%;height:100%;object-fit:cover;display:block}
+.map small{display:block;font-weight:600;font-size:12px;color:var(--soft);margin-top:4px;padding:0 12px}
+.big{border:none;border-radius:14px;padding:13px 24px;font-weight:900;font-size:16px;cursor:pointer;margin:4px}
+.big.go{background:linear-gradient(180deg,#5be38a,#27b457);color:#05361a;box-shadow:0 4px 0 #16823b}.big.alt{background:var(--glass2);border:1px solid var(--line);color:#fff}
 .nogl{max-width:420px}
-@media (max-width:600px){
-  .chip{font-size:12px;padding:5px 8px}.tbtn{font-size:12px;padding:6px 8px}.tbtn .lb{display:none}
-  .towers{grid-template-columns:repeat(5,1fr)}.tw{font-size:10px;padding:6px 2px}.tw .desc{display:none}
-  .start{font-size:16px;padding:10px 16px}.banner b{font-size:26px}
+
+/* loading */
+#loading,#mapScreen.first{background:radial-gradient(ellipse at 50% 30%,#3b3f9e 0%,#1b1f4d 55%,#0d1030 100%);flex-direction:column;gap:14px;-webkit-backdrop-filter:none;backdrop-filter:none}
+#loading h1{margin:0;font-size:34px;font-weight:900;letter-spacing:.5px}
+.ufo{width:150px;height:120px;animation:bob 2.2s ease-in-out infinite}
+.ufo .beam{animation:beam 1.4s ease-in-out infinite;transform-origin:75px 52px}
+@keyframes bob{50%{transform:translateY(-10px)}}
+@keyframes beam{50%{opacity:.35}}
+.lbar{width:min(320px,74vw);height:12px;border-radius:8px;background:#ffffff1c;overflow:hidden;border:1px solid var(--line)}
+.lbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4aa3ff,#b57bff);transition:width .2s}
+.load{font-weight:800;font-size:14px;color:var(--soft)}
+.tip{font-size:13px;color:#9aa6d6;max-width:320px;text-align:center;min-height:36px}
+
+@media (max-width:640px){
+  .chip{font-size:13px;padding:7px 8px;gap:4px}.chip small{display:none}.chip svg{width:15px;height:15px}
+  .ibtn,.gbtn{height:40px}.ibtn{width:40px}.gbtn .lb{display:none}.gbtn{padding:0 11px}
+  .tools{gap:5px}.strip{min-width:120px;font-size:11px}
+  .bossbar{top:96px;width:80vw}
+  .tw{font-size:11px;padding:4px 2px 6px}.tw img,.tw .ph{width:46px;height:46px}.tw .desc{display:none}.towers{gap:5px}
+  .tinfo img,.tinfo .ph{width:64px;height:64px}.stat{grid-template-columns:54px 1fr 38px}
+  .acts button{min-width:90px;font-size:13px;padding:10px 6px}
+  .start{font-size:16px;padding:10px 18px 20px;min-width:140px}body.sheet .start{display:none}.banner b{font-size:28px}
+  .card{padding:18px}.card h1{font-size:26px}.map .pic{height:110px}
 }
 </style>
 <script type="importmap">{"imports":{"three":"./td/lib/three.module.min.js","three/addons/":"./td/lib/addons/"}}</script>
@@ -80,39 +130,53 @@ button{font-family:inherit;touch-action:manipulation}
 <body>
 <canvas id="view"></canvas>
 
-<div class="hud" id="hud">
-  <div class="chips">
-    <span class="chip hearts" id="heartsChip"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg><span id="hearts">20</span></span>
-    <span class="chip coins"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v10"/></svg><span id="coins">0</span></span>
-    <span class="chip">Wave <span id="wave">1</span></span>
-    <span class="chip">Score <span id="score">0</span></span>
+<div class="hud hidden" id="hud">
+  <div class="left">
+    <div class="chips glass">
+      <span class="chip hearts" id="heartsChip"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg><span id="hearts">20</span></span>
+      <span class="chip coins"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v10"/></svg><span id="coins">0</span></span>
+      <span class="chip"><small>Wave</small><span id="wave">1</span></span>
+      <span class="chip"><small>Score</small><span id="score">0</span></span>
+    </div>
+    <div class="strip glass" id="strip"><span id="stripText">Build phase</span><div class="bar"><i id="stripFill"></i></div></div>
   </div>
   <div class="tools">
-    <button class="tbtn gold" id="coinBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></svg><span>Get coins</span></button>
-    <button class="tbtn" id="viewBtn" type="button" title="Reset view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span class="lb">View</span></button>
-    <button class="tbtn" id="mapsBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg><span class="lb">Maps</span></button>
-    <button class="tbtn" id="muteBtn" type="button" title="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path id="volWave" d="M15.5 8.5a5 5 0 0 1 0 7"/><path id="volX" class="hidden" d="m16 9 6 6M22 9l-6 6"/></svg></button>
+    <button class="gbtn" id="coinBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></svg><span class="lb">Get coins</span></button>
+    <button class="ibtn glass" id="viewBtn" type="button" title="Reset view" aria-label="Reset view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
+    <button class="ibtn glass" id="mapsBtn" type="button" title="Maps" aria-label="Maps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></button>
+    <button class="ibtn glass" id="muteBtn" type="button" title="Sound" aria-label="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path id="volWave" d="M15.5 8.5a5 5 0 0 1 0 7"/><path id="volX" class="hidden" d="m16 9 6 6M22 9l-6 6"/></svg></button>
   </div>
 </div>
-<div class="bossbar hidden" id="bossBar"><b>MOTHERSHIP</b><div class="bar"><i id="bossFill"></i></div></div>
+<div class="bossbar glass hidden" id="bossBar"><b>MOTHERSHIP</b><div class="bar"><i id="bossFill"></i></div></div>
 <button class="start hidden" id="startBtn" type="button">Start wave 1</button>
-<div class="panel hidden" id="panel"></div>
-<div class="toast" id="toast"></div>
+<div class="panel glass hidden" id="panel"></div>
+<div class="toast glass" id="toast"></div>
 <div class="banner" id="banner"><b id="bannerT"></b><span id="bannerS"></span></div>
 
-<div class="screen" id="loading"><div class="load" id="loadText">Loading 3D models...</div></div>
-<div class="screen hidden" id="mapScreen"><div class="card">
+<div class="screen" id="loading">
+  <svg class="ufo" viewBox="0 0 150 120" aria-hidden="true">
+    <path class="beam" d="M58 52h34l26 64H32z" fill="#b8f3ff" opacity=".6"/>
+    <ellipse cx="75" cy="34" rx="22" ry="18" fill="#9fe6ff" stroke="#fff" stroke-width="3"/>
+    <ellipse cx="75" cy="46" rx="60" ry="14" fill="#8a93b8" stroke="#fff" stroke-width="3"/>
+    <circle cx="40" cy="47" r="4" fill="#ffcf3f"/><circle cx="62" cy="51" r="4" fill="#ffcf3f"/><circle cx="88" cy="51" r="4" fill="#ffcf3f"/><circle cx="110" cy="47" r="4" fill="#ffcf3f"/>
+  </svg>
+  <h1>Tower Defence</h1>
+  <div class="lbar"><i id="loadBar"></i></div>
+  <div class="load" id="loadText">Loading 3D models...</div>
+  <div class="tip" id="tip"></div>
+</div>
+<div class="screen hidden first" id="mapScreen"><div class="card">
   <h1>Tower Defence</h1>
   <p>Build towers beside the path and stop the UFOs before they reach your castle. Answer questions to earn coins.</p>
   <div class="maps" id="mapList"></div>
 </div></div>
-<div class="screen hidden" id="overScreen"><div class="card">
+<div class="screen hidden" id="overScreen"><div class="card" style="max-width:460px">
   <h1>Game over</h1>
   <p id="overText"></p>
   <button class="big go" id="againBtn" type="button">Play again</button><button class="big alt" id="overMapsBtn" type="button">Pick a map</button>
 </div></div>
 <div class="screen hidden" id="askScreen"><div class="card" style="max-width:420px">
-  <h1 style="font-size:22px">Pick a new map?</h1>
+  <h1 style="font-size:24px">Pick a new map?</h1>
   <p>This game ends and the new map starts at wave 1.</p>
   <button class="big go" id="askYes" type="button">Pick a map</button><button class="big alt" id="askNo" type="button">Keep playing</button>
 </div></div>
@@ -129,14 +193,11 @@ const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];          // N E S W as [dx, dz]
 /* ================= maps ================= */
 // Each map is a 14 x 10 grid of kit tiles. The path is a list of corners (cells); the river (grass map) too.
 const MAPS = [
-  { id: 'grass', name: 'Grass', desc: 'A green meadow with a river and bridges', theme: 'grass', sky: '#9fd6f0', ground: '#53b878',
-    sw: ['#58c27a', '#58c27a', '#6ab7ff', '#58c27a', '#d98a5f'],
+  { id: 'grass', name: 'Grass', desc: 'A green meadow with a river and bridges', theme: 'grass', sky: ['#c4e8ff', '#7cc4ef'], soil: 0x7b5236, rock: 0x8e8a96,
     path: [[0, 1], [11, 1], [11, 4], [1, 4], [1, 7], [12, 7]], river: [[7, 0], [7, 9]], seed: 3 },
-  { id: 'autumn', name: 'Autumn', desc: 'Orange woods and a long zigzag', theme: 'autumn', sky: '#f6d3a8', ground: '#ef9545',
-    sw: ['#f0973f', '#e8833a', '#c86a35', '#f0973f', '#9fb0d8'],
+  { id: 'autumn', name: 'Autumn', desc: 'Orange woods and a long zigzag', theme: 'autumn', sky: ['#ffe6c4', '#f2a868'], soil: 0x6e4127, rock: 0x9c8b7c,
     path: [[0, 2], [3, 2], [3, 7], [7, 7], [7, 1], [11, 1], [11, 6], [12, 6]], seed: 11 },
-  { id: 'snow', name: 'Snow', desc: 'A frozen field with a winding road', theme: 'snow', sky: '#cfe6f7', ground: '#e9f2fb',
-    sw: ['#ffffff', '#e4f0fb', '#bfe0f5', '#ffffff', '#c9d3e8'],
+  { id: 'snow', name: 'Snow', desc: 'A frozen field with a winding road', theme: 'snow', sky: ['#eef6ff', '#a6c8e6'], soil: 0x7d6a62, rock: 0xa9b3c6,
     path: [[0, 8], [3, 8], [3, 1], [7, 1], [7, 8], [11, 8], [11, 1], [12, 1]], seed: 7 }
 ];
 const GW = 14, GH = 10;
@@ -170,26 +231,26 @@ const UFOS = {
 /* ================= 3D setup ================= */
 const canvas = $('view');
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); }
 catch (e) {
   $('loadText').innerHTML = '<div class="card nogl"><h1 style="font-size:22px">3D is not available</h1><p>This device or browser could not start 3D graphics, so Tower Defence can\'t run here. Try another game.</p></div>';
   throw e;
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setClearColor(0x000000, 0); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.dampingFactor = 0.12;
-controls.minDistance = 5; controls.maxDistance = 26; controls.maxPolarAngle = 1.38;
+controls.minDistance = 5; controls.maxDistance = 30;
+controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI - 0.02;  // all the way round: over the top and underneath
 controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 scene.add(new THREE.HemisphereLight(0xffffff, 0x6b7a90, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 2.2);
 sun.position.set(-6, 12, 7); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
 Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 40 }); sun.shadow.bias = -0.0015;
 scene.add(sun);
-const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshLambertMaterial({ color: '#4fb06a' }));
-ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; scene.add(ground);
+const under = new THREE.DirectionalLight(0xdfe8ff, 1.1); under.position.set(4, -10, -5); scene.add(under);   // lights the bottom of the island
 const world = new THREE.Group(); scene.add(world);          // everything that belongs to the current map
 const fx = new THREE.Group(); scene.add(fx);
 
@@ -198,9 +259,9 @@ function fitView() {
 }
 function resetView() {          // the whole map in view; on an upright screen the map's long side runs down the screen
   const a = camera.aspect, tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  if (a >= 1) { const d = 15.5 * Math.max(1, 1.35 / a); camera.position.set(0, d * 0.78, d * 0.62); controls.target.set(0, 0, 0.4); }
-  else { const d = Math.max(14, 6.2 / (tanH * a)); camera.position.set(d * 0.55, d * 0.84, 0); controls.target.set(0.4, 0, 0); }
-  controls.maxDistance = Math.max(26, camera.position.length() * 1.3); controls.update();
+  if (a >= 1) { const d = 18.5 * Math.max(1, 1.35 / a); camera.position.set(0, d * 0.64, d * 0.78); controls.target.set(0, -0.6, 0.3); }
+  else { const d = Math.max(16, 7 / (tanH * a)); camera.position.set(d * 0.74, d * 0.66, 0); controls.target.set(0.3, -0.6, 0); }
+  controls.maxDistance = Math.max(30, camera.position.length() * 1.4); controls.update();
 }
 addEventListener('resize', fitView); fitView();
 
@@ -225,7 +286,8 @@ async function loadModels() {
   await Promise.all(names.map(name => loader.loadAsync('td/models/' + name + '.glb').then(g => {
     g.scene.traverse(o => { if (o.isMesh) { o.material = themeMat('base'); o.castShadow = true; o.receiveShadow = true; } });
     MODELS[name] = g.scene; HEIGHT[name] = new THREE.Box3().setFromObject(g.scene).max.y;
-    $('loadText').textContent = 'Loading 3D models... ' + Math.round(++n / names.length * 100) + '%';
+    const f = ++n / names.length; $('loadBar').style.width = Math.round(f * 90) + '%';
+    $('loadText').textContent = 'Loading 3D models... ' + Math.round(f * 100) + '%';
   })));
 }
 function model(name, theme) {
@@ -233,6 +295,38 @@ function model(name, theme) {
   if (theme === 'autumn') o.traverse(m => { if (m.isMesh) m.material = themeMat('autumn'); });
   return o;
 }
+
+/* ================= pictures for the menus ================= */
+// Rendered once after loading with a small second renderer, then kept as images.
+const PIC = { tower: {}, map: {} };
+function makePictures() {
+  let r; try { r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch (e) { return; }
+  r.setPixelRatio(1); r.setClearColor(0x000000, 0);
+  const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x6b7a90, 1.6));
+  const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(-6, 12, 7); sc.add(d);
+  const d2 = new THREE.DirectionalLight(0xdfe8ff, 1.1); d2.position.set(4, -10, -5); sc.add(d2);
+  const shoot = (obj, w, h, dir, tight) => {
+    r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); sc.add(obj);
+    const sph = new THREE.Box3().setFromObject(obj).getBoundingSphere(new THREE.Sphere());
+    const half = Math.min(THREE.MathUtils.degToRad(cam.fov / 2), Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect));
+    cam.position.copy(sph.center).addScaledVector(dir.clone().normalize(), sph.radius / Math.sin(half) * tight); cam.lookAt(sph.center);
+    r.render(sc, cam); const url = r.domElement.toDataURL('image/png'); sc.remove(obj); return url;
+  };
+  try {
+    TOWER_IDS.forEach(id => {
+      const g = new THREE.Group(), tm = towerModel(id, 'grass'); g.add(model('tile', 'grass'), tm.grp);
+      if (tm.weapon) tm.weapon.rotation.y = 0.6;
+      PIC.tower[id] = shoot(g, 128, 128, new THREE.Vector3(1, 0.85, 1.4), 0.78);
+    });
+    MAPS.forEach(m => { const g = new THREE.Group(); buildMap(m, g); PIC.map[m.id] = shoot(g, 380, 230, new THREE.Vector3(0.35, 0.8, 1), 0.62); });
+  } catch (e) { console.error(e); }
+  r.dispose(); try { r.forceContextLoss(); } catch (e) {}
+}
+const COIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><circle cx="12" cy="12" r="9"/><path d="M12 7v10"/></svg>';
+const XSVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const pic = id => PIC.tower[id] ? '<img alt="" src="' + PIC.tower[id] + '">' : '<span class="ph" style="background:' + TOWERS[id].color + '"></span>';
+const CHIP = ['#c9ced8', '#e0915a', '#d6e2f2', '#ffcc3a'];
 
 /* ================= state ================= */
 let G = null;                 // the current game
@@ -261,16 +355,34 @@ function rotFor(base, want) {
 }
 function edgeDir(c) { return c[0] === 0 ? 3 : c[0] === GW - 1 ? 1 : c[1] === 0 ? 0 : 2; }
 
-function buildMap(def) {
-  world.clear(); fx.clear();
+function setSky(def) { document.body.style.setProperty('--sky1', def.sky[0]); document.body.style.setProperty('--sky2', def.sky[1]); }
+// the floating island under the tiles: a soil layer, a rock layer, and rocky spikes hanging below
+function islandBase(def) {
+  const g = new THREE.Group(), R = rng(def.seed + 5);
+  const soil = new THREE.MeshStandardMaterial({ color: def.soil, roughness: 1, flatShading: true });
+  const rock = new THREE.MeshStandardMaterial({ color: def.rock, roughness: 1, flatShading: true });
+  const box = (w, h, d, y, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.y = y; o.receiveShadow = true; g.add(o); return o; };
+  box(GW, 0.45, GH, -0.225, soil);
+  box(GW - 0.5, 0.7, GH - 0.5, -0.8, rock);
+  box(GW - 2.2, 0.6, GH - 2.2, -1.42, rock);
+  for (let i = 0; i < 16; i++) {
+    const r = 0.6 + R() * 1.1, h = 1.2 + R() * 2.2;
+    const o = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5 + Math.floor(R() * 3)), rock);
+    o.rotation.x = Math.PI; o.rotation.y = R() * 6;
+    o.position.set((R() - 0.5) * (GW - 4.5), -1.7 - h / 2 + 0.2, (R() - 0.5) * (GH - 4.5)); g.add(o);
+  }
+  return g;
+}
+function buildMap(def, root = world) {
+  if (root === world) { world.clear(); fx.clear(); setSky(def); }
   const snow = def.theme === 'snow', T = n => (snow ? 'snow-' + n : n);
-  scene.background = new THREE.Color(def.sky); ground.material.color.set(def.ground);
+  root.add(islandBase(def));
   const path = raster(def.path), river = def.river ? raster(def.river) : [];
   const cells = {};                                       // key -> 'path' | 'river' | 'bridge' | 'castle' | 'decor' | 'grass'
   const pathIdx = {}; path.forEach((c, i) => { pathIdx[key(...c)] = i; cells[key(...c)] = 'path'; });
   const riverIdx = {}; river.forEach((c, i) => { riverIdx[key(...c)] = i; cells[key(...c)] = cells[key(...c)] === 'path' ? 'bridge' : 'river'; });
   const castle = path[path.length - 1]; cells[key(...castle)] = 'castle';
-  const add = (name, x, z, k = 0, y = 0) => { const o = model(name, def.theme); o.position.copy(cellPos(x, z)); o.position.y = y; o.rotation.y = k * Math.PI / 2; o.scale.set(1.004, 1, 1.004); world.add(o); return o; };   // a hair bigger: no seams between tiles
+  const add = (name, x, z, k = 0, y = 0) => { const o = model(name, def.theme); o.position.copy(cellPos(x, z)); o.position.y = y; o.rotation.y = k * Math.PI / 2; o.scale.set(1.004, 1, 1.004); root.add(o); return o; };   // a hair bigger: no seams between tiles
   const R = rng(def.seed);
   for (let z = 0; z < GH; z++) for (let x = 0; x < GW; x++) {
     const kk = key(x, z), t = cells[kk];
@@ -300,14 +412,20 @@ function buildMap(def) {
   // the castle: a tall square keep on the last path cell
   const cp = cellPos(...castle), keep = new THREE.Group(); let y = 0.2;
   ['tower-square-bottom-b', 'tower-square-middle-a', 'tower-square-middle-b', 'tower-square-roof-a'].forEach(p => { const o = model(p, def.theme); o.position.y = y; y += HEIGHT[p]; keep.add(o); });
-  keep.scale.setScalar(0.78); keep.position.copy(cp); world.add(keep);
+  keep.scale.setScalar(0.78); keep.position.copy(cp); root.add(keep);
   // the route UFOs fly: from outside the map edge, through every path cell, to the castle
   const first = path[0], ed = DIRS[edgeDir(first)];
   const route = [cellPos(first[0] + ed[0] * 2, first[1] + ed[1] * 2)].concat(path.map(c => cellPos(...c)));
   const segs = []; let total = 0;
   for (let i = 0; i < route.length - 1; i++) { const l = route[i].distanceTo(route[i + 1]); segs.push({ a: route[i], b: route[i + 1], s: total, l }); total += l; }
-  const sel = model('selection-a', def.theme); sel.visible = false; sel.traverse(o => { o.castShadow = false; }); world.add(sel);
-  return { cells, path, route: segs, len: total, castle, sel };
+  const sel = model('selection-a', def.theme); sel.visible = false; sel.traverse(o => { o.castShadow = false; }); root.add(sel);
+  // the range circle shown around a selected tower
+  const ring = new THREE.Group(), rm = { transparent: true, depthWrite: false, color: 0xffffff };
+  const edge = new THREE.Mesh(new THREE.RingGeometry(0.95, 1, 72), new THREE.MeshBasicMaterial({ ...rm, opacity: 0.85 }));
+  const fill = new THREE.Mesh(new THREE.CircleGeometry(0.95, 72), new THREE.MeshBasicMaterial({ ...rm, opacity: 0.16 }));
+  [edge, fill].forEach(m => { m.rotation.x = -Math.PI / 2; m.renderOrder = 5; ring.add(m); });
+  ring.position.y = 0.24; ring.visible = false; root.add(ring);
+  return { cells, path, route: segs, len: total, castle, sel, ring };
 }
 function along(map, d) {
   const segs = map.route; d = Math.max(0, Math.min(map.len, d));
@@ -322,7 +440,7 @@ function newGame(mapId) {
   G = { def, map, wave: 1, hearts: 20, coins: 150, score: 0, phase: 'build', towers: {}, ufos: [], shots: [], spawnQ: [], spawnT: 0, sel: null, bossN: 0, t: 0 };
   answers.length = 0;
   ['mapScreen', 'overScreen', 'askScreen'].forEach(s => $(s).classList.add('hidden'));
-  closePanel(); resetView(); hud();
+  $('hud').classList.remove('hidden'); $('mapScreen').classList.remove('first'); closePanel(); resetView(); hud();
   banner('Wave 1', 'Tap grass to build a tower, then press Start');
 }
 function hud() {
@@ -330,10 +448,21 @@ function hud() {
   $('hearts').textContent = G.hearts; $('heartsChip').classList.toggle('low', G.hearts <= 5);
   $('coins').textContent = G.coins; $('wave').textContent = G.wave; $('score').textContent = G.score;
   const sb = $('startBtn'); sb.classList.toggle('hidden', G.phase !== 'build'); sb.textContent = 'Start wave ' + G.wave;
+  sb.dataset.sub = G.wave % 10 === 0 ? 'Mothership wave' : waveList(G.wave).length + ' UFOs coming';
   $('coinBtn').disabled = !(G.phase === 'build' || G.phase === 'wave');
   if (G.sel && !$('panel').classList.contains('hidden')) refreshPanel();
 }
 let toastT; function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1400); }
+let stripKey = '';
+function strip() {               // the wave progress line under the stats
+  if (!G) return;
+  let txt = 'Build phase', f = 0;
+  if (G.phase === 'wave') { const left = G.spawnQ.length + G.ufos.length; txt = left + (left === 1 ? ' UFO' : ' UFOs') + ' left'; f = 1 - left / Math.max(left, G.waveTotal || 1); }
+  else if (G.phase === 'quiz') { txt = 'Wave cleared'; f = 1; }
+  else if (G.phase === 'over') txt = 'Game over';
+  const k = txt + '|' + f.toFixed(3); if (k === stripKey) return; stripKey = k;
+  $('stripText').textContent = txt; $('stripFill').style.width = (f * 100).toFixed(1) + '%';
+}
 let banT; function banner(a, b = '') { $('bannerT').textContent = a; $('bannerS').textContent = b; $('banner').classList.add('show'); clearTimeout(banT); banT = setTimeout(() => $('banner').classList.remove('show'), 2000); }
 
 function waveList(n) {          // what each wave sends, in order
@@ -352,7 +481,7 @@ function waveList(n) {          // what each wave sends, in order
 }
 function startWave() {
   if (!G || G.phase !== 'build') return;
-  G.phase = 'wave'; G.spawnQ = waveList(G.wave); G.spawnT = 0; hud();
+  G.phase = 'wave'; G.spawnQ = waveList(G.wave); G.waveTotal = G.spawnQ.length; G.spawnT = 0; hud();
   banner(G.wave % 10 === 0 ? 'Mothership!' : 'Wave ' + G.wave, G.wave % 10 === 0 ? 'Shoot down the giant UFO' : '');
 }
 function hpScale(n) { return 1 + 0.22 * (n - 1) + 0.012 * (n - 1) * (n - 1); }
@@ -389,11 +518,7 @@ function build(type, x, z) {
   if (!G || !T || !canBuild(x, z)) return false;
   if (G.coins < T.cost) { toast('Not enough coins'); return false; }
   G.coins -= T.cost;
-  const grp = new THREE.Group(), body = new THREE.Group(); let y = 0.2;
-  T.parts.forEach(p => { const o = model(p, G.def.theme); o.position.y = p === 'tower-round-crystals' ? y + 0.37 : y; y += p === 'tower-round-crystals' ? 0.74 : HEIGHT[p]; body.add(o); });
-  grp.add(body);
-  let weapon = null;
-  if (T.weapon) { weapon = model(T.weapon, G.def.theme); weapon.position.y = y + 0.05; grp.add(weapon); }
+  const { grp, body, weapon, y } = towerModel(type, G.def.theme);
   grp.scale.setScalar(0.78); grp.position.copy(cellPos(x, z)); world.add(grp);
   const t = { type, x, z, lvl: 0, grp, body, weapon, cd: 0.3, top: (y + 0.3) * 0.78, spent: T.cost, aim: 0, mats: [] };
   // each tower gets its own stone material, so upgrades can change its color
@@ -401,6 +526,14 @@ function build(type, x, z) {
   t.hp = towerStats(t).max; t.bar = hpBar(0.8); t.bar.visible = false; world.add(t.bar);
   t.bar.position.set(grp.position.x, t.top + 0.35, grp.position.z);
   G.towers[key(x, z)] = t; pop(grp); sfx('build'); hud(); return true;
+}
+function towerModel(type, theme) {
+  const T = TOWERS[type], grp = new THREE.Group(), body = new THREE.Group(); let y = 0.2;
+  T.parts.forEach(p => { const o = model(p, theme); o.position.y = p === 'tower-round-crystals' ? y + 0.37 : y; y += p === 'tower-round-crystals' ? 0.74 : HEIGHT[p]; body.add(o); });
+  grp.add(body);
+  let weapon = null;
+  if (T.weapon) { weapon = model(T.weapon, theme); weapon.position.y = y + 0.05; grp.add(weapon); }
+  return { grp, body, weapon, y };
 }
 function upgradeCost(t) { return t.lvl >= 3 ? 0 : Math.round(TOWERS[t.type].cost * UP_COST[t.lvl + 1] / 5) * 5; }
 function upgrade(t) {
@@ -623,9 +756,10 @@ function tapCell(x, z) {
 }
 function select(x, z) {
   G.sel = { x, z }; const s = G.map.sel; s.visible = true; s.position.copy(cellPos(x, z)); s.position.y = 0.2;
-  $('panel').classList.remove('hidden'); refreshPanel(true);
+  G.map.ring.visible = false; $('panel').classList.remove('hidden'); document.body.classList.add('sheet'); refreshPanel(true);
 }
-function closePanel() { if (G) { G.sel = null; G.map.sel.visible = false; } $('panel').classList.add('hidden'); $('panel').innerHTML = ''; }
+function showRange(x, z, r) { const g = G.map.ring; g.visible = true; g.position.x = cellPos(x, z).x; g.position.z = cellPos(x, z).z; g.scale.set(r, 1, r); }
+function closePanel() { if (G) { G.sel = null; G.map.sel.visible = false; G.map.ring.visible = false; } $('panel').classList.add('hidden'); $('panel').innerHTML = ''; document.body.classList.remove('sheet'); }
 function refreshPanel(fresh) {
   const p = $('panel'), s = G.sel; if (!s) return;
   const t = G.towers[key(s.x, s.z)];
@@ -634,16 +768,24 @@ function refreshPanel(fresh) {
     p.querySelectorAll('[data-b]').forEach(b => { b.disabled = G.coins < TOWERS[b.dataset.b].cost; }); return;
   }
   p.dataset.mode = mode;
+  const close = '<button class="x" data-x type="button" aria-label="Close">' + XSVG + '</button>';
   if (!t) {
-    p.innerHTML = '<div class="hd">Build a tower<button class="x" data-x type="button">&times;</button></div><div class="towers">' +
-      TOWER_IDS.map(id => { const T = TOWERS[id]; return '<button class="tw" type="button" data-b="' + id + '"' + (G.coins < T.cost ? ' disabled' : '') + '><span class="dot" style="background:' + T.color + '"></span>' + T.name + '<small>' + T.cost + '</small><span class="desc">' + T.desc + '</span></button>'; }).join('') + '</div>';
-    p.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { if (build(b.dataset.b, s.x, s.z)) refreshPanel(true); });
+    p.innerHTML = '<div class="hd">Build a tower <small>on this tile</small>' + close + '</div><div class="towers">' +
+      TOWER_IDS.map(id => { const T = TOWERS[id]; return '<button class="tw" type="button" data-b="' + id + '"' + (G.coins < T.cost ? ' disabled' : '') + '>' + pic(id) + T.name + '<span class="desc">' + T.desc + '</span><span class="cost">' + COIN + T.cost + '</span></button>'; }).join('') + '</div>';
+    p.querySelectorAll('[data-b]').forEach(b => {
+      b.onclick = () => { if (build(b.dataset.b, s.x, s.z)) refreshPanel(true); };
+      b.onpointerenter = () => showRange(s.x, s.z, TOWERS[b.dataset.b].range);      // preview the range on a mouse
+      b.onpointerleave = () => { if (!G.towers[key(s.x, s.z)]) G.map.ring.visible = false; };
+    });
   } else {
-    const st = towerStats(t), uc = upgradeCost(t), rc = repairCost(t), L = LEVELS[t.lvl];
-    p.innerHTML = '<div class="hd">' + TOWERS[t.type].name + ' <span style="color:#cdd6f4;font-weight:600">' + L.name + '</span><span class="lvl">' +
-      LEVELS.map((l, i) => '<i style="background:' + (i <= t.lvl ? '#' + l.tint.toString(16).padStart(6, '0') : 'transparent') + '"></i>').join('') + '</span><button class="x" data-x type="button">&times;</button></div>' +
-      '<div class="info"><span>Damage ' + st.dmg.toFixed(1) + '</span><span>Range ' + st.range.toFixed(1) + '</span><span>Health ' + Math.max(0, Math.ceil(t.hp)) + ' / ' + st.max + '</span></div>' +
-      '<div class="hpbar"><i style="width:' + Math.max(0, t.hp / st.max * 100) + '%"></i></div><div class="acts">' +
+    const st = towerStats(t), uc = upgradeCost(t), rc = repairCost(t), L = LEVELS[t.lvl], hpF = Math.max(0, t.hp / st.max);
+    const bar = (label, f, val, col) => '<div class="stat"><span>' + label + '</span><span class="bar"><i style="width:' + Math.round(Math.min(1, f) * 100) + '%;background:' + col + '"></i></span><b>' + val + '</b></div>';
+    p.innerHTML = '<div class="hd">' + TOWERS[t.type].name + ' <span class="lvchip" style="background:' + CHIP[t.lvl] + '">' + L.name + '</span><span class="lvl">' +
+      LEVELS.map((l, i) => '<i style="background:' + (i <= t.lvl ? CHIP[i] : 'transparent') + '"></i>').join('') + '</span>' + close + '</div>' +
+      '<div class="tinfo">' + pic(t.type) + '<div class="stats">' +
+      bar('Damage', st.dmg / 46, st.dmg.toFixed(1), '#ff8a5a') + bar('Range', st.range / 5.7, st.range.toFixed(1), '#4aa3ff') +
+      bar('Speed', 1 / st.cd / 8, (1 / st.cd).toFixed(1) + '/s', '#b57bff') +
+      bar('Health', hpF, Math.max(0, Math.ceil(t.hp)) + '/' + st.max, hpF > 0.5 ? '#3fcf6e' : hpF > 0.25 ? '#ffcf3f' : '#ff5a5a') + '</div></div><div class="acts">' +
       (uc ? '<button class="up" data-up type="button"' + (G.coins < uc ? ' disabled' : '') + '>Upgrade to ' + LEVELS[t.lvl + 1].name + ' · ' + uc + '</button>' : '<button class="up" disabled type="button">Max level</button>') +
       '<button class="rep" data-rep type="button"' + (!rc || G.coins < rc ? ' disabled' : '') + '>' + (rc ? 'Repair · ' + rc : 'Full health') + '</button>' +
       '<button class="sell" data-sell type="button">Sell +' + Math.floor(t.spent * 0.6) + '</button></div>';
@@ -651,6 +793,7 @@ function refreshPanel(fresh) {
     if (q('[data-up]')) q('[data-up]').onclick = () => { upgrade(t); refreshPanel(true); };
     q('[data-rep]').onclick = () => { repair(t); refreshPanel(true); };
     q('[data-sell]').onclick = () => sell(t);
+    showRange(t.x, t.z, st.range);
   }
   p.querySelector('[data-x]').onclick = closePanel;
 }
@@ -681,9 +824,11 @@ $('askNo').onclick = () => { $('askScreen').classList.add('hidden'); paused = fa
 $('againBtn').onclick = () => newGame(G.def.id);
 $('overMapsBtn').onclick = showMaps;
 function showMaps() { closePanel(); $('overScreen').classList.add('hidden'); $('bossBar').classList.add('hidden'); $('mapScreen').classList.remove('hidden'); if (G) G.phase = 'over'; }
-$('mapList').innerHTML = MAPS.map(m => '<button class="map" type="button" data-map="' + m.id + '"><div class="sw" style="background:' + m.sky + '">' +
-  m.sw.map((c, i) => '<i style="background:' + c + ';height:' + [30, 48, 38, 56, 26][i] + 'px"></i>').join('') + '</div>' + m.name + '<small>' + m.desc + '</small></button>').join('');
-$('mapList').querySelectorAll('[data-map]').forEach(b => b.onclick = () => newGame(b.dataset.map));
+function renderMapList() {
+  $('mapList').innerHTML = MAPS.map(m => '<button class="map" type="button" data-map="' + m.id + '"><div class="pic" style="background:linear-gradient(180deg,' + m.sky[0] + ',' + m.sky[1] + ')">' +
+    (PIC.map[m.id] ? '<img alt="" src="' + PIC.map[m.id] + '">' : '') + '</div>' + m.name + '<small>' + m.desc + '</small></button>').join('');
+  $('mapList').querySelectorAll('[data-map]').forEach(b => b.onclick = () => newGame(b.dataset.map));
+}
 paintMute();
 
 /* ================= main loop ================= */
@@ -703,12 +848,23 @@ function loop(now) {
     for (const u of G.ufos) if (u.bar.visible) u.bar.quaternion.copy(camera.quaternion);
     for (const t of Object.values(G.towers)) if (t.bar.visible) t.bar.quaternion.copy(camera.quaternion);
   }
-  controls.update(); renderer.render(scene, camera);
+  strip();
+  controls.update();
+  const tg = controls.target, c = tg.clone();              // panning stays over the island
+  c.x = Math.max(-8, Math.min(8, c.x)); c.y = Math.max(-2, Math.min(2, c.y)); c.z = Math.max(-6, Math.min(6, c.z));
+  if (!c.equals(tg)) { const dv = c.sub(tg); tg.add(dv); camera.position.add(dv); }
+  renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
 
-loadModels().then(() => {
-  $('loading').classList.add('hidden'); $('mapScreen').classList.remove('hidden');
+const TIPS = ['Drag to spin the map all the way round. Pinch or scroll to zoom.', 'Crystal towers slow UFOs down so other towers can hit them.',
+  'Gunships zap your towers. Tap a tower to repair it.', 'Shoot an abductor before its beam lifts your tower away.',
+  'A giant mothership arrives every 10 waves.', 'Upgrade towers from grey to bronze, silver and gold.', 'Right answers earn big coins. Use Get coins any time.'];
+let tipI = Math.floor(Math.random() * TIPS.length); const showTip = () => { $('tip').textContent = TIPS[tipI++ % TIPS.length]; };
+showTip(); const tipTimer = setInterval(showTip, 3000);
+loadModels().then(() => new Promise(r => { $('loadText').textContent = 'Building the maps...'; requestAnimationFrame(() => setTimeout(r, 0)); })).then(() => {
+  makePictures(); renderMapList(); setSky(MAPS[0]); $('loadBar').style.width = '100%';
+  clearInterval(tipTimer); $('loading').classList.add('hidden'); $('mapScreen').classList.remove('hidden');
   resetView(); requestAnimationFrame(loop);
   window.__td.ready = true;
 }).catch(e => { $('loadText').textContent = 'Could not load the 3D models. Check your internet and reload.'; console.error(e); });
@@ -729,6 +885,7 @@ window.__td = {
   hurtTower: (x, z, n) => hurtTower(G.towers[key(x, z)], n), tap: (x, z) => tapCell(x, z),
   step: (sec) => { for (let i = 0; i < sec * 60; i++) update(1 / 60); },
   screenOf: (x, z) => { const v = cellPos(x, z).setY(0.2).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; },
+  orbit: () => ({ min: controls.minPolarAngle, max: controls.maxPolarAngle }), pics: () => ({ towers: Object.keys(PIC.tower).length, maps: Object.keys(PIC.map).length }),
   view: (px, py, pz, tx, ty, tz) => { camera.position.set(px, py, pz); controls.target.set(tx, ty, tz); controls.update(); }
 };
 </script>
