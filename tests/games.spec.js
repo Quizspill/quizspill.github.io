@@ -264,6 +264,7 @@ test('asteroids: every 5th stage is a Mothership boss with a health bar, and bea
 
 // ---- Tower Defence (3D, castles vs UFOs) ----
 async function openTD(page, map = 'grass') {
+  test.slow();                    // 3D drawn in software on the CI machine is slow: give these tests 3x the time
   const errors = await openGame(page, 'towerdefense');
   await page.waitForFunction(() => window.__td && window.__td.ready, null, { timeout: 20000 });
   await page.locator('[data-map="' + map + '"]').click();
@@ -275,6 +276,7 @@ const QS = qs => ({ type: 'loadQuiz', quizId: 't', questions: qs });
 const Q = (q, c) => ({ question: q, options: ['a', 'b', 'c', 'd'], correct: c });
 
 test('tower defence: 3 maps to pick from (grass with a river, autumn, snow), each a path from the edge to the castle', async ({ page }) => {
+  test.slow();
   const errors = await openGame(page, 'towerdefense');
   await page.waitForFunction(() => window.__td && window.__td.ready, null, { timeout: 20000 });
   await expect(page.locator('#mapScreen h1')).toHaveText('Tower Defence');
@@ -290,6 +292,7 @@ test('tower defence: 3 maps to pick from (grass with a river, autumn, snow), eac
 });
 
 test('tower defence: a loading screen, map pictures, a floating island and a camera that goes all the way round', async ({ page }) => {
+  test.slow();
   const errors = await openGame(page, 'towerdefense');
   await page.waitForFunction(() => window.__td && window.__td.ready, null, { timeout: 20000 });
   await expect(page.locator('#loading')).toBeHidden();
@@ -324,8 +327,9 @@ test('tower defence: towers shoot UFOs down for coins, crystal towers slow them,
   const errors = await openTD(page);
   await td(page, () => { window.__td.setCoins(5000); window.__td.build('turret', 3, 2); window.__td.build('crystal', 4, 2); window.__td.spawn('tank', 2); });
   const c0 = (await td(page, () => window.__td.info())).coins;
-  await expect.poll(() => td(page, () => { window.__td.step(0.5); return (window.__td.ufos()[0] || {}).slow; })).toBe(true);
-  await expect.poll(() => td(page, () => { window.__td.step(1); return window.__td.ufos().length; })).toBe(0);
+  // step the game in code until the crystal tower has slowed the tank (about 3 s of game time), then until it is shot down
+  expect(await td(page, () => { for (let i = 0; i < 40; i++) { window.__td.step(0.25); const u = window.__td.ufos()[0]; if (!u || u.slow) return !!u; } return false; })).toBe(true);
+  expect(await td(page, () => { for (let i = 0; i < 60; i++) { window.__td.step(0.25); if (!window.__td.ufos().length) return true; } return false; })).toBe(true);
   const after = await td(page, () => window.__td.info());
   expect(after.coins).toBe(c0 + 8); expect(after.score).toBe(30);
   const colors = [];
