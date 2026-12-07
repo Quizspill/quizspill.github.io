@@ -96,6 +96,13 @@ The kit has 4 UFO designs (a, b, c, d), each also in an armed version, plus a tr
   - The mothership has 420 health the first time and +60% each time after; it drops a scout every 3.2 s.
 - The name shows as "Tower Defence" (owner's spelling; change `GAMES` in `app.js` and the title in the game to switch to "Defense").
 - On an upright phone the camera turns so the map's long side runs down the screen.
+- Look update (owner's request, Dec 2026):
+  - Each map is a floating island in the sky: soil and rock under the tiles, rocky spikes hanging below. There is no ground plane around the map.
+  - The camera goes all the way round, including over the top and underneath. Panning stays over the island.
+  - A loading screen with a progress bar and game tips.
+  - The UI has glass panels, one stats bar, round icon buttons and a wave progress line.
+  - Real 3D pictures of each tower in the build menu, and map previews in the map picker.
+  - A range circle shows around a selected tower; on a computer, hovering over a tower in the build menu shows its range.
 - Test hooks: `window.__td` (see the bottom of the game file).
 
 ## Open questions for the owner

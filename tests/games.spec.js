@@ -289,6 +289,21 @@ test('tower defence: 3 maps to pick from (grass with a river, autumn, snow), eac
   expect(errors).toEqual([]);
 });
 
+test('tower defence: a loading screen, map pictures, a floating island and a camera that goes all the way round', async ({ page }) => {
+  const errors = await openGame(page, 'towerdefense');
+  await page.waitForFunction(() => window.__td && window.__td.ready, null, { timeout: 20000 });
+  await expect(page.locator('#loading')).toBeHidden();
+  expect(await td(page, () => window.__td.pics())).toEqual({ towers: 5, maps: 3 });
+  await expect(page.locator('[data-map] img')).toHaveCount(3);
+  await page.locator('[data-map="grass"]').click();
+  const o = await td(page, () => window.__td.orbit());
+  expect(o.min).toBe(0); expect(o.max).toBeGreaterThan(3);              // over the top and underneath
+  await td(page, () => window.__td.view(4, -12, 6, 0, -1, 0));          // look from below: no crash, panel still works
+  await td(page, a => window.__td.tap(a[0], a[1]), (await td(page, () => window.__td.grassCells()))[0]);
+  await expect(page.locator('#panel .tw img')).toHaveCount(5);
+  expect(errors).toEqual([]);
+});
+
 test('tower defence: tap grass to build with coins; not on the path, trees or rocks; a UFO that reaches the castle costs hearts', async ({ page }) => {
   const errors = await openTD(page);
   const [x, z] = (await td(page, () => window.__td.grassCells()))[0];
