@@ -77,7 +77,7 @@ test('a game opens with the quiz and closes again', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('Castle Defense replaced Connect 4 in the games list; old Connect 4 results keep their name', async ({ page }) => {
+test('Tower Defence replaced Connect 4 in the games list; old Connect 4 results keep their name', async ({ page }) => {
   const errors = await openApp(page);
   const ids = await page.evaluate(() => GAMES.map(g => g.id));
   expect(ids).toContain('towerdefense');
@@ -88,7 +88,7 @@ test('Castle Defense replaced Connect 4 in the games list; old Connect 4 results
   expect(errors).toEqual([]);
 });
 
-test('the Farm is gone; old Farm assignments open Castle Defense and old results keep their name', async ({ page }) => {
+test('the Farm is gone; old Farm assignments open Tower Defence and old results keep their name', async ({ page }) => {
   const errors = await openApp(page);
   expect(await page.evaluate(() => GAMES.map(g => g.id))).not.toContain('farm');
   expect(await page.evaluate(() => gameName('farm'))).toBe('Farm');
