@@ -1,7 +1,8 @@
 // Automatic browser tests: `npm test` locally, and GitHub runs them on every pull request.
 const { defineConfig, devices } = require('@playwright/test');
 
-const launchOptions = process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {};
+// the 3D game (Tower Defence) needs WebGL; on machines without a GPU Chromium draws it in software (SwiftShader)
+const launchOptions = { args: ['--enable-unsafe-swiftshader'], ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}) };
 
 module.exports = defineConfig({
   testDir: './tests',

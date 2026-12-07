@@ -6,7 +6,7 @@ This file is the memory between work sessions. Read it before starting new featu
 - QuizSpill is a classroom quiz app: teachers make question sets (by hand or with the AI Quiz Maker), make classes with join codes and assign quizzes; students answer the questions inside retro pixel-art mini-games.
 - Live at https://quizspill.github.io (GitHub Pages; repo `Quizspill/quizspill.github.io`). Vanilla JS, no build step.
 - `data.js` is the only file that talks to Firebase (project `classquiz-646fe`): Auth plus Firestore. `firestore.rules` holds the security rules.
-- The games (each its own page in `games/`, loaded in an iframe): Battleship, Asteroids, Platformer (3 worlds of 10 levels: normal, Ice, Beach), Match 3, Checkers, Castle Defense (being rebuilt in 3D as "Tower Defence", castles vs UFOs: spec in `docs/tower-defense.md`).
+- The games (each its own page in `games/`, loaded in an iframe): Battleship, Asteroids, Platformer (3 worlds of 10 levels: normal, Ice, Beach), Match 3, Checkers, Tower Defence (3D, castles vs UFOs, replaced the pixel Castle Defense: spec in `docs/tower-defense.md`).
   - Removed games: Connect 4, Tetris, Block Blast, Bubble Shooter, Hangman. They are listed in `OLD_GAMES` in `app.js` so old results keep their names.
 - Every game is single-player today. A game gets its questions by postMessage (`loadQuiz`) and reports back with `quizAnswer` / `gameEnd`.
 - The site isn't public yet, so breaking old links is fine for now.

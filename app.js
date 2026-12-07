@@ -1927,16 +1927,16 @@ function closeQuestionEditor() {
 /* ===================== Game launcher ===================== */
 /* ---- THE GAMES LIST: to add a game, copy games/_template.html and add ONE line here ---- */
 // bump GAMES_V after changing anything in games/, so phones load the new game instead of an old saved copy
-const GAMES_V = 21;
+const GAMES_V = 22;
 const GAMES = [
   { id: 'battleship', name: 'Battleship',     icon: 'bxs-ship',   color: '#2F65C8', file: 'games/battleship.html' },
   { id: 'asteroids',  name: 'Asteroids',      icon: 'bxs-planet', color: '#0d9488', file: 'games/asteroids.html' },
   { id: 'platformer', name: 'Platformer',     icon: 'bx-run',     color: '#e11d48', file: 'games/platformer.html' },
   { id: 'match3',     name: 'Match 3',        icon: 'bxs-diamond', color: '#db2777', file: 'games/match3.html' },
   { id: 'checkers',   name: 'Checkers',       icon: 'bxs-crown',  color: '#b45309', file: 'games/checkers.html' },
-  { id: 'towerdefense', name: 'Castle Defense', icon: 'bxs-castle', color: '#4b3fd0', file: 'games/towerdefense.html' },
+  { id: 'towerdefense', name: 'Tower Defence', icon: 'bxs-castle', color: '#4b3fd0', file: 'games/towerdefense.html' },
 ];
-const GAME_DESC = { battleship: 'Sink the enemy fleet', asteroids: 'Blast the space rocks', platformer: 'Run, jump, reach the trophy', match3: 'Swap tiles to match 3', checkers: 'Jump and capture the robot', towerdefense: 'Defend the castle' };
+const GAME_DESC = { battleship: 'Sink the enemy fleet', asteroids: 'Blast the space rocks', platformer: 'Run, jump, reach the trophy', match3: 'Swap tiles to match 3', checkers: 'Jump and capture the robot', towerdefense: 'Stop the UFOs' };
 const gameBtns = (attr, id) => `<button class="playbtn browse" data-browse="${id}"><i class='bx bxs-joystick'></i> Browse games</button>`;
 function openGamePicker(quizId, set) {
   openModal(`<h3>Pick a game</h3><p class="sub">Every game uses the same questions.</p>
@@ -1955,7 +1955,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-play
 function openGame(type, qs) {
   if (type === 'connect4') type = 'towerdefense';   // older Connect 4 assignments open its replacement
   if (type === 'tetris') type = 'platformer';       // and older Tetris ones open the Platformer
-  if (type === 'farm') type = 'towerdefense';       // the Farm was removed: its old assignments open Castle Defense
+  if (type === 'farm') type = 'towerdefense';       // the Farm was removed: its old assignments open Tower Defence
   const frame = $('#battleFrame');
   const qs_ = (qs && Array.isArray(qs.questions) && qs.questions.length) ? qs : { id: 'preset', title: 'Preset Quiz', questions: PRESET_QUESTIONS };
   frame.onload = () => {

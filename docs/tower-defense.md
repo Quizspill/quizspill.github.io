@@ -86,5 +86,17 @@ The kit has 4 UFO designs (a, b, c, d), each also in an armed version, plus a tr
 2. **"Get coins" button, usable any time:** the game pauses for 1 question, with the same rewards.
 - With no quiz loaded (tests), questions are skipped and count as right, like `quiz-modal.js` already does.
 
+## Built (Dec 2026)
+- `games/towerdefense.html` (all game code), `games/td/lib/` (Three.js r170 and its GLTF loader and orbit controls, MIT), `games/td/models/` (the kit's GLB models and its two textures, CC0; license in `LICENSE-kenney.txt`).
+- Numbers as built (to be balanced):
+  - Start: 150 coins and 20 hearts.
+  - Question rewards: right = 40 + 5 x wave, wrong = 10.
+  - Upgrade costs: 70%, 100% and 140% of the tower's price. Selling gives back 60% of what was spent.
+  - Gunships zap towers within 2.3 tiles every 2.4 s. Abductors beam for 4 s.
+  - The mothership has 420 health the first time and +60% each time after; it drops a scout every 3.2 s.
+- The name shows as "Tower Defence" (owner's spelling; change `GAMES` in `app.js` and the title in the game to switch to "Defense").
+- On an upright phone the camera turns so the map's long side runs down the screen.
+- Test hooks: `window.__td` (see the bottom of the game file).
+
 ## Open questions for the owner
-- Spelling of the name: "Tower Defence" or "Tower Defense".
+- Spelling of the name: "Tower Defence" (used now) or "Tower Defense".
