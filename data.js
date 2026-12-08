@@ -3,6 +3,11 @@
 
 const firebaseConfig = {
   apiKey: "AIzaSyDwukcDJ5vjMR8_0BxAq5qxIne0ZTrxgXY",
+  // On the live site, Google sign-in runs through QuizSpill's own copy of Firebase's helper pages (the __/auth folder),
+  // so the Google popup says quizspill.github.io instead of classquiz-646fe.firebaseapp.com. See docs/sign-in-name.md.
+  // To make the Google popup show quizspill.github.io, add https://quizspill.github.io/__/auth/handler as an
+  // authorised redirect URI on the Google OAuth client, then use the commented line instead (docs/sign-in-name.md).
+  // authDomain: location.hostname === "quizspill.github.io" ? "quizspill.github.io" : "classquiz-646fe.firebaseapp.com",
   authDomain: "classquiz-646fe.firebaseapp.com",
   projectId: "classquiz-646fe",
   storageBucket: "classquiz-646fe.firebasestorage.app",
@@ -22,7 +27,7 @@ window.Cloud = (function () {
     aiUrl: AI_URL, idToken: async () => null      // the teacher's sign-in token, sent to the AI helper as their pass
   };
   // bump ?v= when app.js changes so browsers fetch the new copy instead of an old cached one
-  const startApp = () => { const s = document.createElement('script'); s.src = 'app.js?v=57'; document.body.appendChild(s); };
+  const startApp = () => { const s = document.createElement('script'); s.src = 'app.js?v=58'; document.body.appendChild(s); };
 
   if (!window.firebase) {                       // Firebase blocked/offline: run the app on this device only
     console.warn('[Cloud] Firebase did not load — running offline.');

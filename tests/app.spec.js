@@ -121,7 +121,7 @@ test('a crash shows the friendly message, not a red debug bar', async ({ page })
   await openApp(page);
   await page.route('**/boom.js', r => r.fulfill({ contentType: 'text/javascript', body: "setTimeout(function(){ throw new Error('boom') }, 0)" }));
   await page.addScriptTag({ url: '/boom.js' });
-  await expect(page.locator('#__errbar')).toContainText('Something went wrong');
+  await expect(page.locator('#__errbar')).toContainText('stopped working');
 });
 
 test('student reviews mistakes and a right answer in a review game clears one', async ({ page }) => {

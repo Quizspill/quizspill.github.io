@@ -7,8 +7,8 @@ window.addEventListener('error', function (e) {
   if (!e.filename || /ResizeObserver|^Script error/.test(e.message || '')) return;   // harmless / outside scripts
   if (document.getElementById('__errbar')) return;
   var el = document.createElement('div'); el.id = '__errbar';
-  el.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:999999;background:#fff;color:#342E37;border-left:4px solid #DB504A;box-shadow:0 6px 24px rgba(0,0,0,.18);border-radius:10px;padding:10px 12px 10px 14px;font:14px Poppins,sans-serif;display:flex;gap:10px;align-items:center;max-width:92vw';
-  el.innerHTML = '<span>Something went wrong. If things stop working, reload the page.</span><button style="border:none;background:#2F65C8;color:#fff;border-radius:6px;padding:6px 12px;font:inherit;font-weight:600;cursor:pointer">Reload</button><button aria-label="Close" style="border:none;background:none;font-size:20px;cursor:pointer;color:#999">&times;</button>';
+  el.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:999999;background:#fff;color:#24272C;border:1px solid #C8392F;box-shadow:0 6px 24px rgba(0,0,0,.18);border-radius:4px;padding:10px 12px 10px 14px;font:15px "Atkinson Hyperlegible",system-ui,sans-serif;display:flex;gap:10px;align-items:center;max-width:92vw';
+  el.innerHTML = '<span>Part of QuizSpill stopped working. Reload the page to fix it.</span><button style="border:none;background:#2F65C8;color:#fff;border-radius:4px;padding:6px 12px;font:inherit;font-weight:600;cursor:pointer">Reload</button><button aria-label="Close" style="border:none;background:none;font-size:20px;cursor:pointer;color:#999">&times;</button>';
   el.children[1].onclick = function () { location.reload(); };
   el.children[2].onclick = function () { el.remove(); };
   document.body.appendChild(el);
@@ -127,7 +127,7 @@ function classActivity(c) {
 }
 const OLD_GAMES = { connect4: 'Connect 4', tetris: 'Tetris', bubble: 'Bubble Shooter', blockblast: 'Block Blast', hangman: 'Hangman', farm: 'Farm' };   // removed games: their saved results still show a proper name
 const gameName = id => (GAMES.find(g => g.id === id) || { name: OLD_GAMES[id] || id || 'a game' }).name;
-const activityLine = a => `<div class="li"><span><b>${esc(a.name)}</b> played ${esc(gameName(a.game))}${a.total ? ` · ${a.correct}/${a.total} correct` : ''}</span><span>${fmt(a.time)}</span></div>`;
+const activityLine = a => `<div class="li"><span><b>${esc(a.name)}</b> played ${esc(gameName(a.game))}${a.total ? `, ${a.correct}/${a.total} correct` : ''}</span><span>${fmt(a.time)}</span></div>`;
 // Class leaderboard, best first: [{sid, name, correct, answered}]. The teacher's device works it out from the
 // scores and publishes it with the class (only while the setting is on); students read that published copy.
 function leaderboardFor(c) {
@@ -160,7 +160,7 @@ const FX = (() => {
     // menus drop down from the top
     drop(el) { run(el, { opacity: [0, 1], y: [-6, 0], scale: [0.98, 1] }, { duration: 0.16, ease: EASE }); },
     // a small thing (like a Done tick) pops
-    tick(el) { run(el, { scale: [0.6, 1], opacity: [0, 1] }, { type: 'spring', duration: 0.35, bounce: 0.35 }); },
+    tick(el) { run(el, { scale: [0.6, 1], opacity: [0, 1] }, { type: 'spring', duration: 0.3, bounce: 0 }); },
     // a new tab or page: content slides up a touch, cards appear one after another, numbers count up
     enter(el) {
       const m = M(); if (!m || !el) return;
@@ -230,7 +230,7 @@ function showSettings() {
   $('#s3').onchange = e => { s.leaderboard = e.target.checked; save(); render(); toast(s.leaderboard ? 'Leaderboard on for students' : 'Leaderboard hidden'); };
   $('#sc').onclick = showCode;
   $('#si').onclick = () => pickClassIcon(c);
-  $('#sr').onclick = () => { if ((c.students || []).length || (c.blocked || []).length) showRoster(); else toast('No students yet — share the join code'); };
+  $('#sr').onclick = () => { if ((c.students || []).length || (c.blocked || []).length) showRoster(); else toast('Share the join code so students can join'); };
   $('#sv').onclick = closeModal;
   $('#dc').onclick = () => { if (confirm('Delete "' + c.name + '"? This cannot be undone.')) {
     if (!c.remote) Cloud.deleteClass(c.code).catch(() => {});
@@ -278,7 +278,7 @@ function dueLabel(a, done) {                 // "Due Fri, Oct 30" / "Due today" 
   const d = new Date(a.due), today = new Date(Clock.now()); today.setHours(23, 59, 59, 0);
   const days = Math.round((d - today) / 864e5);
   const txt = days === 0 ? 'Due today' : days === 1 ? 'Due tomorrow' : 'Due ' + d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
-  return `<span class="due ${!done && a.due < Clock.now() ? 'late' : days <= 1 && !done ? 'soon' : ''}">${!done && a.due < Clock.now() ? 'Overdue · ' : ''}${txt}</span>`;
+  return `<span class="due ${!done && a.due < Clock.now() ? 'late' : days <= 1 && !done ? 'soon' : ''}">${!done && a.due < Clock.now() ? 'Overdue, ' : ''}${txt}</span>`;
 }
 // Has this student finished this assignment? Quizzes: a finished game with that quiz since it was assigned.
 // Text assignments: the student ticks them off on their own device.
@@ -312,8 +312,8 @@ function listHtml(items, key, empty, opts = {}) {
       </div>`;
     }
     const c = cur(), roster = (c.students || []).filter(s => !isRemoved(c, s.id));
-    const progress = key === 'assignments' && roster.length ? ` · <b>${roster.filter(s => assignmentDone(c, i, s.id)).length}/${roster.length} done</b>` : '';
-    return `<div class="post"><div class="meta">${tAv(teacherOf(cur()), i.kind === 'quiz' ? 'bx-task' : 'bxs-user')}<div><b>${esc(teacherOf(cur()).name)}</b><small>${fmt(i.time)}${i.kind === 'quiz' ? ' · quiz' : ''}${progress} ${dueLabel(i, false)}</small></div>
+    const progress = key === 'assignments' && roster.length ? `, <b>${roster.filter(s => assignmentDone(c, i, s.id)).length}/${roster.length} done</b>` : '';
+    return `<div class="post"><div class="meta">${tAv(teacherOf(cur()), i.kind === 'quiz' ? 'bx-task' : 'bxs-user')}<div><b>${esc(teacherOf(cur()).name)}</b><small>${fmt(i.time)}${i.kind === 'quiz' ? ', quiz' : ''}${progress} ${dueLabel(i, false)}</small></div>
       <button class="del" data-del="${key}:${i.id}" aria-label="Delete"><i class='bx bx-trash'></i></button></div><p>${esc(i.text)}</p>${extra}</div>`;
   }).join('')}</div>`;
 }
@@ -326,7 +326,7 @@ function dashHtml(c) {
   const gamesPlayed = allScores.length;
   const pct = mastery.pct;
   const ringColor = pct >= 80 ? '#26890c' : pct >= 60 ? '#d89e00' : pct >= 40 ? '#f97316' : pct > 0 ? '#DB504A' : '#ccc';
-  const heading = pct >= 80 ? 'Excellent mastery!' : pct >= 60 ? 'Good progress' : pct > 0 ? 'Still learning' : 'No data yet';
+  const heading = pct >= 80 ? 'Excellent mastery!' : pct >= 60 ? 'Good progress' : pct > 0 ? 'Still learning' : 'Waiting for the first game';
   const sub = mastery.total
     ? mastery.correct + ' of ' + mastery.total + ' quiz answers correct'
     : 'Students haven\'t played any quizzes yet.';
@@ -341,7 +341,7 @@ function dashHtml(c) {
         const m = tot ? Math.round(cor / tot * 100) : 0;
         return `<div class="li"><span><i class='bx bxs-user' style="margin-right:6px;color:var(--blue)"></i>${esc(studentName(c, s))}</span><span>${m}%</span></div>`;
       }).join('')
-    : '<div class="none">No students yet. Share the join code.</div>';
+    : '<div class="none">Share the join code and students show up here.</div>';
 
   const acts = classActivity(c), today = acts.filter(a => a.time >= Clock.now() - 864e5);
   let tTot = 0, tCor = 0; today.forEach(a => { tTot += a.total; tCor += a.correct; });
@@ -352,7 +352,7 @@ function dashHtml(c) {
     <div class="tstat"><b>${tTot ? Math.round(tCor / tTot * 100) + '%' : '—'}</b><small>answers correct</small></div>
     <div class="tstat"><b>${c.assignments.length}</b><small>assignments posted</small></div>
   </div>
-  <div class="rep feed"><h4>Latest activity</h4>${acts.length ? acts.slice(0, 5).map(activityLine).join('') : '<div class="none">No games played yet. Activity shows up here as students play.</div>'}</div>`;
+  <div class="rep feed"><h4>Latest activity</h4>${acts.length ? acts.slice(0, 5).map(activityLine).join('') : '<div class="none">Activity shows up here as students play.</div>'}</div>`;
 
   return `${todayHtml}<div class="dmeta"><span>Class report</span><span>Created ${fmt(c.created)}</span></div>
   <div class="sumrow">
@@ -375,8 +375,8 @@ function dashHtml(c) {
   </div>
   <div class="sec">Class reports</div>
   <div class="reports">
-    <div class="rep"><h4>Assignments (${c.assignments.length})</h4>${list(c.assignments, 'No assignments yet.')}<button class="seeall" data-tab="assignments">See all</button></div>
-    <div class="rep"><h4>Posts (${c.posts.length})</h4>${list(c.posts, 'No posts yet.')}<button class="seeall" data-tab="activity">See all</button></div>
+    <div class="rep"><h4>Assignments (${c.assignments.length})</h4>${list(c.assignments, 'Nothing assigned. Assign a quiz from the Assignments tab.')}<button class="seeall" data-tab="assignments">See all</button></div>
+    <div class="rep"><h4>Posts (${c.posts.length})</h4>${list(c.posts, 'Nothing posted. Students see posts on the Activity tab.')}<button class="seeall" data-tab="activity">See all</button></div>
     <div class="rep"><h4><i class='bx bx-list-check' style="color:var(--blue);margin-right:6px"></i>Questions (${qsets.length})</h4>${qsList}<button class="seeall" data-goto-qs>See all</button></div>
     <div class="rep"><h4><i class='bx bxs-user' style="color:var(--blue);margin-right:6px"></i>Students (${students.length})</h4>${rosterList}${students.length ? `<button class="seeall" data-show-roster>See all</button>` : ''}</div>
   </div>`;
@@ -386,21 +386,21 @@ function dashHtml(c) {
 function showRoster() {
   const c = cur(); if (!c) return;
   const students = c.students || [], blocked = c.blocked || [];
-  if (!students.length && !blocked.length) return toast('No students yet');
+  if (!students.length && !blocked.length) return toast('Nobody has joined. Share the join code first.');
   const rows = students.map(s => {
     const scores = getStudentScores(c.id, s.id);
     let total = 0, correct = 0;
     scores.forEach(sc => (sc.answers || []).forEach(a => { total++; if (a.correct) correct++; }));
     return { s, name: studentName(c, s), games: scores.length, mastery: total ? Math.round(correct / total * 100) : 0 };
   });
-  openModal(`<h3>Students in ${esc(c.name)}</h3><p class="sub">${rows.length} student${rows.length === 1 ? '' : 's'} · rename or remove anyone</p>
+  openModal(`<h3>Students in ${esc(c.name)}</h3><p class="sub">${rows.length} student${rows.length === 1 ? '' : 's'}, rename or remove anyone</p>
     <div style="max-height:52vh;overflow-y:auto;margin-bottom:14px">
       ${rows.map(r => `
         <div class="roster-row">
           <div class="roster-av">${esc((r.name.trim()[0] || '?').toUpperCase())}</div>
           <div style="flex:1;min-width:0">
             <div class="roster-name">${esc(r.name)}${r.name !== r.s.name ? ` <small>(signed up as ${esc(r.s.name)})</small>` : ''}</div>
-            <div class="roster-meta">${r.games} game${r.games === 1 ? '' : 's'} · ${r.mastery}% correct${r.s.joinedAt ? " · joined " + fmt(r.s.joinedAt) : ""}</div>
+            <div class="roster-meta">${r.games} game${r.games === 1 ? '' : 's'}, ${r.mastery}% correct${r.s.joinedAt ? ", joined " + fmt(r.s.joinedAt) : ""}</div>
           </div>
           <button class="iconbtn-sm" data-rn="${esc(r.s.id)}" title="Rename" aria-label="Rename"><i class='bx bx-edit'></i></button>
           <button class="iconbtn-sm danger" data-rm="${esc(r.s.id)}" title="Remove from class" aria-label="Remove from class"><i class='bx bx-user-x'></i></button>
@@ -482,7 +482,7 @@ function showAssignmentStats(a) {
   let worstQBlock = '';
   if (worstQ !== null && worstPct > 0 && questions[worstQ]) {
     const missedNames = Array.from(qMissedBy[worstQ] || []).join(', ');
-    worstQBlock = `<div style="margin-top:16px;padding:14px;background:#fff6d6;border-radius:10px;border-left:4px solid #d89e00">
+    worstQBlock = `<div style="margin-top:16px;padding:14px;background:#fff6d6;border-radius:4px;border:1px solid #e3c25a">
       <div style="font-weight:700;font-size:13px;color:#8a6b00;margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em">Most missed question</div>
       <div style="font-size:15px;color:var(--dark);margin-bottom:8px">${esc(questions[worstQ].question)}</div>
       <div style="font-size:13px;color:var(--dark)"><b>${Math.round(worstPct * 100)}%</b> missed (${qWrongs[worstQ] || 0} of ${qTotals[worstQ]} attempts)</div>
@@ -492,7 +492,7 @@ function showAssignmentStats(a) {
 
   let worstStudentBlock = '';
   if (worstStudent && worstStudentWrong > 0) {
-    worstStudentBlock = `<div style="margin-top:12px;padding:14px;background:#fde8e6;border-radius:10px;border-left:4px solid #8a2721">
+    worstStudentBlock = `<div style="margin-top:12px;padding:14px;background:#fde8e6;border-radius:4px;border:1px solid #e2a09a">
       <div style="font-weight:700;font-size:13px;color:#8a2721;margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em">Most misses</div>
       <div style="font-size:15px;color:var(--dark)"><b>${esc(worstStudent.s.name)}</b> — ${worstStudentWrong} incorrect answer${worstStudentWrong === 1 ? '' : 's'}</div>
     </div>`;
@@ -511,7 +511,7 @@ function showAssignmentStats(a) {
     </div>
     <div style="margin-top:12px;padding:14px;background:${notDone.length ? '#fff6d6' : '#e6f5e9'};border-radius:10px">
       <div style="font-weight:700;font-size:13px;margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em">${notDone.length ? 'Not done yet (' + notDone.length + ')' : 'Everyone is done'}</div>
-      <div style="font-size:13px">${notDone.length ? esc(notDone.join(', ')) : 'Every student has finished a game with this quiz.'}${a.due ? ' · ' + dueLabel(a, !notDone.length) : ''}</div>
+      <div style="font-size:13px">${notDone.length ? esc(notDone.join(', ')) : 'Every student has finished a game with this quiz.'}${a.due ? ', ' + dueLabel(a, !notDone.length) : ''}</div>
     </div>
     ${worstQBlock}
     ${worstStudentBlock}
@@ -525,7 +525,7 @@ function render() {
   const own = classes.filter(x => !x.remote);
   if (!cur() && own.length) activeId = own.slice().sort((a, b) => (b.opened || 0) - (a.opened || 0))[0].id;   // never land on a joined class
   const btn = c => `<button class="cls ${c.id === activeId ? 'on' : ''}" data-id="${c.id}"><i class='bx ${classIcon(c)}'></i>${esc(c.name)}</button>`;
-  $('#ownedList').innerHTML = own.length ? own.map(btn).join('') : '<div class="hint">No classes yet</div>';
+  $('#ownedList').innerHTML = own.length ? own.map(btn).join('') : '<div class="hint">None. Use Create class below.</div>';
   $('#ownedList').classList.toggle('closed', !ownOpen);
   $('#ownBtn').classList.toggle('closed', !ownOpen);
   $('#ownBtn').setAttribute('aria-expanded', ownOpen);
@@ -534,7 +534,7 @@ function render() {
   $('#classList').innerHTML = recent.length ? recent.map(btn).join('') : '<div class="hint" style="padding-left:10px">Classes you open show up here</div>';
   const v = $('#classView'), c = cur();
   if (!c) {
-    v.innerHTML = `<div class="nothing"><i class='bx bxs-graduation' style="font-size:64px"></i><h2 style="margin:8px 0">No classes yet</h2><p style="margin-bottom:20px">Create your first class to get a join code for your students.</p><button class="btn" id="firstClass">Create class</button></div>`;
+    v.innerHTML = `<div class="nothing"><i class='bx bxs-graduation' style="font-size:64px"></i><h2 style="margin:8px 0">Make your first class</h2><p style="margin-bottom:20px">Create your first class to get a join code for your students.</p><button class="btn" id="firstClass">Create class</button></div>`;
     $('#firstClass').onclick = createClass;
   } else {
     let body = '';
@@ -551,7 +551,7 @@ function render() {
     } else {
       body = `<div class="assign-panel">
         <div class="ap-icon"><i class='bx bx-task'></i></div>
-        <div class="ap-info"><b>Assign a quiz</b><small>${qsets.length ? qsets.length + ' question set' + (qsets.length === 1 ? '' : 's') + ' available.' : 'No question sets yet — make one in Quiz Maker.'}</small></div>
+        <div class="ap-info"><b>Assign a quiz</b><small>${qsets.length ? qsets.length + ' question set' + (qsets.length === 1 ? '' : 's') + ' available.' : 'Make a question set in Quiz Maker.'}</small></div>
         <div class="ap-actions">
           <button class="btn" id="assignQuizBtn"><i class='bx bx-plus'></i> Assign quiz</button>
           <button class="btn ghost" id="assignTextBtn"><i class='bx bx-text'></i> Text assignment</button>
@@ -678,7 +678,7 @@ const toCSV = rows => '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n
 function exportGrades(c) {
   if (!c) return;
   const students = (c.students || []).filter(s => !isRemoved(c, s.id));
-  if (!students.length) return toast('No students yet — nothing to export');
+  if (!students.length) return toast('Nothing to export until students join');
   const quizzes = c.assignments.filter(a => a.kind === 'quiz' && a.quizId).slice().reverse();   // oldest first
   const head = ['Student', 'Games played', 'Questions answered', 'Correct', '% correct', 'Last played']
     .concat(quizzes.map(a => (a.text || 'Quiz').replace(/^Quiz: /, '') + (a.due ? ' (due ' + new Date(a.due).toLocaleDateString() + ')' : '')));
@@ -817,7 +817,7 @@ async function renderDev() {
     <div class="sec">Games</div>
     <div class="today">${card(sum(u => u.plays), 'games played')}${card(sum(u => (u.days || {})[today]), 'played today')}${card(sum(u => days7.reduce((n, k) => n + (Number((u.days || {})[k]) || 0), 0)), 'played this week')}${card(list.length ? (sum(u => u.plays) / list.length).toFixed(1) : '—', 'games per account')}</div>
     <div class="card"><h4 class="dev-h">Plays per day</h4>${devBars(days14.map(k => ({ label: k, value: sum(u => (u.days || {})[k]) })), dayLabel)}</div>
-    <div class="card"><h4 class="dev-h">Most played games</h4>${topGames.length ? topGames.map(([g, n], i) => `<div class="dev-row"><span>${i + 1}. ${esc(gameName(g))}</span><div class="an-bar"><span style="width:${Math.round(n / topGames[0][1] * 100)}%"></span></div><b>${n}</b></div>`).join('') : '<div class="none">No games played yet</div>'}</div>
+    <div class="card"><h4 class="dev-h">Most played games</h4>${topGames.length ? topGames.map(([g, n], i) => `<div class="dev-row"><span>${i + 1}. ${esc(gameName(g))}</span><div class="an-bar"><span style="width:${Math.round(n / topGames[0][1] * 100)}%"></span></div><b>${n}</b></div>`).join('') : '<div class="none">Games show up here once a student plays one.</div>'}</div>
     <div class="sec">Classes & quizzes</div>
     <div class="today">${card(sum(u => u.classes), 'classes')}${card(sum(u => u.sets), 'question sets')}${card(sum(u => u.aiQuizzes), 'AI quizzes made')}${card(teachers ? (sum(u => u.classes) / teachers).toFixed(1) : '—', 'classes per teacher')}</div>
     <div class="sec">Devices</div>
@@ -995,7 +995,7 @@ function leaveStudentClass() {
   if (!c) { joinedIds = joinedIds.filter(id => id !== studentSession.classId); saveJoined(); studentSession = null; saveStudentSession(); route(); return; }
   openModal(`<h3>Leave ${esc(c.name)}?</h3>
     <p class="sub" style="margin-bottom:16px">You'll need the class code your teacher gave you to rejoin.</p>
-    <div style="padding:12px 14px;background:#fff6d6;border-radius:8px;border-left:3px solid #d89e00;font-size:13px;color:#5a4100;margin-bottom:16px">
+    <div style="padding:12px 14px;background:#fff6d6;border-radius:4px;border:1px solid #e3c25a;font-size:13px;color:#5a4100;margin-bottom:16px">
       <b>Before you leave,</b> make sure your teacher knows. Leaving by mistake means asking them for the code again.
     </div>
     <div class="foot"><button class="btn ghost" data-x>Cancel</button><button class="btn danger" data-confirm>Yes, continue</button></div>`);
@@ -1003,7 +1003,7 @@ function leaveStudentClass() {
   $('#modal [data-confirm]').onclick = () => {
     openModal(`<h3>Are you absolutely sure?</h3>
       <p class="sub" style="margin-bottom:16px">Ask your teacher to confirm. Only click leave if they know you're leaving this class.</p>
-      <div style="padding:12px 14px;background:#fde8e6;border-radius:8px;border-left:3px solid #8a2721;font-size:13px;color:#5a1a16;margin-bottom:16px">
+      <div style="padding:12px 14px;background:#fde8e6;border-radius:4px;border:1px solid #8a2721;font-size:13px;color:#5a1a16;margin-bottom:16px">
         Your scores and progress will stay with the class for your teacher, but you won't see the class until you rejoin.
       </div>
       <div class="foot"><button class="btn ghost" data-x>Cancel</button><button class="btn danger" data-final>I'm sure, leave class</button></div>`);
@@ -1185,7 +1185,7 @@ function renderStudentHome(c, scores) {
       <h3><i class='bx bx-task'></i> Next up</h3>
       <div class="shline">
         <div class="shl-icon"><i class='bx bx-task'></i></div>
-        <div class="shl-info"><b>${esc(nextAssign.text)}</b><small>${fmt(nextAssign.time)}${nextAssign.kind === 'quiz' ? ' · quiz' : ''} ${dueLabel(nextAssign, false)}</small></div>
+        <div class="shl-info"><b>${esc(nextAssign.text)}</b><small>${fmt(nextAssign.time)}${nextAssign.kind === 'quiz' ? ', quiz' : ''} ${dueLabel(nextAssign, false)}</small></div>
         ${nextAssign.kind === 'quiz' && nextAssign.quizId ? `<div class="shl-actions">${assignPlayBtn(nextAssign)}</div>` : ''}
       </div>
       <button class="seeall" data-student-tab-link="assignments">See all assignments</button>
@@ -1217,7 +1217,7 @@ function renderStudentHome(c, scores) {
       <h3><i class='bx bxs-book'></i> Quick practice</h3>
       <p style="color:var(--dark-grey);font-size:14px;margin-bottom:12px">Play a game with any question set your teacher opened for practice.</p>
       <div class="shquick">
-        ${practiceSets.length ? practiceSets.slice(0, 3).map(q => `<button class="playbtn browse" data-browse="${q.id}"><i class='bx bxs-joystick'></i> ${esc(q.title)}</button>`).join('') : '<div class="student-empty" style="padding:12px">No practice sets available yet.</div>'}
+        ${practiceSets.length ? practiceSets.slice(0, 3).map(q => `<button class="playbtn browse" data-browse="${q.id}"><i class='bx bxs-joystick'></i> ${esc(q.title)}</button>`).join('') : '<div class="student-empty" style="padding:12px">Your teacher has not opened any sets for practice yet.</div>'}
       </div>
     </div>`;
   wireStudentBodyHandlers();
@@ -1253,12 +1253,12 @@ function wallHtml(c, who) {
   return `<div class="card">${items.map(p => {
     if (p.byTeacher) {
       const t = teacherOf(c);
-      return `<div class="${cls}"><div class="meta">${tAv(t)}<div><b>${esc(t.name)}</b><small>${fmt(p.time)} · teacher</small></div>
+      return `<div class="${cls}"><div class="meta">${tAv(t)}<div><b>${esc(t.name)}</b><small>${fmt(p.time)}, teacher</small></div>
         ${who === 'teacher' ? `<button class="del" data-del="posts:${p.id}" aria-label="Delete post"><i class='bx bx-trash'></i></button>` : ''}</div><p>${esc(p.text)}</p></div>`;
     }
     const name = who === 'teacher' ? studentName(c, { id: p.sid, name: p.name }) : (p.name || 'Student');
     const mine = who === 'student' && p.sid === studentIdentity.id;
-    return `<div class="${cls}"><div class="meta"><div class="avatar stu-av">${esc(((name || 'S').trim()[0] || 'S').toUpperCase())}</div><div><b>${esc(name || 'Student')}${mine ? ' <small>(you)</small>' : ''}</b><small>${fmt(p.time)} · student</small></div>
+    return `<div class="${cls}"><div class="meta"><div class="avatar stu-av">${esc(((name || 'S').trim()[0] || 'S').toUpperCase())}</div><div><b>${esc(name || 'Student')}${mine ? ' <small>(you)</small>' : ''}</b><small>${fmt(p.time)}, student</small></div>
       ${who === 'teacher' || mine ? `<button class="del" data-delwall="${esc(p.id)}" aria-label="Delete post"><i class='bx bx-trash'></i></button>` : ''}</div><p>${esc(p.text)}</p></div>`;
   }).join('')}</div>`;
 }
@@ -1291,7 +1291,7 @@ function renderStudentAssignments(c) {
   if (!c.assignments.length) { body.innerHTML = `<div class="card"><div class="student-empty">No assignments yet. Check back soon!</div></div>`; return; }
   const rows = studentTodo(c), todo = rows.filter(r => !r.done), done = rows.filter(r => r.done);
   const item = ({ a, done }) => `<div class="student-post ${done ? 'is-done' : ''}" data-aid="${a.id}">
-    <div class="meta">${tAv(teacherOf(c), 'bx-task', '#2F65C8')}<div><b>${esc(teacherOf(c).name)}</b><small>Assignment · ${fmt(a.time)}${a.kind === 'quiz' ? ' · quiz' : ''} ${dueLabel(a, done)}</small></div>
+    <div class="meta">${tAv(teacherOf(c), 'bx-task', '#2F65C8')}<div><b>${esc(teacherOf(c).name)}</b><small>Assignment, ${fmt(a.time)}${a.kind === 'quiz' ? ', quiz' : ''} ${dueLabel(a, done)}</small></div>
       ${done ? `<span class="done-tag"><i class='bx bx-check'></i> Done</span>` : ''}</div>
     <p>${esc(a.text)}</p>
     <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -1319,9 +1319,9 @@ function renderStudentAssignments(c) {
 function renderStudentPractice(c) {
   const body = document.getElementById('studentTabBody');
   const available = studentSetsFor(c);
-  if (!available.length) { body.innerHTML = `<div class="qb-empty"><i class='bx bxs-book'></i><h3>No practice sets yet</h3><p style="margin:8px 0 16px">Your teacher hasn't opened any question sets for practice.</p></div>`; return; }
+  if (!available.length) { body.innerHTML = `<div class="qb-empty"><i class='bx bxs-book'></i><h3>Nothing to practice right now</h3><p style="margin:8px 0 16px">Your teacher hasn't opened any question sets for practice.</p></div>`; return; }
   body.innerHTML = available.map(qs => `<div class="qset">
-    <div class="top"><div class="info"><b>${esc(qs.title)}</b><small>${qs.questions.length} questions${qs.grade ? ' · ' + esc(qs.grade) : ''}${qs.difficulty ? ' · ' + esc(qs.difficulty) : ''}</small></div></div>
+    <div class="top"><div class="info"><b>${esc(qs.title)}</b><small>${qs.questions.length} questions${qs.grade ? ', ' + esc(qs.grade) : ''}${qs.difficulty ? ', ' + esc(qs.difficulty) : ''}</small></div></div>
     <div class="playrow">
       ${gameBtns('data-student-play', qs.id)}
     </div>
@@ -1344,6 +1344,7 @@ const CUBES = [
   ['c4', 'Orange Cube', 'uncommon', '#e67e22'], ['c5', 'Purple Cube', 'uncommon', '#9b59b6'], ['c6', 'Teal Cube', 'uncommon', '#1abc9c'],
   ['c7', 'Pink Cube', 'rare', '#ff6fa8'], ['c8', 'Sky Cube', 'rare', '#5dade2'], ['c9', 'Lime Cube', 'rare', '#a3e635'],
   ['c10', 'Violet Cube', 'epic', '#7c3aed'], ['c11', 'Magenta Cube', 'epic', '#d946ef'],
+  // avoid-ai-design-ignore: C1 (gold and silver collectibles are meant to look metallic)
   ['c13', 'Gold Cube', 'legendary', 'linear-gradient(135deg,#fff2a8,#f5c518 45%,#b8860b)'], ['c14', 'Silver Cube', 'legendary', 'linear-gradient(135deg,#ffffff,#c0c6cf 45%,#7d8590)'],
   ['c16', 'Rainbow Cube', 'mythical', 'linear-gradient(135deg,#ff4d4d,#ffb84d,#fff04d,#4dff88,#4db8ff,#b84dff)']
 ].map(([id, name, rarity, bg]) => ({ id, name, rarity, bg }));
@@ -1398,7 +1399,7 @@ function renderMarket() {
         <div><div class="market-pts"><i class='bx bxs-coin-stack'></i> <b id="mkPoints">${Market.points}</b> points</div>
         <div class="sub">1 point for every question you get right in a game</div></div></div>
       <div class="market-pack">
-        <button class="btn" id="mkOpen" ${Market.points < PACK_COST ? 'disabled' : ''}><i class='bx bxs-gift'></i> Open pack · ${PACK_COST} point${PACK_COST === 1 ? '' : 's'}</button>
+        <button class="btn" id="mkOpen" ${Market.points < PACK_COST ? 'disabled' : ''}><i class='bx bxs-gift'></i> Open pack (${PACK_COST} point${PACK_COST === 1 ? '' : 's'})</button>
         <div class="market-odds">${RARITIES.map(r => `<span><i style="background:${r.color}"></i>${r.name} ${r.odds}%</span>`).join('')}</div>
       </div>
     </div>
@@ -1406,7 +1407,7 @@ function renderMarket() {
       <div class="market-hd"><b>Collection</b> <span class="sub">${have} / ${CUBES.length}</span></div>
       <div class="market-grid">${CUBES.map(c => {
         const n = Market.owned(c.id), r = rarityOf(c.rarity);
-        return n ? `<button class="mk-item ${Market.equipped === c.id ? 'on' : ''}" data-equip="${c.id}" title="Equip ${esc(c.name)}">${cubeHtml(c, 46)}<span class="mk-name">${esc(c.name)}</span><span class="mk-rar" style="color:${r.color}">${r.name}${n > 1 ? ' · x' + n : ''}</span>${Market.equipped === c.id ? '<span class="mk-eq">Equipped</span>' : ''}</button>`
+        return n ? `<button class="mk-item ${Market.equipped === c.id ? 'on' : ''}" data-equip="${c.id}" title="Equip ${esc(c.name)}">${cubeHtml(c, 46)}<span class="mk-name">${esc(c.name)}</span><span class="mk-rar" style="color:${r.color}">${r.name}${n > 1 ? ', x' + n : ''}</span>${Market.equipped === c.id ? '<span class="mk-eq">Equipped</span>' : ''}</button>`
           : `<div class="mk-item locked"><span class="cube cube-none" style="--sz:46px">?</span><span class="mk-name">???</span><span class="mk-rar" style="color:${r.color}">${r.name}</span></div>`;
       }).join('')}</div>
     </div></div>`;
@@ -1414,7 +1415,7 @@ function renderMarket() {
     const cube = Market.openPack(); if (!cube) return toast('Not enough points yet');
     const r = rarityOf(cube.rarity), n = Market.owned(cube.id);
     openModal(`<div class="pack-reveal" style="--rc:${r.color}"><div class="pack-burst"></div>${cubeHtml(cube, 110, 'pop')}
-      <h3>${esc(cube.name)}</h3><p class="mk-rar" style="color:${r.color}">${r.name}${n > 1 ? ' · you have ' + n : ' · new!'}</p></div>
+      <h3>${esc(cube.name)}</h3><p class="mk-rar" style="color:${r.color}">${r.name}${n > 1 ? ', you have ' + n : ', new!'}</p></div>
       <div class="foot"><button class="btn ghost" data-equipnow>Equip</button><button class="btn" data-x>Nice</button></div>`);
     $('#modal [data-x]').onclick = () => { closeModal(); renderMarket(); };
     $('#modal [data-equipnow]').onclick = () => { Market.equip(cube.id); closeModal(); renderMarket(); };
@@ -1440,7 +1441,7 @@ function renderStudentScores(c, scores) {
     <div class="card" style="padding:0 20px">
       ${scores.map(s => `<div class="score-row">
         <div class="sr-badge ${s.won ? 'win' : 'lose'}"><i class='bx ${s.won ? 'bx-check' : s.quit ? 'bx-exit' : 'bx-x'}'></i></div>
-        <div class="sr-info"><b>${esc(gameNames[s.game] || s.game)}</b><small>${s.won ? 'Won' : s.quit ? 'Left early' : 'Lost'} · ${(s.answers || []).filter(a => a.correct).length}/${(s.answers || []).length} correct · ${fmt(s.time)}</small></div>
+        <div class="sr-info"><b>${esc(gameNames[s.game] || s.game)}</b><small>${s.won ? 'Won' : s.quit ? 'Left early' : 'Lost'}, ${(s.answers || []).filter(a => a.correct).length}/${(s.answers || []).length} correct, ${fmt(s.time)}</small></div>
         <div class="sr-score">${s.score || 0}</div>
       </div>`).join('')}
     </div>`;
@@ -1472,7 +1473,7 @@ function renderStudentMistakes(c) {
       <div class="mk-q">${esc(m.q.question)}</div>
       <div class="mk-a"><i class='bx bx-check'></i> ${esc(m.q.options[m.q.correct] || '')}</div>
       ${m.q.explanation ? `<div class="mk-ex">${esc(m.q.explanation)}</div>` : ''}
-      <small class="mk-meta">${esc(m.set)} · missed ${m.misses} time${m.misses === 1 ? '' : 's'}</small>
+      <small class="mk-meta">${esc(m.set)}, missed ${m.misses} time${m.misses === 1 ? '' : 's'}</small>
     </div>`).join('')}</div>`;
   $('#mkPractice').onclick = () => {
     reviewSet = { id: 'review:' + c.id, title: 'My mistakes', questions: list.slice(0, 20).map(m => ({ ...m.q, src: m.key })) };
@@ -1528,22 +1529,22 @@ function renderAnalytics() {
     </div>
     <div class="an-grid">
       <div class="rep"><h4><i class='bx bxs-error-circle' style="color:var(--red);margin-right:6px"></i>Needs help</h4>
-        ${needHelp.length ? needHelp.map(p => `<div class="an-q"><b>${esc(p.name)}</b> — ${p.pct}% correct<small>${p.correct} of ${p.total} answers · ${p.games} game${p.games === 1 ? '' : 's'}</small>${bar(p.pct, 'low')}</div>`).join('')
+        ${needHelp.length ? needHelp.map(p => `<div class="an-q"><b>${esc(p.name)}</b> — ${p.pct}% correct<small>${p.correct} of ${p.total} answers, ${p.games} game${p.games === 1 ? '' : 's'}</small>${bar(p.pct, 'low')}</div>`).join('')
           : '<div class="none">Nobody is below 60% (students show up here after 5+ answers).</div>'}</div>
       <div class="rep"><h4><i class='bx bx-question-mark' style="color:#d89e00;margin-right:6px"></i>Most-missed questions</h4>
-        ${missed.length ? missed.map(m => `<div class="an-q">${esc(m.text)}<small>${m.pct}% missed · ${m.wrong} of ${m.total} attempts${m.set ? ' · ' + esc(m.set) : ''}</small>${bar(m.pct, 'low')}</div>`).join('')
+        ${missed.length ? missed.map(m => `<div class="an-q">${esc(m.text)}<small>${m.pct}% missed, ${m.wrong} of ${m.total} attempts${m.set ? ', ' + esc(m.set) : ''}</small>${bar(m.pct, 'low')}</div>`).join('')
           : '<div class="none">Not enough answers yet.</div>'}</div>
       <div class="rep"><h4><i class='bx bxs-joystick' style="color:var(--blue);margin-right:6px"></i>Games played</h4>
         ${Object.keys(gm).length ? Object.keys(gm).sort((a, b) => gm[b] - gm[a]).map(g => `<div class="an-q">${esc(gameName(g))}<small>${gm[g]} game${gm[g] === 1 ? '' : 's'}</small>${bar(gm[g] / gmax * 100)}</div>`).join('')
-          : '<div class="none">No games played yet.</div>'}</div>
+          : '<div class="none">Games show up here once a student plays one.</div>'}</div>
       <div class="rep"><h4><i class='bx bxs-trophy' style="color:#d89e00;margin-right:6px"></i>Leaderboard <span class="badge">${lbOn ? 'Students can see it' : 'Hidden from students'}</span></h4>
-        ${lb.length ? lb.map((r, i) => `<div class="li"><span>${i + 1}. ${esc(r.name)}</span><span>${r.correct} correct</span></div>`).join('') : '<div class="none">No students yet.</div>'}
+        ${lb.length ? lb.map((r, i) => `<div class="li"><span>${i + 1}. ${esc(r.name)}</span><span>${r.correct} correct</span></div>`).join('') : '<div class="none">Students appear here after they join with the code.</div>'}
         <button class="btn ghost" style="margin-top:12px;align-self:flex-start" data-an-lb>${lbOn ? 'Hide from students' : 'Show to students'}</button></div>
     </div>
     <div class="rep an-table"><h4>Students</h4>
       ${studs.length ? `<table><thead><tr><th>Student</th><th>Games</th><th>Correct</th><th style="width:30%">Accuracy</th><th>Last played</th></tr></thead><tbody>
         ${studs.map(p => `<tr><td><b>${esc(p.name)}</b></td><td>${p.games}</td><td>${p.correct}/${p.total}</td><td>${p.pct === null ? '<span class="dim">—</span>' : p.pct + '%' + bar(p.pct, tone(p.pct))}</td><td>${p.last ? fmt(p.last) : '<span class="dim">Not yet</span>'}</td></tr>`).join('')}
-      </tbody></table>` : '<div class="none">No students yet. Share the join code.</div>'}</div>`;
+      </tbody></table>` : '<div class="none">Share the join code and students show up here.</div>'}</div>`;
 }
 $('#anBody').addEventListener('click', e => {
   const b = e.target.closest('[data-an-class]'); if (b) { anClassId = b.dataset.anClass; return renderAnalytics(); }
@@ -1564,7 +1565,7 @@ function addQuestionSet(set) {
   set.id = set.id || 'qs_' + Clock.now().toString(36);
   set.created = set.created || Clock.now();
   qsets.unshift(set); saveQSets();
-  toast('Saved "' + set.title + '" · ' + set.questions.length + ' questions');
+  toast('Saved "' + set.title + '", ' + set.questions.length + ' questions');
   if (nav === 'questions') renderQuestionSets();
 }
 
@@ -1585,7 +1586,7 @@ const PRESET_QUESTIONS = [
 function renderQuestionSets() {
   const list = $('#qsList');
   if (!qsets.length) {
-    list.innerHTML = `<div class="qb-empty"><i class='bx bx-list-check'></i><h3>No question sets yet</h3><p style="margin:8px 0 16px">Head to the Quiz Maker tab and make one — it'll appear here.</p><button class="btn" id="qsEmptyGo">Open Quiz Maker</button></div>`;
+    list.innerHTML = `<div class="qb-empty"><i class='bx bx-list-check'></i><h3>Your question sets live here</h3><p style="margin:8px 0 16px">Head to the Quiz Maker tab and make one — it'll appear here.</p><button class="btn" id="qsEmptyGo">Open Quiz Maker</button></div>`;
     const b = $('#qsEmptyGo'); if (b) b.onclick = () => goNav('ai');
     return;
   }
@@ -1593,7 +1594,7 @@ function renderQuestionSets() {
     const practiceOn = qs.practiceAllowed !== false;
     return `<div class="qset">
       <div class="top">
-        <div class="info"><b>${esc(qs.title)}</b><small>${qs.questions.length} questions · ${fmt(qs.created)}${qs.assignedTo ? ' · assigned to ' + qs.assignedTo.length : ''}${practiceOn ? '' : ' · practice hidden'}</small></div>
+        <div class="info"><b>${esc(qs.title)}</b><small>${qs.questions.length} questions, ${fmt(qs.created)}${qs.assignedTo ? ', assigned to ' + qs.assignedTo.length : ''}${practiceOn ? '' : ', practice hidden'}</small></div>
         <div class="acts">
           <button class="iconbtn-sm ${practiceOn ? '' : 'hidden-practice'}" data-toggle-practice="${qs.id}" title="${practiceOn ? 'Hide from student practice' : 'Show in student practice'}" aria-label="${practiceOn ? 'Hide from student practice' : 'Show in student practice'}"><i class='bx ${practiceOn ? 'bxs-show' : 'bx-hide'}'></i></button>
           <button class="iconbtn-sm" data-assign="${qs.id}" title="Assign to a class" aria-label="Assign to a class"><i class='bx bx-task'></i></button>
@@ -1649,17 +1650,17 @@ function chooseAssignGame(qs, done) {
   $('#modal').querySelectorAll('[data-ag]').forEach(b => b.onclick = () => { const due = dueFromInput($('#dueIn').value); closeModal(); done(b.dataset.ag || null, due); });
 }
 function addAssignmentForClass(c, qs, game, due) {
-  c.assignments.unshift({ id: Clock.now(), text: 'Quiz: ' + qs.title + ' (' + qs.questions.length + ' questions)' + (game ? ' · ' + gameName(game) : ''), time: Clock.now(), kind: 'quiz', quizId: qs.id, game: game || null, due: due || null });
+  c.assignments.unshift({ id: Clock.now(), text: 'Quiz: ' + qs.title + ' (' + qs.questions.length + ' questions)' + (game ? ', ' + gameName(game) : ''), time: Clock.now(), kind: 'quiz', quizId: qs.id, game: game || null, due: due || null });
   c.setupDone = true;
   qs.assignedTo = qs.assignedTo || [];
   if (!qs.assignedTo.includes(c.id)) qs.assignedTo.push(c.id);
   save(); saveQSets();
 }
 function pickAndAssignQuiz() {
-  if (!qsets.length) return toast('No question sets yet');
+  if (!qsets.length) return toast('Make a question set in the Quiz Maker first.');
   const c = cur();
   openModal(`<h3>Assign a quiz</h3><p class="sub">Pick a question set for <b>${esc(c.name)}</b>.</p>
-    <div class="qs-pick" id="qsPick">${qsets.map(q => `<button type="button" data-qsid="${q.id}"><span class="qsi"><i class='bx bx-list-check'></i></span><span class="qst"><b>${esc(q.title)}</b><small>${q.questions.length} questions${q.grade ? ' · ' + esc(q.grade) : ''}${q.difficulty ? ' · ' + esc(q.difficulty) : ''}</small></span></button>`).join('')}</div>
+    <div class="qs-pick" id="qsPick">${qsets.map(q => `<button type="button" data-qsid="${q.id}"><span class="qsi"><i class='bx bx-list-check'></i></span><span class="qst"><b>${esc(q.title)}</b><small>${q.questions.length} questions${q.grade ? ', ' + esc(q.grade) : ''}${q.difficulty ? ', ' + esc(q.difficulty) : ''}</small></span></button>`).join('')}</div>
     <div class="foot"><button class="btn ghost" data-x>Cancel</button></div>`);
   $('#modal [data-x]').onclick = closeModal;
   $('#qsPick').addEventListener('click', e => {
@@ -1735,7 +1736,7 @@ function editQuiz(qsId) {
   document.getElementById('qeSaveBtn').innerHTML = "<i class='bx bx-check'></i> Save";
   document.getElementById('qeTitle').value = qeState.qs.title || '';
   const gi = document.getElementById('qeGradeInfo');
-  gi.textContent = [qeState.qs.grade, qeState.qs.difficulty].filter(Boolean).join(' · ');
+  gi.textContent = [qeState.qs.grade, qeState.qs.difficulty].filter(Boolean).join(', ');
   clearQEDirty();
   setQEMode('edit');
   document.getElementById('qeScrim').classList.add('show');
@@ -2494,7 +2495,7 @@ function applyRemoteClass(d) {
 // Small status badge (bottom-left) so problems are visible, e.g. on an iPad with no console
 (function () {
   const b = document.createElement('div'); b.id = 'cloudBadge';
-  b.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;font:600 11px Poppins,sans-serif;padding:4px 10px;border-radius:20px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);max-width:70vw';
+  b.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;font:700 12px "Atkinson Hyperlegible",system-ui,sans-serif;padding:4px 10px;border-radius:4px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);max-width:70vw';
   const paint = () => {
     // only shown when there's a problem — a working connection needs no badge
     const m = { error: ['#DB504A', 'Can’t reach QuizSpill right now — changes will sync when you’re back online'], offline: ['#777', 'Offline — changes stay on this device'] }[Cloud.status];
