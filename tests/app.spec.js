@@ -1,6 +1,6 @@
 // The main things teachers and students do. Each test runs on a desktop screen and a phone screen.
 const { test, expect } = require('@playwright/test');
-const { openApp, createClass, addStudents, becomeStudentAndJoin } = require('./helpers');
+const { openApp, fakeAI, createClass, addStudents, becomeStudentAndJoin } = require('./helpers');
 
 test('app opens with no errors and fits the screen', async ({ page }) => {
   const errors = await openApp(page);
@@ -308,7 +308,7 @@ test('developer account: tapping the seesaw flips it and opens the developer pag
 test.describe('loading screen', () => {
   test.use({ reducedMotion: 'no-preference' });
   test('QUIZSPILL writes itself out, then the loading screen goes away', async ({ page }) => {
-    await page.route(/gstatic\.com\/firebasejs|js\.puter\.com|cdn\.jsdelivr\.net/, r => r.abort());
+    await page.route(/gstatic\.com\/firebasejs|cdn\.jsdelivr\.net/, r => r.abort());
     await page.goto('/index.html');
     await expect(page.locator('#splash .worm')).toBeVisible();
     await expect(page.locator('#splash .worm path')).toHaveCount(9);            // one stroke per letter
@@ -321,7 +321,7 @@ test.describe('loading screen', () => {
   });
 
   test('the loading screen stays up while account data is still loading', async ({ page }) => {
-    await page.route(/gstatic\.com\/firebasejs|js\.puter\.com|cdn\.jsdelivr\.net/, r => r.abort());
+    await page.route(/gstatic\.com\/firebasejs|cdn\.jsdelivr\.net/, r => r.abort());
     // pretend the first class data takes 3.5 s to arrive
     await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => window.Splash.wait(new Promise(r => setTimeout(r, 3500)))));
     await page.goto('/index.html');
@@ -331,16 +331,10 @@ test.describe('loading screen', () => {
     await expect(page.locator('#splash')).toHaveCount(0, { timeout: 4000 });
   });
 
-  test('a slow AI script does not leave a blank white screen', async ({ page }) => {
-    await page.route(/gstatic\.com\/firebasejs|cdn\.jsdelivr\.net/, r => r.abort());
-    await page.route(/js\.puter\.com/, () => {});                        // never answers (blocked school wifi)
-    page.goto('/index.html').catch(() => {});
-    await expect(page.locator('#splash .worm')).toBeVisible({ timeout: 3000 });
-  });
 
   test('if the server never answers, the loading screen says so with a Reload button', async ({ page }) => {
     test.setTimeout(30000);
-    await page.route(/js\.puter\.com|cdn\.jsdelivr\.net/, r => r.abort());
+    await page.route(/cdn\.jsdelivr\.net/, r => r.abort());
     await page.route(/gstatic\.com\/firebasejs/, () => {});              // Firebase never arrives
     page.goto('/index.html').catch(() => {});
     await expect(page.locator('#splash .splash-retry')).toBeVisible({ timeout: 15000 });
@@ -457,24 +451,65 @@ test('market: the account is only written when the student leaves, once a minute
   expect(errors).toEqual([]);
 });
 
-test('AI unavailable: the connection check names the address the network blocks', async ({ page }) => {
+test('AI unreachable: the badge says so and the connection check names the address the network blocks', async ({ page }) => {
   const errors = await openApp(page);
-  await page.route(/api\.puter\.com/, r => r.abort());                                   // filter blocks the AI server
-  await page.route(/^https:\/\/puter\.com\//, r => r.fulfill({ status: 200, body: 'ok' })); // but allows puter.com
-  await page.evaluate(() => { delete window.puter; });                                   // Puter's code never loaded
-  await page.evaluate(() => showAICheck());
-  await expect(page.locator('.ai-check li.bad')).toHaveCount(2);
-  await expect(page.locator('.ai-check li.ok b')).toHaveText('puter.com');
-  await expect(page.locator('.ai-advice')).toContainText('js.puter.com and api.puter.com');
+  await expect(page.locator('#authText')).toHaveText('AI ready');
+  await page.route('https://ai.test/**', r => r.abort());                                // the school filter blocks the AI helper
+  await page.evaluate(() => checkAI());
+  await expect(page.locator('#authText')).toHaveText('AI unreachable');
+  await page.evaluate(() => goNav('ai')); await page.click('[data-maker="ai"]');   // opening the AI maker runs the check on its own
+  await expect(page.locator('.ai-check li.bad b')).toHaveText('ai.test');
+  await page.evaluate(() => closeAuthPopup());
+  await page.click('#authBadge');                                                    // and the badge reopens it
+  await expect(page.locator('.ai-check li.bad b')).toHaveText('ai.test');
+  await expect(page.locator('.ai-advice')).toContainText('allow ai.test');
+  expect(errors).toEqual([]);
+});
+
+test('AI: no Puter anywhere, no popups, and the teacher\'s sign-in token is the only pass the AI helper gets', async ({ page }) => {
+  const reply = JSON.stringify({ title: 'Rivers', questions: [{ question: 'Longest river in Africa?', options: ['Nile', 'Congo', 'Niger', 'Zambezi'], answer: 'Nile', correct: 0 }] });
+  const errors = await openApp(page, { aiReply: reply });
+  expect(await page.evaluate(() => [...document.scripts].some(s => /puter/i.test(s.src)) || 'puter' in window)).toBe(false);
+  await expect(page.locator('#puterLogout')).toHaveCount(0);
+  const auth = [];
+  page.on('request', r => { if (r.url() === 'https://ai.test/chat') auth.push(r.headers()['authorization'] || ''); });
+  await page.evaluate(() => { Cloud.idToken = async () => 'teacher-token'; });
+  let popups = 0; page.on('popup', () => popups++);
+  await page.evaluate(() => goNav('ai')); await page.click('[data-maker="ai"]');
+  await expect(page.locator('#authScrim')).not.toHaveClass(/show/);
+  await page.fill('#aiInput', 'a rivers quiz'); await page.click('#aiSend');
+  await expect.poll(() => page.evaluate(() => qsets.some(q => q.title === 'Rivers'))).toBe(true);
+  expect(auth.length).toBeGreaterThan(0);
+  expect(auth.every(a => a === 'Bearer teacher-token')).toBe(true);
+  expect(popups).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('AI: when today\'s allowance is used up, the teacher is told plainly and the badge shows it', async ({ page }) => {
+  const errors = await openApp(page);
+  await fakeAI(page, () => ({ status: 429, body: { error: 'daily_limit', message: 'The AI has reached today’s free limit for the school. It resets at midnight UTC.' } }));
+  await page.evaluate(() => { goNav('ai'); showMaker('ai'); });
+  await page.fill('#aiInput', 'a quiz on maps'); await page.click('#aiSend');
+  await expect(page.locator('#chatLog .msg.bot').last()).toContainText('today’s free limit');
+  await expect(page.locator('#authText')).toHaveText('AI limit reached today');
+  expect(errors).toEqual([]);
+});
+
+test('AI: before the AI helper is switched on, the Quiz Maker says so and points to the manual maker', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.evaluate(() => { Cloud.aiUrl = ''; return checkAI(); });
+  await expect(page.locator('#authText')).toHaveText('AI not set up yet');
+  await page.evaluate(() => { goNav('ai'); showMaker('ai'); });
+  await page.fill('#aiInput', 'a quiz on maps'); await page.click('#aiSend');
+  await expect(page.locator('#chatLog .msg.bot').last()).toContainText('Manual Question Maker');
   expect(errors).toEqual([]);
 });
 
 test('AI mode: a typed request goes straight to the AI, no step-by-step questions', async ({ page }) => {
   const reply = JSON.stringify({ title: 'Dinosaurs', questions: [{ question: 'Which dinosaur had three horns?', options: ['Triceratops', 'T. rex', 'Stegosaurus', 'Raptor'], answer: 'Triceratops', correct: 0 }] });
   const errors = await openApp(page, { aiReply: reply, chat: JSON.stringify({ reply: 'Great, making it now!', action: 'make', asking: '', topic: 'dinosaurs', grade: 'Grade 3', count: 12, difficulty: '' }) });
-  const prompts = [];
-  await page.exposeFunction('__seenPrompt', p => prompts.push(p));
-  await page.evaluate(() => { authState = 'signed'; checkPuter = async () => true; const c = puter.ai.chat; puter.ai.chat = async (p, o) => { window.__seenPrompt(p); return c(p, o); }; goNav('ai'); });
+  const prompts = page.aiPrompts;
+  await page.evaluate(() => goNav('ai'));
   await page.click('[data-maker="ai"]');
   await page.fill('#aiInput', 'please make me a dinosaur quiz with 12 questions for 3rd grade');
   await page.click('#aiSend');
@@ -491,8 +526,8 @@ test('AI mode: a typed request goes straight to the AI, no step-by-step question
 });
 
 async function writeManualSet(page) {
-  // The test browser has no real Puter, so pretend the AI isn't connected: manual sets never need it.
-  await page.evaluate(async () => { authState = 'none'; checkPuter = async () => false; goNav('ai'); await new Promise(r => setTimeout(r, 50)); closeAuthPopup(); });
+  // Manual sets never need the AI: pretend it isn't switched on.
+  await page.evaluate(async () => { Cloud.aiUrl = ''; await checkAI(); goNav('ai'); await new Promise(r => setTimeout(r, 50)); closeAuthPopup(); });
   await page.click('[data-maker="manual"]');
   await expect(page.locator('#qeScrim')).toHaveClass(/show/);
   await expect(page.locator('#qeSaveBtn')).toContainText('Finish');
@@ -529,7 +564,7 @@ test('Manual mode: Finish just saves, with no Hangman boxes and no AI needed', a
 test('Quiz Maker page: two cards; AI opens the chat and Back returns to the cards', async ({ page }) => {
   const errors = await openApp(page);
   await expect(page.locator('#sidebar li[data-view="ai"]')).toContainText('Quiz Maker');
-  await page.evaluate(() => { checkPuter = async () => true; goNav('ai'); });
+  await page.evaluate(() => goNav('ai'));
   await expect(page.locator('#aiView h1')).toHaveText('Quiz Maker');
   await expect(page.locator('[data-maker="ai"]')).toContainText('AI Question Maker');
   await expect(page.locator('[data-maker="manual"]')).toContainText('Manual Question Maker');
@@ -572,9 +607,9 @@ test('confetti: the leaderboard cheers once for a new top-3 spot, not on every v
 
 test('AI mode: a loading animation shows while the AI makes questions, then goes away', async ({ page }) => {
   const reply = JSON.stringify({ title: 'Planets', questions: [{ question: 'Which planet is red?', options: ['Mars', 'Venus', 'Earth', 'Jupiter'], answer: 'Mars', correct: 0, hangmanClue: 'The red planet', hangmanAnswer: 'Mars' }] });
-  const errors = await openApp(page, { aiReply: reply });
-  await page.evaluate(() => { authState = 'signed'; checkPuter = async () => true; const c = puter.ai.chat;
-    puter.ai.chat = (p, o) => new Promise(r => setTimeout(() => r(c(p, o)), 1500)); goNav('ai'); });
+  const errors = await openApp(page);
+  await fakeAI(page, p => p.startsWith('CHAT') ? JSON.stringify({ reply: 'Great, making it now!', action: 'make', asking: '', topic: 'planets', grade: 'Grade 4', count: 10, difficulty: '' }) : reply, 1500);   // a slow AI
+  await page.evaluate(() => goNav('ai'));
   await page.click('[data-maker="ai"]');
   await page.fill('#aiInput', 'a planets quiz for 4th grade with 10 questions');
   await page.click('#aiSend');
@@ -588,9 +623,8 @@ test('AI mode: a loading animation shows while the AI makes questions, then goes
 
 test('AI chat: every message goes to the AI, which only makes quizzes and never answers other things', async ({ page }) => {
   const errors = await openApp(page, { chat: JSON.stringify({ reply: 'Hi! I only make quizzes. What topic should we use?', action: 'chat', asking: '', topic: '', grade: '', count: 0, difficulty: '' }) });
-  const prompts = [];
-  await page.exposeFunction('__seenPrompt', p => prompts.push(p));
-  await page.evaluate(() => { authState = 'signed'; checkPuter = async () => true; const c = puter.ai.chat; puter.ai.chat = async (p, o) => { window.__seenPrompt(p); return c(p, o); }; goNav('ai'); showMaker('ai'); });
+  const prompts = page.aiPrompts;
+  await page.evaluate(() => { goNav('ai'); showMaker('ai'); });
   const before = await page.evaluate(() => qsets.length);
   await page.fill('#aiInput', 'hi');
   await page.click('#aiSend');
@@ -608,19 +642,14 @@ test('AI chat: every message goes to the AI, which only makes quizzes and never 
 test('AI chat: it asks for topic, grade and count one at a time with tap buttons, then makes the quiz', async ({ page }) => {
   const reply = JSON.stringify({ title: 'Volcanoes', questions: [{ question: 'What comes out of a volcano?', options: ['Lava', 'Snow', 'Sand', 'Milk'], answer: 'Lava', correct: 0, hangmanClue: 'Melted rock', hangmanAnswer: 'Lava' }] });
   const errors = await openApp(page, { aiReply: reply });
-  const prompts = [];
-  await page.exposeFunction('__seenPrompt', p => prompts.push(p));
-  await page.evaluate(() => {
-    authState = 'signed'; checkPuter = async () => true;
-    const turns = [
+  const turns = [
       { reply: 'Sure! What topic should it be on?', action: 'ask', asking: 'topic', topic: '', grade: '', count: 0 },
       { reply: 'Volcanoes, nice. What grade is it for?', action: 'ask', asking: 'grade', topic: 'volcanoes', grade: '', count: 0 },
       { reply: 'How many questions?', action: 'ask', asking: 'count', topic: 'volcanoes', grade: 'Grade 5', count: 0 },
       { reply: 'Great, making it now!', action: 'make', asking: '', topic: 'volcanoes', grade: 'Grade 5', count: 15 }];
-    const c = puter.ai.chat;
-    puter.ai.chat = async (p, o) => { window.__seenPrompt(p); return String(p).startsWith('CHAT') ? JSON.stringify(turns.shift()) : c(p, o); };
-    goNav('ai'); showMaker('ai');
-  });
+  await fakeAI(page, p => p.startsWith('CHAT') ? JSON.stringify(turns.shift()) : reply);
+  const prompts = page.aiPrompts;
+  await page.evaluate(() => { goNav('ai'); showMaker('ai'); });
   const say = async t => { await page.fill('#aiInput', t); await page.click('#aiSend'); };
   await say('make me a quiz');
   await expect(page.locator('#chatLog .msg.bot').last()).toHaveText('Sure! What topic should it be on?');
@@ -641,7 +670,7 @@ test('AI chat: it asks for topic, grade and count one at a time with tap buttons
 
 test('AI chat: if the quiz writer refuses an unsuitable topic, nothing is saved', async ({ page }) => {
   const errors = await openApp(page, { aiReply: '{"refuse":true}' });
-  await page.evaluate(() => { authState = 'signed'; checkPuter = async () => true; goNav('ai'); showMaker('ai'); });
+  await page.evaluate(() => { goNav('ai'); showMaker('ai'); });
   const before = await page.evaluate(() => qsets.length);
   await page.fill('#aiInput', 'a quiz about something not for school, any grade, 10 questions');
   await page.click('#aiSend');

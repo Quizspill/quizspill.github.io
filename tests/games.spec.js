@@ -391,7 +391,7 @@ test('tower defence: gunships zap towers; Repair costs coins; a destroyed tower 
   await td(page, () => { window.__td.setCoins(1000); window.__td.build('cannon', 9, 2); });
   const t = (await td(page, () => window.__td.towers()))[0];
   await td(page, () => window.__td.spawn('gunship', 11));                              // right beside the tower
-  await expect.poll(() => td(page, () => { window.__td.step(0.5); const t = window.__td.towers()[0]; return t ? t.hp < t.max : true; })).toBe(true);
+  expect(await td(page, () => { for (let i = 0; i < 40; i++) { window.__td.step(0.25); const t = window.__td.towers()[0]; if (!t || t.hp < t.max) return true; } return false; })).toBe(true);
   await td(page, () => window.__td.killAll());
   expect(await td(page, () => window.__td.repair(9, 2))).toBe(true);
   expect((await td(page, () => window.__td.towers()))[0].hp).toBe(t.max);
@@ -408,7 +408,7 @@ test('tower defence: gunships zap towers; Repair costs coins; a destroyed tower 
 test('tower defence: an abductor beams a tower away unless it is shot down in time', async ({ page }) => {
   const errors = await openTD(page);
   await td(page, () => { window.__td.setCoins(1000); window.__td.build('ballista', 9, 2); window.__td.spawn('abductor', 10); });
-  await expect.poll(() => td(page, () => { window.__td.step(0.25); return window.__td.ufos()[0].state; })).toBe('beam');
+  expect(await td(page, () => { for (let i = 0; i < 40; i++) { window.__td.step(0.1); const u = window.__td.ufos()[0]; if (!u || u.state === 'beam') return u && u.state; } return 'never'; })).toBe('beam');
   await td(page, () => window.__td.killAll());                                         // shot down mid-beam: the tower stays
   expect(await td(page, () => window.__td.towers().length)).toBe(1);
   await td(page, () => { window.__td.sell(9, 2); window.__td.build('catapult', 9, 2); window.__td.spawn('abductor', 10); });
