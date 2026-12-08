@@ -10,6 +10,7 @@ async function openApp(page, { aiReply, chat } = {}) {
   page.on('dialog', d => d.accept());
   await page.route(/gstatic\.com\/firebasejs/, r => r.abort());
   await page.route(/cdn\.jsdelivr\.net\/npm\/motion/, r => r.abort());
+  await page.route(/\.workers\.dev\//, r => r.abort());              // never call the real AI helper from tests
   await page.addInitScript(([reply, sorted]) => {
     localStorage.setItem('adminhub_tour_done_teacher', '1');
     localStorage.setItem('adminhub_tour_done_student', '1');

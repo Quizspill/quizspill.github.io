@@ -10,7 +10,7 @@ const firebaseConfig = {
   appId: "1:48623221600:web:8365ccdffd1a1af734fc05"
 };
 // QuizSpill's AI helper (a Cloudflare Worker, see docs/ai-worker.md). Empty = AI Quiz Maker not switched on yet.
-const AI_URL = '';
+const AI_URL = 'https://quizspill-ai.dep93753.workers.dev';
 
 window.Cloud = (function () {
   const noop = async () => null, off = () => () => {};
