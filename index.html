@@ -39,7 +39,6 @@ window.Clock = (function () {
      shows right away instead of a blank white screen. -->
 <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet' media='print' onload="this.media='all'">
 <link href='https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Poppins:wght@400;500;600;700&display=swap' rel='stylesheet' media='print' onload="this.media='all'">
-<script src="https://js.puter.com/v2/" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
 <!-- Motion: smooth pop-ups, tab changes and count-ups (the app works fine without it) -->
 <script src="https://cdn.jsdelivr.net/npm/motion@11.11.13/dist/motion.js" defer></script>
@@ -51,7 +50,7 @@ window.addEventListener('load', function () {
   }
 });
 </script>
-<link rel="stylesheet" href="styles.css?v=30">
+<link rel="stylesheet" href="styles.css?v=31">
 </head>
 <body>
 <!-- Loading screen: "QUIZSPILL" writes itself out like a worm (NASA-worm style lettering) while the account, the app and
@@ -155,7 +154,6 @@ window.Splash = (function () {
     <li><a href="#" id="studentLeaveBtn" class="logout" style="display:none"><i class='bx bx-log-out bx-sm'></i><span class="text">Leave class</span></a></li>
   </ul>
   <ul class="side-menu bottom">
-    <li><a href="#" id="puterLogout" class="logout" style="display:none"><i class='bx bx-log-out bx-sm'></i><span class="text">Sign out of Puter</span></a></li>
     <li><a href="#" id="settingsLink"><i class='bx bxs-cog bx-sm'></i><span class="text">Account</span></a></li>
     <li><a href="#" class="logout" id="appLogout"><i class='bx bx-power-off bx-sm'></i><span class="text">Logout</span></a></li>
   </ul>
@@ -281,7 +279,7 @@ window.Splash = (function () {
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <!-- bump ?v= on these (and app.js in data.js) after changing them, so browsers skip their old cached copy -->
 <script src="auth.js?v=4"></script>
-<script src="data.js?v=56"></script>
+<script src="data.js?v=57"></script>
 <!-- data.js loads app.js after sign-in -->
 </body>
 </html>

@@ -1971,8 +1971,7 @@ function openGame(type, qs) {
 $('#battleClose').onclick = () => { finishGameRun(); $('#battleWrap').classList.remove('show'); $('#battleFrame').onload = null; $('#battleFrame').src = 'about:blank'; document.body.style.overflow = ''; };
 
 
-/* ===================== AI / Puter sign-in ===================== */
-const AI_MODEL = 'gpt-4o-mini', AI_FALLBACK = 'gpt-4o';
+/* ===================== AI (QuizSpill's own AI helper on Cloudflare Workers AI) ===================== */
 let aiErrors = [];
 function logAIError(label, err, context) {
   const detail = (err && (err.stack || err.message)) ? (err.stack || err.message) : String(err);
@@ -1990,17 +1989,16 @@ function renderAIErrors() {
 document.getElementById('aiErrorsToggle').onclick = () => { const p = document.getElementById('aiErrors'); p.hidden = !p.hidden; };
 document.getElementById('aiErrorsClear').onclick = () => { aiErrors = []; renderAIErrors(); };
 
-let authState = 'unknown', authLastReason = '';   // 'signed' | 'none' (no real Puter account yet) | 'exhausted' | 'failed' | 'unknown'
-function isCreditsError(e) { if (!e) return false; const m = String(e.message || e.error || e || '').toLowerCase(); return m.includes('not enough credits') || m.includes('upgrade your plan'); }
-function isAuthError(e) { return e && (e.error === 'must_login_or_signup' || e.status === 401 || e.status === 403); }
-function describeAuthError(e) {
-  if (!e) return 'Unknown error.';
-  const code = e.error || e.code || '';
-  const map = { 'auth_window_closed': 'The sign-in window was closed.', 'popup_blocked': 'Your browser blocked the Puter popup.', 'auth_cancelled': 'Sign-in was cancelled.', 'network_error': 'Network error talking to Puter.', 'server_error': 'Puter returned a server error.' };
-  if (map[code]) return map[code];
-  if (e.message) return e.message;
-  if (code) return 'Puter returned code: ' + code;
-  return 'Unknown error.';
+// The AI runs on a small Cloudflare Worker that only answers signed-in teachers (code: ai-worker/, setup: docs/ai-worker.md).
+// Its address is set in data.js (AI_URL). No popups, no extra accounts: the teacher's QuizSpill sign-in is the pass.
+let aiState = 'unknown';                 // 'ready' | 'off' (not set up yet) | 'limit' (today's allowance used) | 'failed' (can't reach it) | 'unknown'
+const aiURL = () => (window.Cloud && Cloud.aiUrl) || '';
+const withTimeout = (p, ms) => Promise.race([Promise.resolve(p).catch(() => false), new Promise(r => setTimeout(() => r(false), ms))]);
+const pingAI = () => withTimeout(fetch(aiURL() + '/ping', { cache: 'no-store' }).then(r => r.ok), 8000);
+async function checkAI() {               // quiet check: only sets the badge
+  if (!aiURL()) aiState = 'off';
+  else if (aiState !== 'limit') aiState = (await pingAI()) ? 'ready' : 'failed';
+  updateAuthBadge(); return aiState === 'ready';
 }
 function showAuthPopup({ title, body, tone, actions }) {
   const scrim = document.getElementById('authScrim'), modal = document.getElementById('authModal'); if (!scrim || !modal) return;
@@ -2014,131 +2012,37 @@ function showAuthPopup({ title, body, tone, actions }) {
 function closeAuthPopup() { const s = document.getElementById('authScrim'); if (s) s.classList.remove('show'); }
 document.getElementById('authScrim').addEventListener('click', e => { if (e.target.id === 'authScrim') closeAuthPopup(); });
 
-// Only a real Puter account (signed in with Google or email) can use AI — guest sessions have no credits.
-const isRealPuterUser = u => !!u && (u.is_temp === false || (u.is_temp === undefined && !!u.email));
-// Puter.js loads in the background (deferred), so wait for the page to finish loading before deciding it's missing.
-const puterLoaded = () => window.puter || document.readyState === 'complete' ? Promise.resolve() : new Promise(r => window.addEventListener('load', r, { once: true }));
-async function checkPuter() {            // quiet check: never opens a window or popup
-  await puterLoaded();
-  if (!window.puter || !puter.auth) { authState = 'failed'; authLastReason = 'Puter.js not loaded.'; updateAuthBadge(); return false; }
-  try {
-    if (await puter.auth.isSignedIn()) {
-      const user = await puter.auth.getUser().catch(() => null);
-      if (isRealPuterUser(user)) { if (authState !== 'exhausted') authState = 'signed'; updateAuthBadge(); updateLogoutVisibility(); return true; }
-    }
-  } catch (e) {}
-  authState = 'none'; updateAuthBadge(); updateLogoutVisibility(); return false;
-}
-// Opens Puter's own sign-in window. Call it straight from a tap/click (no await before it), or browsers block the window.
-async function puterSignIn() {
-  if (!window.puter || !puter.auth) { toast('The AI service didn’t load. Check your internet and reload.'); return false; }
-  try { await puter.auth.signIn(); }
-  catch (e) { authLastReason = describeAuthError(e); logAIError('Puter sign-in failed', e); showPuterProblem('Sign-in didn’t finish', authLastReason); return false; }
-  if (await checkPuter()) {
-    toast('Signed in to Puter — you can make quizzes now!');
-    if (nav === 'ai' && chatFlow) sysSay('Signed in to Puter. Let’s make a quiz!');
-    return true;
-  }
-  showPuterProblem('Almost there', 'Puter signed you in as a guest, and guest accounts can’t use the AI. Choose “Continue with Google” (or create an account) in the Puter window.');
-  return false;
-}
-// Step-by-step help shown when a teacher opens the AI Question Maker without a Puter account.
-const PUTER_STEPS = [
-  { icon: 'bxs-bot', title: 'Turn on the AI quiz maker',
-    body: 'QuizSpill uses <b>Puter</b>, a free AI service, to write your quizzes. You need a free Puter account — you only do this once.' },
-  { icon: 'bxl-google', title: 'Sign in with Google',
-    body: 'A Puter window will open. Tap <b>Continue with Google</b> and pick your account. (You can also create a Puter account with an email.)',
-    art: `<div class="pt-mock"><div class="pt-bar">puter.com</div><div class="pt-gbtn"><i class='bx bxl-google'></i> Continue with Google</div><div class="pt-or">or sign up with email</div></div>` },
-  { icon: 'bxs-phone', title: 'Verify your phone if asked',
-    body: 'Puter may ask for your <b>phone number</b> and text you a code. Type the code into the Puter window — it’s their check to stop spam. Not everyone gets asked.',
-    art: `<div class="pt-mock"><div class="pt-bar">puter.com</div><div class="pt-or" style="margin:0 0 8px">Enter the code we texted you</div><div class="pt-code"><span>4</span><span>8</span><span>1</span><span></span><span></span><span></span></div></div>` },
-  { icon: 'bxs-check-circle', title: 'Then come back here',
-    body: 'When you’re signed in, the Puter window closes by itself and you can start making quizzes. Tap <b>Open Puter sign-in</b> to begin.' }
-];
-let puterStep = 0;
-function showPuterTutorial(start) { const was = $('#authScrim').classList.contains('show'); puterStep = start || 0; paintPuterStep(); $('#authScrim').classList.add('show'); if (!was) FX.pop($('#authModal'), $('#authScrim')); }
-function paintPuterStep() {
-  const st = PUTER_STEPS[puterStep], last = puterStep === PUTER_STEPS.length - 1;
-  $('#authModal').innerHTML = `<div class="pt">
-    <div class="pt-dots">${PUTER_STEPS.map((_, i) => `<i class="${i === puterStep ? 'on' : ''}"></i>`).join('')}</div>
-    <div class="pt-icon"><i class='bx ${st.icon}'></i></div>
-    <small class="pt-step">Step ${puterStep + 1} of ${PUTER_STEPS.length}</small>
-    <h3>${st.title}</h3><p>${st.body}</p>${st.art || ''}
-    <div class="foot">${puterStep ? '<button class="btn ghost" data-pt="back">Back</button>' : '<button class="btn ghost" data-pt="close">Not now</button>'}
-      <button class="btn" data-pt="${last ? 'go' : 'next'}">${last ? 'Open Puter sign-in' : 'Next'}</button></div></div>`;
-  $('#authModal').querySelectorAll('[data-pt]').forEach(b => { b.onclick = () => {
-    const a = b.dataset.pt;
-    if (a === 'next') { puterStep++; paintPuterStep(); }
-    else if (a === 'back') { puterStep--; paintPuterStep(); }
-    else if (a === 'close') closeAuthPopup();
-    else { closeAuthPopup(); puterSignIn(); }        // straight from the tap, so the Puter window isn't blocked
-  }; });
-}
-function showPuterProblem(title, msg) {
-  $('#authModal').innerHTML = `<div class="pt"><div class="pt-icon warn"><i class='bx bx-error-circle'></i></div><h3>${esc(title)}</h3><p>${esc(msg)}</p>
-    <div class="foot"><button class="btn ghost" data-pp="steps">See the steps</button><button class="btn" data-pp="retry">Try again</button></div></div>`;
-  $('#authModal [data-pp="steps"]').onclick = () => showPuterTutorial(1);
-  $('#authModal [data-pp="retry"]').onclick = () => { closeAuthPopup(); puterSignIn(); };
-  $('#authScrim').classList.add('show');
-}
-/* Connection check. "AI unavailable" means Puter's code didn't load. School filters often allow puter.com but not
-   Puter's other addresses, so this tests each address the AI needs and says which one the network blocks. */
-const withTimeout = (p, ms) => Promise.race([Promise.resolve(p).catch(() => false), new Promise(r => setTimeout(() => r(false), ms))]);
-function loadPuterScript() {             // (re)load Puter's code; true once it's running
-  if (window.puter && puter.auth) return Promise.resolve(true);
-  return withTimeout(new Promise(res => {
-    const s = document.createElement('script'); s.src = 'https://js.puter.com/v2/';
-    s.onload = () => res(!!(window.puter && puter.auth)); s.onerror = () => res(false);   // a filter's block page "loads" but isn't Puter
-    document.head.appendChild(s);
-  }), 12000);
-}
-const PUTER_HOSTS = [
-  { host: 'js.puter.com', what: 'loads the AI', test: loadPuterScript },
-  // a filter's block page has no permission headers, so this only succeeds if the real Puter server answered
-  { host: 'api.puter.com', what: 'writes the quizzes', test: () => withTimeout(fetch('https://api.puter.com/version', { cache: 'no-store' }).then(r => r.ok), 8000) },
-  { host: 'puter.com', what: 'sign-in window', test: () => withTimeout(fetch('https://puter.com/', { mode: 'no-cors', cache: 'no-store' }).then(() => true), 8000) }
-];
+/* Connection check: tests the one address the AI needs and says whether this network blocks it. */
 async function showAICheck() {
-  const m = $('#authModal');
-  m.innerHTML = `<div class="pt"><div class="pt-icon warn"><i class='bx bx-wifi'></i></div><h3>AI connection check</h3><p>Testing each address the AI needs on this network.</p>
-    <ul class="ai-check">${PUTER_HOSTS.map((h, i) => `<li data-i="${i}"><i class='bx bx-loader-alt spin'></i><b>${h.host}</b><small>${h.what}</small></li>`).join('')}</ul>
+  const m = $('#authModal'), host = aiURL() ? new URL(aiURL()).host : '';
+  if (!host) { showAuthPopup({ title: 'AI not set up yet', tone: 'warn', body: 'The AI Quiz Maker is being moved to QuizSpill’s own AI helper. Until it’s switched on, use the Manual Question Maker.', actions: [{ label: 'OK' }] }); return; }
+  m.innerHTML = `<div class="pt"><div class="pt-icon warn"><i class='bx bx-wifi'></i></div><h3>AI connection check</h3><p>Testing the address the AI needs on this network.</p>
+    <ul class="ai-check"><li data-i="0"><i class='bx bx-loader-alt spin'></i><b>${esc(host)}</b><small>writes the quizzes</small></li></ul>
     <div class="ai-advice"></div>
     <div class="foot"><button class="btn ghost" data-ac="close">Close</button><button class="btn" data-ac="again">Check again</button></div></div>`;
   m.querySelector('[data-ac="close"]').onclick = closeAuthPopup;
   m.querySelector('[data-ac="again"]').onclick = showAICheck;
   $('#authScrim').classList.add('show');
-  const ok = await Promise.all(PUTER_HOSTS.map((h, i) => h.test().then(r => {
-    const li = m.querySelector(`li[data-i="${i}"]`);
-    if (li) { li.className = r ? 'ok' : 'bad'; li.firstElementChild.className = r ? 'bx bx-check-circle' : 'bx bx-x-circle'; }
-    return !!r;
-  })));
+  const ok = !!(await pingAI());
+  const li = m.querySelector('li[data-i="0"]');
+  if (li) { li.className = ok ? 'ok' : 'bad'; li.firstElementChild.className = ok ? 'bx bx-check-circle' : 'bx bx-x-circle'; }
   const adv = m.querySelector('.ai-advice'); if (!adv) return;            // closed or re-run meanwhile
-  const blocked = PUTER_HOSTS.filter((h, i) => !ok[i]).map(h => h.host);
   if (!navigator.onLine) adv.innerHTML = '<b>This device is offline.</b> Connect to the internet, then check again.';
-  else if (blocked.length) adv.innerHTML = `<b>This network is blocking ${blocked.map(esc).join(' and ')}.</b> Allowing puter.com alone isn't enough. Ask your school's IT to allow <b>puter.com, js.puter.com and api.puter.com</b>, or try a different network.`;
-  else { adv.innerHTML = '<b>Everything connects now.</b> You can make quizzes.'; checkPuter(); }
+  else if (!ok) adv.innerHTML = `<b>This network is blocking ${esc(host)}.</b> Ask your school's IT to allow <b>${esc(host)}</b>, or try a different network.`;
+  else { adv.innerHTML = '<b>Everything connects now.</b> You can make quizzes.'; if (aiState !== 'limit') aiState = 'ready'; updateAuthBadge(); }
 }
 function openAITab() {                   // Quiz Maker page always opens on the two cards (AI or Manual)
   renderChat();
   showMaker('pick');
 }
-async function puterLogout() {
-  if (authState !== 'signed') { toast('Logout only works for a full Puter account.'); return; }
-  try {
-    await puter.auth.signOut();
-    authState = 'none'; authLastReason = '';
-    updateAuthBadge(); updateLogoutVisibility(); toast('Signed out of Puter.');
-  } catch (e) { logAIError('Sign-out failed', e); toast('Could not sign out.'); }
-}
-function updateLogoutVisibility() { const b = document.getElementById('puterLogout'); if (b) b.style.display = authState === 'signed' ? '' : 'none'; }
 function updateAuthBadge() {
   const badge = document.getElementById('authBadge'), icon = document.getElementById('authIcon'), text = document.getElementById('authText');
   if (!badge || !icon || !text) return;
   badge.classList.remove('temp', 'signed', 'failed', 'exhausted', 'clickable'); badge.onclick = null;
-  if (authState === 'signed') { badge.classList.add('signed'); icon.className = 'bx bx-check-circle'; text.textContent = 'Signed in to Puter'; }
-  else if (authState === 'none') { badge.classList.add('temp', 'clickable'); icon.className = 'bx bx-log-in'; text.textContent = 'Sign in to use AI'; badge.onclick = () => showPuterTutorial(); }
-  else if (authState === 'exhausted') { badge.classList.add('exhausted', 'clickable'); icon.className = 'bx bx-error'; text.textContent = 'Out of AI credits'; badge.onclick = () => window.open('https://puter.com/', '_blank'); }
-  else if (authState === 'failed') { badge.classList.add('failed', 'clickable'); icon.className = 'bx bx-error-circle'; text.textContent = 'AI unavailable'; badge.onclick = () => showAICheck(); }
+  if (aiState === 'ready') { badge.classList.add('signed'); icon.className = 'bx bx-check-circle'; text.textContent = 'AI ready'; }
+  else if (aiState === 'off') { badge.classList.add('temp', 'clickable'); icon.className = 'bx bx-time-five'; text.textContent = 'AI not set up yet'; badge.onclick = () => showAICheck(); }
+  else if (aiState === 'limit') { badge.classList.add('exhausted'); icon.className = 'bx bx-error'; text.textContent = 'AI limit reached today'; }
+  else if (aiState === 'failed') { badge.classList.add('failed', 'clickable'); icon.className = 'bx bx-error-circle'; text.textContent = 'AI unreachable'; badge.onclick = () => showAICheck(); }
   else { icon.className = 'bx bx-loader-alt spin'; text.textContent = 'Checking…'; }
 }
 
@@ -2275,8 +2179,8 @@ async function chatTurn() {
   let raw = '';
   try { raw = await aiChat(CHAT_PROMPT(chatFlow.history.slice(-12), !!chatFlow.notes)); } catch (e) {
     setWaiting(false);
-    if (e.noPuter) botSay(authState === 'exhausted' ? 'No AI credits left right now.' : 'Sign in to Puter first (follow the steps), then send your message again.');
-    else { logAIError('AI request failed', e); botSay('AI request failed. See Errors panel.'); }
+    if (!e.quiet) logAIError('AI request failed', e);
+    botSay(e.userMsg || 'AI request failed. See Errors panel.');
     updateChips(); return;
   }
   setWaiting(false);
@@ -2314,8 +2218,8 @@ async function generateQuiz(req) {
   const fail = msg => { if (msg) botSay(msg); chatFlow.failed = true; setWaiting(false); updateChips(); };
   let raw = '';
   try { raw = await aiChat(prompt); } catch (e) {
-    if (e.noPuter) return fail(authState === 'exhausted' ? 'No AI credits left right now.' : 'Sign in to Puter first (follow the steps), then tap Try again.');
-    logAIError('AI request failed', e); return fail('AI request failed. See Errors panel.');
+    if (!e.quiet) logAIError('AI request failed', e);
+    return fail(e.userMsg || 'AI request failed. See Errors panel.');
   }
   if (/"refuse"\s*:\s*true/.test(String(raw))) { chatFlow.last = null; setWaiting(false); botSay('I can\'t make a quiz on that topic. Try a school subject instead.'); updateChips(); return; }
   let data = null; try { data = parseQuizJSON(raw); } catch (e) {}
@@ -2335,14 +2239,13 @@ if (mkScene) mkScene.addEventListener('load', () => { try { if (REDUCE_MOTION) m
 function showMaker(view) {                 // 'pick' = the two cards, 'ai' = the AI chat
   const ai = view === 'ai';
   $('#aiView').classList.toggle('picking', !ai);
-  $('#aiModeHint').textContent = ai ? 'Tell the AI what quiz you want and it makes it. Only generating uses AI credits.' : 'Pick how you want to make your questions.';
+  $('#aiModeHint').textContent = ai ? 'Tell the AI what quiz you want and it makes it. Only making the quiz counts toward today’s AI limit.' : 'Pick how you want to make your questions.';
 }
 function openAIMaker() {
   showMaker('ai'); renderChat();
-  checkPuter().then(ok => {                // show the Puter steps only if there's no Puter account yet
+  checkAI().then(ok => {                   // can't reach the AI helper: show which address the network blocks
     if (ok || nav !== 'ai' || tour || $('#aiView').classList.contains('picking')) return;
-    if (authState === 'none') showPuterTutorial();
-    else if (authState === 'failed') showAICheck();            // the AI didn't load: show which address is blocked
+    if (aiState === 'failed') showAICheck();
   });
 }
 $('#makerPick').addEventListener('click', e => { const c = e.target.closest('[data-maker]'); if (!c) return; if (c.dataset.maker === 'ai') openAIMaker(); else newManualSet(); });
@@ -2359,23 +2262,18 @@ function newManualSet() {
   document.body.style.overflow = 'hidden';
   setTimeout(() => { const t = document.getElementById('qeTitle'), a = document.activeElement; if (t && (!a || a === document.body || !a.closest('#qeScrim'))) t.focus(); }, 50);   // don't steal focus if they already started typing
 }
+// Sends the prompt to the AI helper with the teacher's sign-in token. Errors carry userMsg: what to tell the teacher.
 async function aiChat(prompt) {
-  if (authState !== 'signed' && !(await checkPuter())) { showPuterTutorial(); const e = new Error('Not signed in to Puter'); e.noPuter = true; throw e; }
-  async function attempt(model) { const res = await puter.ai.chat(prompt, { model }); return normalizePuter(res); }
-  try { return await attempt(AI_MODEL); }
-  catch (e) {
-    if (isCreditsError(e)) { authState = 'exhausted'; updateAuthBadge(); botSay('Your Puter account is out of AI credits. Add more at puter.com, or try again later.'); e.noPuter = true; throw e; }
-    if (isAuthError(e)) { authState = 'none'; updateAuthBadge(); showPuterTutorial(); e.noPuter = true; throw e; }
-    logAIError('Primary failed', e);
-  }
-  return await attempt(AI_FALLBACK);
-}
-function normalizePuter(res) {
-  if (typeof res === 'string') { if (!res.trim()) throw new Error('Empty response'); return res; }
-  if (res && res.message && typeof res.message.content === 'string') return res.message.content;
-  if (res && typeof res.text === 'string') return res.text;
-  if (res && res.error) throw new Error('Puter error: ' + (res.error.message || JSON.stringify(res.error)));
-  throw new Error('Unknown shape: ' + JSON.stringify(res).slice(0, 300));
+  const fail = (msg, extra) => Object.assign(new Error(msg), { userMsg: msg }, extra || {});
+  if (!aiURL()) { aiState = 'off'; updateAuthBadge(); throw fail('The AI Quiz Maker isn’t switched on yet. Use the Manual Question Maker for now.', { quiet: true }); }
+  const token = window.Cloud && Cloud.idToken ? await Cloud.idToken().catch(() => null) : null;
+  let r;
+  try { r = await fetch(aiURL() + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify({ prompt }) }); }
+  catch (e) { aiState = 'failed'; updateAuthBadge(); throw fail('Couldn’t reach the AI. Check your internet, or tap the AI badge to test the connection.', { cause: e }); }
+  const data = await r.json().catch(() => ({}));
+  if (r.ok && typeof data.text === 'string' && data.text.trim()) { if (aiState !== 'ready') { aiState = 'ready'; updateAuthBadge(); } return data.text; }
+  if (data.error === 'daily_limit' || data.error === 'teacher_limit') { aiState = 'limit'; updateAuthBadge(); }
+  throw fail(data.message || 'The AI could not answer right now (error ' + r.status + '). Try again in a minute.', { status: r.status, code: data.error, quiet: r.status === 429 || r.status === 403 });
 }
 function parseQuizJSON(raw) {
   if (!raw) return null;
@@ -2404,7 +2302,6 @@ document.querySelectorAll('#sidebar .side-menu.top li a').forEach(a => a.addEven
 (function ensurePreset() {
   if (!qsets.some(q => q.id === 'qs_preset')) { qsets.push({ id: 'qs_preset', title: 'Preset Quiz', created: Clock.now(), questions: PRESET_QUESTIONS, source: 'preset' }); saveQSets(); }
 })();
-document.getElementById('puterLogout').addEventListener('click', e => { e.preventDefault(); puterLogout(); });
 
 
 /* ===================== Guided tour (spotlight) =====================
@@ -2439,7 +2336,7 @@ function teacherTourSteps() {
     { sel: '.chat-wrap', title: 'AI Question Maker', text: 'Type what you want in your own words, like “make me a 10 question dinosaur quiz for 3rd grade”. It writes the quiz and saves it to Question sets.', before: () => { page('ai')(); showMaker('ai'); } },
     { sel: '#chatChips', optional: true, title: 'Examples', text: 'Tap an example instead of typing.' },
     { sel: '#aiAttach', title: 'Use your own notes', text: 'Attach a <b>.txt</b> or <b>.pdf</b> (or paste long notes) and the questions come from your material.' },
-    { sel: '#authBadge', title: 'AI sign-in', text: 'The AI runs on <b>Puter</b>, a free service. This badge shows if you’re signed in — tap it to sign in the first time.' },
+    { sel: '#authBadge', title: 'AI status', text: 'Shows whether the AI is ready. No extra sign-in: your QuizSpill account is all you need. If it says the AI is unreachable, tap it to test your network.' },
     { sel: '#makerBack', title: 'Back to the choices', text: '<b>Back</b> returns to the AI and Manual cards. <b>New chat</b> starts over.' },
     // ---- Questions ----
     { sel: ['#sidebar li[data-view="questions"]', '#bottomBar [data-bb="questions"]'], title: 'Question sets', text: 'Every quiz you make lands here.', before: page('questions') },
@@ -2633,10 +2530,9 @@ render();
 route();
 renderAIErrors();
 updateAuthBadge();
-updateLogoutVisibility();
 updateStudentSidebarExtras();
 paintAvatar();
-if (uiMode === 'teacher') checkPuter();
+if (uiMode === 'teacher') checkAI();
 setTimeout(() => { let done = false; try { done = !!localStorage.getItem(TOUR_KEY()); } catch (e) {} if (!done && !tour) startTour(); }, 900);   // first time here   // quiet: only sets the AI badge, never opens a window
 cloudPublishSoon();
 cloudWatchStudent();

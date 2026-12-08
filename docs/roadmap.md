@@ -10,6 +10,11 @@ This file is the memory between work sessions. Read it before starting new featu
   - Removed games: Connect 4, Tetris, Block Blast, Bubble Shooter, Hangman. They are listed in `OLD_GAMES` in `app.js` so old results keep their names.
 - Every game is single-player today. A game gets its questions by postMessage (`loadQuiz`) and reports back with `quizAnswer` / `gameEnd`.
 - The site isn't public yet, so breaking old links is fine for now.
+- The AI Quiz Maker uses QuizSpill's own AI helper: a Cloudflare Worker (`ai-worker/worker.js`, setup in `docs/ai-worker.md`) running Llama 3.3 70B on Cloudflare Workers AI's free plan. Puter was removed (the principal flagged it: it collects data and opens its own sign-in window).
+  - Only signed-in accounts whose profile role is teacher can use it; the Worker checks the Firebase sign-in token. Students never reach it.
+  - Free limit: about 30 quizzes a day for the whole school (Cloudflare's 10,000 daily "neurons"), plus 40 requests per teacher per day if the `LIMITS` store is added. Resets at midnight UTC.
+  - Known gap: the teacher role is set by the account itself, so a student could make a teacher account. The daily limits cap the damage; limiting it to the school's email domain is a possible later fix (TBD with the owner).
+  - `AI_URL` in `data.js` holds the Worker's address; while it is empty the Quiz Maker says the AI isn't switched on yet.
 
 ## Idea 1: games a whole class plays together
 The owner's first upgrade idea, for after the first competition: games the whole class plays at the same time. Nothing is built yet.

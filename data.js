@@ -9,6 +9,8 @@ const firebaseConfig = {
   messagingSenderId: "48623221600",
   appId: "1:48623221600:web:8365ccdffd1a1af734fc05"
 };
+// QuizSpill's AI helper (a Cloudflare Worker, see docs/ai-worker.md). Empty = AI Quiz Maker not switched on yet.
+const AI_URL = '';
 
 window.Cloud = (function () {
   const noop = async () => null, off = () => () => {};
@@ -16,10 +18,11 @@ window.Cloud = (function () {
     enabled: false, uid: null, user: null, profile: null, ready: Promise.resolve(false), status: 'offline', lastError: '',
     publishClass: noop, fetchClass: noop, deleteClass: noop, joinClass: noop, submitScore: noop, saveQsets: noop, removeStudent: noop, saveDone: noop,
     isDev: () => false, saveMarket: noop, addPost: noop, deletePost: noop, watchPosts: off, trackVisit: noop, trackPlay: noop, trackAI: noop, devStats: async () => [],
-    watchClass: off, watchStudents: off, watchScores: off
+    watchClass: off, watchStudents: off, watchScores: off,
+    aiUrl: AI_URL, idToken: async () => null      // the teacher's sign-in token, sent to the AI helper as their pass
   };
   // bump ?v= when app.js changes so browsers fetch the new copy instead of an old cached one
-  const startApp = () => { const s = document.createElement('script'); s.src = 'app.js?v=56'; document.body.appendChild(s); };
+  const startApp = () => { const s = document.createElement('script'); s.src = 'app.js?v=57'; document.body.appendChild(s); };
 
   if (!window.firebase) {                       // Firebase blocked/offline: run the app on this device only
     console.warn('[Cloud] Firebase did not load — running offline.');
@@ -67,6 +70,7 @@ window.Cloud = (function () {
   api.signUp = (name, email, pw) => { window.__pendingName = name; return auth.createUserWithEmailAndPassword(email, pw); };
   api.signIn = (email, pw) => auth.signInWithEmailAndPassword(email, pw);
   api.google = () => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+  api.idToken = () => (auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null));
   api.resetPassword = email => auth.sendPasswordResetEmail(email);
   api.signOut = async () => { await auth.signOut(); location.reload(); };
   api.saveProfile = async p => {                 // {displayName, role, photo}
