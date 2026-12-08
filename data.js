@@ -5,7 +5,10 @@ const firebaseConfig = {
   apiKey: "AIzaSyDwukcDJ5vjMR8_0BxAq5qxIne0ZTrxgXY",
   // On the live site, Google sign-in runs through QuizSpill's own copy of Firebase's helper pages (the __/auth folder),
   // so the Google popup says quizspill.github.io instead of classquiz-646fe.firebaseapp.com. See docs/sign-in-name.md.
-  authDomain: location.hostname === "quizspill.github.io" ? "quizspill.github.io" : "classquiz-646fe.firebaseapp.com",
+  // To make the Google popup show quizspill.github.io, add https://quizspill.github.io/__/auth/handler as an
+  // authorised redirect URI on the Google OAuth client, then use the commented line instead (docs/sign-in-name.md).
+  // authDomain: location.hostname === "quizspill.github.io" ? "quizspill.github.io" : "classquiz-646fe.firebaseapp.com",
+  authDomain: "classquiz-646fe.firebaseapp.com",
   projectId: "classquiz-646fe",
   storageBucket: "classquiz-646fe.firebasestorage.app",
   messagingSenderId: "48623221600",
