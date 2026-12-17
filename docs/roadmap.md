@@ -82,8 +82,8 @@ The owner's idea: each student plays their own single-player game at the same ti
    - the final ranking: podium plus the full list with each student's points;
    - per-student answers: how many right and wrong, and which questions each student missed;
    - hardest questions: each question with the percent of the class who got it right, hardest first;
-   - saved for later: each game's report is kept and can be opened again from the Analytics page.
-   Reuse or extend the existing Analytics page (`renderAnalytics` in `app.js`). Saving reports means new Firebase data: ask before changing the data layout or rules.
+   - saved for later: each game's report is kept and can be opened again from the class page's Analytics tab.
+   Reuse or extend the class page's Analytics tab (`analyticsHtml` in `app.js`). Decided Dec 2026: there is no separate Analytics page; each class has 3 tabs, Activity, Assignments and Analytics. Saving reports means new Firebase data: ask before changing the data layout or rules.
 3. How a game is run: the teacher starts it, picks a game (or lets students pick), sets a timer, and ends it?
 4. Whether all students must play the same game in one session.
 
