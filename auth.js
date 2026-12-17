@@ -6,17 +6,21 @@ window.Gate = (function () {
   let role = '', photo = '';
   const MSG = {
     'auth/invalid-credential': 'Wrong email or password.', 'auth/wrong-password': 'Wrong email or password.', 'auth/user-not-found': 'Wrong email or password.',
-    'auth/email-already-in-use': 'That email already has an account — try Sign in.', 'auth/weak-password': 'Password needs at least 6 characters.',
+    'auth/email-already-in-use': 'That email already has an account. Try Sign in.', 'auth/weak-password': 'Password needs at least 6 characters.',
     'auth/invalid-email': 'That email doesn’t look right.', 'auth/missing-password': 'Please enter a password.',
-    'auth/operation-not-allowed': 'That sign-in method isn’t switched on in Firebase yet.',
+    'auth/operation-not-allowed': 'That way of signing in is not available yet. Use Google or email.',
     'auth/popup-closed-by-user': 'Google sign-in was closed.', 'auth/cancelled-popup-request': 'Google sign-in was closed.',
     'auth/popup-blocked': 'Your browser blocked the Google pop-up. Allow pop-ups, or use email.',
-    'auth/network-request-failed': 'No internet connection.', 'auth/too-many-requests': 'Too many tries — wait a minute and retry.',
-    'permission-denied': 'Database rules need updating (permission denied).'
+    'auth/network-request-failed': 'No internet connection.', 'auth/too-many-requests': 'Too many tries. Wait a minute, then try again.',
+    'permission-denied': 'Your account could not be loaded. Reload the page and try again.'
   };
-  const say = (id, e) => { $(id).textContent = e ? (MSG[e.code] || e.code || e.message || String(e)) : ''; };
+  const say = (id, e) => { $(id).textContent = e ? (MSG[e.code] || (e.code ? 'Something went wrong. Try again.' : e.message) || String(e)) : ''; };
   const busy = (form, on) => form.querySelectorAll('button').forEach(b => { b.disabled = on; b.style.opacity = on ? .6 : 1; });
-  const go = mode => box.classList.toggle('right-panel-active', mode === 'up');
+  const go = mode => {                         // only the form that's showing can be reached with Tab or a screen reader
+    box.classList.toggle('right-panel-active', mode === 'up');
+    box.querySelector('.ag-up').inert = mode !== 'up'; box.querySelector('.ag-in').inert = mode === 'up';
+  };
+  const behind = on => document.querySelectorAll('body > *:not(#authGate):not(script)').forEach(el => { el.inert = on; });   // keep focus inside the sheet
 
   function resize(file, size = 128) {              // photo → small square JPEG (data URL) that fits in the database
     return new Promise((ok, bad) => {
@@ -54,7 +58,7 @@ window.Gate = (function () {
   $('agForgot').onclick = async e => {
     e.preventDefault(); const em = $('agInEmail').value.trim();
     if (!em) return say('agInErr', { message: 'Type your email above first, then tap “Forgot password”.' });
-    try { await Cloud.resetPassword(em); say('agInErr', { message: 'Reset email sent — check your inbox.' }); } catch (er) { say('agInErr', er); }
+    try { await Cloud.resetPassword(em); say('agInErr', { message: 'Reset email sent. Check your inbox.' }); } catch (er) { say('agInErr', er); }
   };
 
   $('agRetryBtn').onclick = () => Cloud.retry();
@@ -76,9 +80,9 @@ window.Gate = (function () {
 
   return {
     resize,
-    hide() { gate.hidden = true; },
+    hide() { gate.hidden = true; behind(false); },
     show(mode, arg) {
-      gate.hidden = false;
+      gate.hidden = false; behind(true);
       if (window.Splash) Splash.ready();             // the sign-in screen is ready: let the loading screen go
       box.hidden = mode !== 'in'; setup.hidden = mode !== 'setup'; $('agRetry').hidden = mode !== 'retry';
       if (mode === 'setup') { $('agDisp').value = (arg && arg.displayName) || window.__pendingName || ''; paintSetupAvatar(); }

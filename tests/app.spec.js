@@ -794,3 +794,56 @@ test('analytics: one page with a class dropdown, the 24-hour numbers, export and
   await expect(page.locator('#anExport')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('student: Next up comes first with a Play button, and closing a finished game shows a results card', async ({ page }) => {
+  const errors = await openApp(page);
+  await createClass(page, 'Period 3');
+  await page.evaluate(() => { classes[0].assignments.unshift({ id: 7, kind: 'quiz', quizId: 'qs_preset', text: 'Planets quiz', time: Date.now() - 1000 }); save(); });
+  await becomeStudentAndJoin(page);
+  await page.click('[data-student-tab="home"]');
+  await expect(page.locator('.sh-next h2')).toHaveText('Planets quiz');
+  await expect(page.locator('.sh-next .playbtn')).toHaveText(/Play/);
+  await page.evaluate(() => openGame('battleship', null));
+  await page.evaluate(() => { const f = document.getElementById('battleFrame'); window.dispatchEvent(new MessageEvent('message', { data: { type: 'gameEnd', game: 'battleship', quizId: 'qs_preset', won: true, score: 3, answers: [{ qIdx: 0, correct: true }, { qIdx: 1, correct: false }] }, source: f.contentWindow })); });
+  await page.click('#battleClose');
+  await expect(page.locator('#modal h3')).toHaveText('1 of 2 right');
+  await expect(page.locator('#modal')).toContainText('Planets quiz');
+  await expect(page.locator('#modal [data-rv]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Quiz Maker and Questions: review the new AI quiz, duplicate a set, and pick the correct answer with a real radio button', async ({ page }) => {
+  const reply = JSON.stringify({ title: 'Volcanoes', questions: [{ question: 'What is magma?', options: ['Molten rock', 'Ice', 'Sand', 'Water'], answer: 'Molten rock' }] });
+  const errors = await openApp(page, { aiReply: reply });
+  await page.evaluate(() => goNav('ai'));
+  await page.click('[data-maker="ai"]');
+  await page.fill('#aiInput', 'a volcano quiz');
+  await page.click('#aiSend');
+  await page.click('[data-review-qs]');
+  await expect(page.locator('#qeScrim')).toHaveClass(/show/);
+  await expect(page.locator('#qeTabPreview')).toHaveClass(/on/);
+  await page.click('#qeTabEdit');
+  const radios = page.locator('.qe-qcard').first().locator('input[type=radio]');
+  await expect(radios).toHaveCount(4);
+  await radios.nth(2).check();
+  await expect(page.locator('.qe-qcard').first().locator('.qe-opt').nth(2)).toHaveClass(/is-correct/);
+  await page.click('#qeSaveBtn');
+  await page.evaluate(() => goNav('questions'));
+  const before = await page.evaluate(() => qsets.length);
+  await page.locator('[data-dupqs]').first().click();
+  expect(await page.evaluate(() => qsets.length)).toBe(before + 1);
+  await expect(page.locator('#qsList')).toContainText('(copy)');
+  expect(errors).toEqual([]);
+});
+
+test('sign-in sheet: labelled boxes, and the hidden form cannot be reached', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.evaluate(() => Gate.show('in'));
+  await expect(page.locator('label[for="agInEmail"]')).toHaveText('Email');
+  expect(await page.evaluate(() => document.querySelector('.ag-up').inert && !document.querySelector('.ag-in').inert && document.getElementById('content').inert)).toBe(true);
+  await page.click('[data-go="up"]');
+  expect(await page.evaluate(() => !document.querySelector('.ag-up').inert && document.querySelector('.ag-in').inert)).toBe(true);
+  await page.evaluate(() => Gate.hide());
+  expect(await page.evaluate(() => document.getElementById('content').inert)).toBe(false);
+  expect(errors).toEqual([]);
+});

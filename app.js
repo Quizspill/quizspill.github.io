@@ -215,7 +215,7 @@ function showSettings() {
   <div class="set"><div>Show posts wall<small>Students can see the wall</small></div><label class="sw"><input type="checkbox" id="s2" ${s.wallVisible ? 'checked' : ''}><span></span></label></div>
   <div class="set"><div>Class leaderboard<small>Students see the whole class ranked by correct answers and can compete</small></div><label class="sw"><input type="checkbox" id="s3" ${s.leaderboard ? 'checked' : ''}><span></span></label></div>
   <div class="set"><div>Class icon<small>Shown next to the class name for you and your students</small></div><button class="btn ghost icon-btn" id="si"><i class='bx ${classIcon(c)}'></i> Change</button></div>
-  <div class="set"><div>Students<small>${(c.students || []).length} in this class — rename or remove</small></div><button class="btn ghost" id="sr">Manage</button></div>
+  <div class="set"><div>Students<small>${(c.students || []).length} in this class. Rename or remove them.</small></div><button class="btn ghost" id="sr">Manage</button></div>
   <div class="set"><div>Join code<small>${c.code}</small></div><button class="btn ghost" id="sc">Show</button></div>
   <div class="foot" style="margin-top:20px"><button class="btn danger" id="dc">Delete class</button><button class="btn" id="sv">Done</button></div>`);
   $('#s1').onchange = e => { s.studentsCanPost = e.target.checked; save(); render(); };
@@ -487,7 +487,7 @@ function render() {
       body += listHtml(c.assignments, 'assignments', 'No assignments yet. Use "Assign quiz" above to add one.', { showStats: true });
     }
     const picker = `<div class="classpick"><select id="classPick" aria-label="Switch class">${own.map(x => `<option value="${x.id}" ${x.id === activeId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}<option value="__new">+ Create class</option></select></div>`;
-    v.innerHTML = `${picker}<div class="ctop"><h1><i class='bx ${classIcon(c)} cls-icon'></i>${esc(c.name)}</h1><div class="tools"><button class="codechip" id="joinBtn" title="Show and copy the join code"><small>Join code</small><b>${esc(c.code)}</b><i class='bx bx-copy' aria-hidden="true"></i></button><button class="btn ghost studentsbtn" data-show-roster><i class='bx bxs-user' aria-hidden="true"></i> Students (${roster.length})</button><button class="toolbtn" id="qsShortcut" title="Question sets" aria-label="Question sets"><i class='bx bx-list-check' aria-hidden="true"></i></button><button class="toolbtn" id="gear" title="Class settings" aria-label="Class settings"><i class='bx bx-cog' aria-hidden="true"></i></button></div></div>
+    v.innerHTML = `${picker}<div class="ctop"><h1><i class='bx ${classIcon(c)} cls-icon'></i>${esc(c.name)}</h1><div class="tools"><button class="codechip" id="joinBtn" title="Show and copy the join code"><small>Join code</small><b>${esc(c.code)}</b><i class='bx bx-copy' aria-hidden="true"></i></button><button class="btn ghost studentsbtn" data-show-roster><i class='bx bxs-user' aria-hidden="true"></i> Students (${roster.length})</button><button class="toolbtn" id="qsShortcut" title="Question sets" aria-label="Question sets"><i class='bx bx-list-check' aria-hidden="true"></i></button><button class="toolbtn" id="gear" title="Teacher settings" aria-label="Teacher settings"><i class='bx bx-cog' aria-hidden="true"></i></button></div></div>
       <div class="row"><div class="tabs">${['activity','assignments'].map(t => `<button data-tab="${t}" class="${tab === t ? 'on' : ''}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div></div><div class="tabbody">${body}</div>`;
   }
   paintNotifs();
@@ -534,7 +534,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (tour &
 
 const sidebar = $('#sidebar');
 $('#menuBtn').onclick = () => sidebar.classList.toggle('hide');
-function adjust() { sidebar.classList.toggle('hide', window.innerWidth <= 576); }
+let wasSmall = null;                      // only fold the menu when the window crosses the phone width, so a resize doesn't undo the user's choice
+function adjust() { const small = window.innerWidth <= 576; if (small !== wasSmall) sidebar.classList.toggle('hide', small); wasSmall = small; }
 addEventListener('load', adjust); addEventListener('resize', adjust);
 const NKEY = 'adminhub_notif_seen_v1';
 function teacherActivity() { return [].concat(...classes.filter(c => !c.remote).map(c => classActivity(c).map(a => ({ ...a, cls: c.name })))).sort((a, b) => b.time - a.time); }
@@ -546,7 +547,7 @@ function paintNotifs() {              // the bell lists students' latest games (
   const items = teacherActivity(), fresh = items.filter(a => a.time > seen).length, num = $('#notifNum');
   num.hidden = !fresh; num.textContent = fresh > 9 ? '9+' : fresh;
   $('#notifList').innerHTML = items.length
-    ? items.slice(0, 8).map(a => `<li><b>${esc(a.name)}</b> played ${esc(gameName(a.game))} in ${esc(a.cls)}${a.total ? ` — ${a.correct}/${a.total} correct` : ''}<small>${fmt(a.time)}</small></li>`).join('')
+    ? items.slice(0, 8).map(a => `<li><b>${esc(a.name)}</b> played ${esc(gameName(a.game))} in ${esc(a.cls)}${a.total ? `, ${a.correct}/${a.total} correct` : ''}<small>${fmt(a.time)}</small></li>`).join('')
     : '<li class="none">No student activity yet. When students play, it shows up here.</li>';
 }
 $('#notificationIcon').onclick = e => {
@@ -670,8 +671,8 @@ function exportQuestions(id) {
   const qs = qsets.find(x => x.id === id); if (!qs) return;
   openModal(`<h3>Export "${esc(qs.title)}"</h3><p class="sub">Download the questions, then upload the file in Kahoot or Blooket.</p>
     <div class="exp-pick">
-      <button class="gcard" data-exp="kahoot"><b>Kahoot</b><small>.xlsx file — in Kahoot: create a kahoot → <i>Add question</i> → <i>Import spreadsheet</i></small></button>
-      <button class="gcard" data-exp="blooket"><b>Blooket</b><small>.csv file — in Blooket: create a set → <i>CSV Import</i> / <i>Spreadsheet Import</i></small></button>
+      <button class="gcard" data-exp="kahoot"><b>Kahoot</b><small>.xlsx file. In Kahoot: create a kahoot → <i>Add question</i> → <i>Import spreadsheet</i></small></button>
+      <button class="gcard" data-exp="blooket"><b>Blooket</b><small>.csv file. In Blooket: create a set → <i>CSV Import</i> / <i>Spreadsheet Import</i></small></button>
     </div>
     <div class="foot"><button class="btn ghost" data-x>Close</button></div>`);
   $('#modal [data-x]').onclick = closeModal;
@@ -694,7 +695,7 @@ function exportKahoot(qs) {
   qs.questions.forEach((q, i) => aoa.push([i + 1, clip(q.question, 120), clip(q.options[0], 75), clip(q.options[1], 75), clip(q.options[2], 75), clip(q.options[3], 75),
     nearest(KAHOOT_TIMES, Number(q.timeLimit) || 20), (q.correct || 0) + 1]));
   downloadFile(fileSafe(qs.title) + '-kahoot.xlsx', makeXlsx(aoa));
-  toast(cut ? 'Downloaded for Kahoot — ' + cut + ' long bit' + (cut === 1 ? ' was' : 's were') + ' shortened to fit Kahoot’s limits' : 'Downloaded ' + qs.questions.length + ' questions for Kahoot');
+  toast(cut ? 'Downloaded for Kahoot. ' + cut + ' long bit' + (cut === 1 ? ' was' : 's were') + ' shortened to fit Kahoot’s limits' : 'Downloaded ' + qs.questions.length + ' questions for Kahoot');
 }
 
 /* ===================== Developer page (only the developer's account; tap the seesaw logo) ===================== */
@@ -911,7 +912,7 @@ function renderStudentJoin() {
     Cloud.joinClass(c.code, { sid: studentIdentity.id, name: studentIdentity.name, joinedAt: me ? me.joinedAt : Clock.now(), done: myDoneList(c) }).catch(() => {});
     cloudWatchStudent();
     c.opened = Clock.now(); save();
-    toast(already ? 'You’re already in ' + c.name : 'Joined ' + c.name + ' — it has its own tab now');
+    toast(already ? 'You’re already in ' + c.name : 'Joined ' + c.name + '. It has its own tab now');
     route(); updateStudentSidebarExtras();
   };
   btn.onclick = submit;
@@ -986,8 +987,28 @@ window.addEventListener('message', e => {
   gameRun.answers = [];     // this round gets saved in full just below
   if (uiMode !== 'student' || !studentSession) return;
   if (isReviewRun(gameRun)) { clearMistakes(gameRun, d.answers || []); return; }
+  const before = studentTodo(classes.find(x => x.id === studentSession.classId) || { assignments: [] }).filter(r => !r.done).map(r => r.a.id);
   recordScore(studentSession.classId, d.game || 'unknown', d.quizId || 'preset', !!d.won, d.score, d.answers || []);
+  const c = classes.find(x => x.id === studentSession.classId), ans = d.answers || [];
+  const finished = c ? (c.assignments || []).filter(a => before.includes(a.id) && assignmentDone(c, a, studentIdentity.id)) : [];
+  lastResult = { game: d.game || gameRun.game, quizId: d.quizId || gameRun.quizId, won: !!d.won, total: ans.length, correct: ans.filter(a => a.correct).length, finished: finished.map(a => a.text) };
 });
+// After a game: a short results card when the student closes it (the game shows its own end screen first).
+let lastResult = null;
+function showResults() {
+  const r = lastResult; lastResult = null; if (!r || uiMode !== 'student') return;
+  const wrong = r.total - r.correct;
+  openModal(`<h3>${r.total ? `${r.correct} of ${r.total} right` : 'Game over'}</h3>
+    <p class="sub">${esc(gameName(r.game))}${r.won ? ', you won' : ''}</p>
+    <div class="st-rows">
+      ${r.finished.length ? `<div class="st-row ok"><span>Assignment done</span><div><b>${esc(r.finished.join(', '))}</b></div></div>` : ''}
+      ${wrong ? `<div class="st-row warn"><span>To review</span><div><b>${wrong} question${wrong === 1 ? '' : 's'}</b><small>They are waiting in Mistakes.</small></div></div>` : r.total ? `<div class="st-row ok"><span>Mistakes</span><div><b>None, great job</b></div></div>` : ''}
+    </div>
+    <div class="foot"><button class="btn ghost" data-x>Back to class</button>${wrong ? '<button class="btn ghost" data-rv>Review mistakes</button>' : ''}<button class="btn" data-again>Play again</button></div>`);
+  $('#modal [data-x]').onclick = () => { closeModal(); renderStudentClass(); };
+  const rv = $('#modal [data-rv]'); if (rv) rv.onclick = () => { closeModal(); studentTab = 'mistakes'; renderStudentClass(); };
+  $('#modal [data-again]').onclick = () => { closeModal(); openGame(r.game, qsets.find(x => x.id === r.quizId) || null); };
+}
 
 // Student side menu (and the phone's bottom bar): "Join class" first, then one item per joined class.
 // The old row of class pills above the page is no longer shown.
@@ -1008,7 +1029,7 @@ function renderStudentTabs() {
   const leave = $('#studentLeaveBtn').closest('li'), on = studentNavActive();
   studentNavItems().forEach(it => {
     const li = document.createElement('li'); li.className = 'sn-item' + (it.id === on ? ' active' : ''); li.dataset.studentNav = it.id;
-    li.innerHTML = `<a href="#" title="${esc(it.label)}"><i class='bx ${it.icon} bx-sm'></i><span class="text">${esc(it.label)}</span></a>`;
+    li.innerHTML = `<a href="#" title="${esc(it.label)}"><i class='bx ${it.icon} bx-sm' aria-hidden="true"></i><span class="text">${esc(it.label)}</span></a>`;
     li.querySelector('a').onclick = e => { e.preventDefault(); openStudentNav(it.id); };
     ul.insertBefore(li, leave);
   });
@@ -1055,11 +1076,8 @@ function renderStudentClass() {
 
   inner.innerHTML = `
     <div class="student-class-hd">
-      <div>
-        <h1>${esc(c.name)}</h1>
-        <div class="cls-meta"><span class="teacher-pill">${teacherOf(c).photo ? `<img src="${esc(teacherOf(c).photo)}" alt="">` : "<i class='bx bxs-user'></i>"}Teacher: ${esc(teacherOf(c).name)}</span> <span class="student-name-pill"><i class='bx bxs-user'></i> ${esc(studentIdentity.name || 'Student')}</span> <span class="student-badge"><i class='bx bxs-graduation'></i> Class code ${esc(c.code)}</span></div>
-      </div>
-      <button class="leave-link" id="leaveClassBtn"><i class='bx bx-log-out'></i> Leave class</button>
+      <h1>${esc(c.name)}</h1>
+      <p class="cls-meta">${esc(teacherOf(c).name)}'s class, you are ${esc(studentIdentity.name || 'Student')}, class code <mark class="hi">${esc(c.code)}</mark> <button class="leave-link" id="leaveClassBtn">Leave class</button></p>
     </div>
     <div class="row"><div class="tabs">
       ${tabs.map(t => `<button data-student-tab="${t.id}" class="${activeTab === t.id ? 'on' : ''}"><i class='bx ${t.icon}'></i>${t.label}</button>`).join('')}
@@ -1109,19 +1127,13 @@ function renderStudentHome(c, scores) {
   const recentPosts = showWall ? c.posts.slice(0, 3) : [];
   const practiceSets = studentSetsFor(c);
 
-  let nextAssignBlock = '';
-  if (nextAssign) {
-    nextAssignBlock = `<div class="shsection">
-      <h3><i class='bx bx-task'></i> Next up</h3>
-      <div class="shline">
-        <div class="shl-icon"><i class='bx bx-task'></i></div>
-        <div class="shl-info"><b>${esc(nextAssign.text)}</b><small>${fmt(nextAssign.time)}${nextAssign.kind === 'quiz' ? ', quiz' : ''} ${dueLabel(nextAssign, false)}</small></div>
-        ${nextAssign.kind === 'quiz' && nextAssign.quizId ? `<div class="shl-actions">${assignPlayBtn(nextAssign)}</div>` : ''}
-      </div>
-      <button class="seeall" data-student-tab-link="assignments">See all assignments</button>
-    </div>`;
-  }
-
+  const quizOK = a => a.kind === 'quiz' && a.quizId;
+  const nextAssignBlock = nextAssign ? `<div class="sh-next">
+      <small>Next up</small>
+      <h2>${esc(nextAssign.text)}</h2>
+      <p>${dueLabel(nextAssign, false) || 'No due date'}${todoRows.length > 1 ? `, and ${todoRows.length - 1} more to do` : ''}</p>
+      <div class="sh-next-btns">${quizOK(nextAssign) ? assignPlayBtn(nextAssign) : `<button class="btn" data-student-tab-link="assignments">Open assignments</button>`}</div>
+    </div>` : `<div class="sh-next done"><small>Next up</small><h2>You are all caught up</h2><p>New work from your teacher shows up here.</p></div>`;
   let postsBlock = '';
   if (recentPosts.length) {
     postsBlock = `<div class="shsection">
@@ -1134,14 +1146,14 @@ function renderStudentHome(c, scores) {
   }
 
   body.innerHTML = `
-    <div class="shwelcome"><h1>Hi ${esc(studentIdentity.name || 'there')}, welcome to ${esc(c.name)}!</h1><p>Everything your teacher posts and assigns will show up here.</p></div>
-    <div class="shgrid">
-      <div class="shcard"><div class="shc-icon"><i class='bx bxs-message-rounded'></i></div><b>${showWall ? c.posts.length : '—'}</b><small>Posts</small></div>
-      <div class="shcard"><div class="shc-icon"><i class='bx bx-task'></i></div><b>${todoRows.length}</b><small>To-do</small></div>
-      <div class="shcard"><div class="shc-icon"><i class='bx bxs-trophy'></i></div><b>${wins}</b><small>Wins</small></div>
-      <div class="shcard"><div class="shc-icon"><i class='bx bxs-joystick'></i></div><b>${scores.length}</b><small>Games played</small></div>
-    </div>
+    <p class="sh-hi">Hi ${esc(studentIdentity.name || 'there')}</p>
     ${nextAssignBlock}
+    <div class="today sh-strip">
+      <div class="tstat"><b>${todoRows.length}</b><small>to do</small></div>
+      <div class="tstat"><b>${scores.length}</b><small>games played</small></div>
+      <div class="tstat"><b>${wins}</b><small>wins</small></div>
+      <div class="tstat"><b>${showWall ? c.posts.length : 'Off'}</b><small>posts</small></div>
+    </div>
     ${postsBlock}
     <div class="shsection">
       <h3><i class='bx bxs-book'></i> Quick practice</h3>
@@ -1531,7 +1543,7 @@ const PRESET_QUESTIONS = [
 function renderQuestionSets() {
   const list = $('#qsList');
   if (!qsets.length) {
-    list.innerHTML = `<div class="qb-empty"><i class='bx bx-list-check'></i><h3>Your question sets live here</h3><p style="margin:8px 0 16px">Head to the Quiz Maker tab and make one — it'll appear here.</p><button class="btn" id="qsEmptyGo">Open Quiz Maker</button></div>`;
+    list.innerHTML = `<div class="qb-empty"><i class='bx bx-list-check'></i><h3>Your question sets live here</h3><p style="margin:8px 0 16px">Make one in Quiz Maker and it shows up here.</p><button class="btn" id="qsEmptyGo">Open Quiz Maker</button></div>`;
     const b = $('#qsEmptyGo'); if (b) b.onclick = () => goNav('ai');
     return;
   }
@@ -1544,6 +1556,7 @@ function renderQuestionSets() {
           <button class="iconbtn-sm ${practiceOn ? '' : 'hidden-practice'}" data-toggle-practice="${qs.id}" title="${practiceOn ? 'Hide from student practice' : 'Show in student practice'}" aria-label="${practiceOn ? 'Hide from student practice' : 'Show in student practice'}"><i class='bx ${practiceOn ? 'bxs-show' : 'bx-hide'}'></i></button>
           <button class="iconbtn-sm" data-assign="${qs.id}" title="Assign to a class" aria-label="Assign to a class"><i class='bx bx-task'></i></button>
           <button class="iconbtn-sm" data-edit="${qs.id}" title="Edit questions" aria-label="Edit questions"><i class='bx bx-edit'></i></button>
+          <button class="iconbtn-sm" data-dupqs="${qs.id}" title="Duplicate set" aria-label="Duplicate set"><i class='bx bx-copy'></i></button>
           <button class="iconbtn-sm" data-export="${qs.id}" title="Export to Kahoot or Blooket" aria-label="Export to Kahoot or Blooket"><i class='bx bx-download'></i></button>
           <button class="iconbtn-sm danger" data-delqs="${qs.id}" title="Delete set" aria-label="Delete set"><i class='bx bx-trash'></i></button>
         </div>
@@ -1561,6 +1574,11 @@ function renderQuestionSets() {
   });
   list.querySelectorAll('[data-assign]').forEach(b => b.onclick = () => assignQuiz(b.dataset.assign));
   list.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editQuiz(b.dataset.edit));
+  list.querySelectorAll('[data-dupqs]').forEach(b => b.onclick = () => {
+    const qs = qsets.find(x => x.id === b.dataset.dupqs); if (!qs) return;
+    const copy = JSON.parse(JSON.stringify(qs)); delete copy.id; delete copy.created; delete copy._remote; delete copy.assignedTo;
+    copy.title = (qs.title || 'Untitled') + ' (copy)'; addQuestionSet(copy); renderQuestionSets();
+  });
   list.querySelectorAll('[data-export]').forEach(b => b.onclick = () => exportQuestions(b.dataset.export));
   list.querySelectorAll('[data-delqs]').forEach(b => b.onclick = () => {
     const id = b.dataset.delqs, used = classes.filter(c => !c.remote && (c.assignments || []).some(a => a.quizId === id)).map(c => c.name);
@@ -1737,20 +1755,21 @@ function qeQCardHtml(q, qi) {
       <div class="qe-qnum">${qi + 1}</div>
       <div class="qe-qtext">${esc(q.question || '(empty question)')}</div>
       <div class="qe-qtools">
-        <button class="up" data-up="${qi}" title="Move up"><i class='bx bx-chevron-up'></i></button>
-        <button class="down" data-down="${qi}" title="Move down"><i class='bx bx-chevron-down'></i></button>
-        <button class="del" data-delq="${qi}" title="Delete question"><i class='bx bx-trash'></i></button>
+        <button class="up" data-up="${qi}" title="Move up" aria-label="Move question ${qi + 1} up"><i class='bx bx-chevron-up'></i></button>
+        <button class="down" data-down="${qi}" title="Move down" aria-label="Move question ${qi + 1} down"><i class='bx bx-chevron-down'></i></button>
+        <button class="dup" data-dupq="${qi}" title="Duplicate question" aria-label="Duplicate question ${qi + 1}"><i class='bx bx-copy'></i></button>
+        <button class="del" data-delq="${qi}" title="Delete question" aria-label="Delete question ${qi + 1}"><i class='bx bx-trash'></i></button>
       </div>
     </div>
     <textarea class="qe-qinput" data-field="question" rows="2" placeholder="Type the question…">${esc(q.question)}</textarea>
     <div class="qe-opts">
       ${q.options.map((o, oi) => `<div class="qe-opt ${OPT_SHAPES[oi]} ${q.correct === oi ? 'is-correct' : ''}" data-opt="${oi}">
-        <div class="qe-mark"><i class='bx ${q.correct === oi ? 'bxs-check-circle' : 'bx-circle'}'></i></div>
-        <input type="text" data-optval="${oi}" value="${esc(o)}" placeholder="Option ${OPT_LETTERS[oi]}">
+        <label class="qe-mark"><input type="radio" name="qe-correct-${qi}" value="${oi}" ${q.correct === oi ? 'checked' : ''} aria-label="Option ${OPT_LETTERS[oi]} is the correct answer"><span>Correct</span></label>
+        <input type="text" data-optval="${oi}" value="${esc(o)}" placeholder="Option ${OPT_LETTERS[oi]}" aria-label="Option ${OPT_LETTERS[oi]}">
       </div>`).join('')}
     </div>
     <div class="qe-qextra">
-      <div><label>Time limit (seconds)</label><input type="text" data-field="timeLimit" value="${q.timeLimit || 20}"></div>
+      <div><label>Time limit (seconds)</label><input type="number" min="5" max="300" step="1" inputmode="numeric" data-field="timeLimit" value="${q.timeLimit || 20}"></div>
       <div style="flex:2"><label>Explanation (shown after answer)</label><textarea data-field="explanation" rows="2" placeholder="Why is the answer correct?">${esc(q.explanation || '')}</textarea></div>
     </div>
   </div>`;
@@ -1771,19 +1790,20 @@ function wireQEEditCards() {
       const oi = parseInt(opt.dataset.opt, 10);
       const inp = opt.querySelector('[data-optval]');
       inp.addEventListener('input', () => { q.options[oi] = inp.value; markQEDirty(); });
-      opt.addEventListener('click', e => {
-        if (e.target === inp) return; // don't toggle when typing in the field
+      const pickIt = () => {
         q.correct = oi; markQEDirty();
         card.querySelectorAll('.qe-opt').forEach(o => {
           const i = parseInt(o.dataset.opt, 10);
-          o.classList.toggle('is-correct', i === oi);
-          o.querySelector('.qe-mark').innerHTML = `<i class='bx ${i === oi ? 'bxs-check-circle' : 'bx-circle'}'></i>`;
+          o.classList.toggle('is-correct', i === oi); o.querySelector('input[type=radio]').checked = i === oi;
         });
-      });
+      };
+      opt.querySelector('input[type=radio]').addEventListener('change', pickIt);
+      opt.addEventListener('click', e => { if (e.target === inp || e.target.closest('.qe-mark')) return; pickIt(); });
     });
 
     const tl = card.querySelector('[data-field="timeLimit"]');
-    tl.addEventListener('input', () => { const n = parseInt(tl.value, 10); q.timeLimit = Number.isFinite(n) ? n : 20; markQEDirty(); });
+    tl.addEventListener('input', () => { const n = parseInt(tl.value, 10); q.timeLimit = Number.isFinite(n) ? Math.min(300, Math.max(5, n)) : 20; markQEDirty(); });
+    tl.addEventListener('change', () => { tl.value = q.timeLimit || 20; });
     const ex = card.querySelector('[data-field="explanation"]');
     ex.addEventListener('input', () => { q.explanation = ex.value; markQEDirty(); });
   });
@@ -1798,6 +1818,11 @@ function wireQEEditCards() {
     const qi = parseInt(b.dataset.down, 10); if (qi >= qeState.qs.questions.length - 1) return;
     const arr = qeState.qs.questions;
     [arr[qi + 1], arr[qi]] = [arr[qi], arr[qi + 1]];
+    renderQEEdit(); markQEDirty();
+  });
+  body.querySelectorAll('[data-dupq]').forEach(b => b.onclick = () => {
+    const qi = parseInt(b.dataset.dupq, 10), arr = qeState.qs.questions;
+    arr.splice(qi + 1, 0, JSON.parse(JSON.stringify(arr[qi])));
     renderQEEdit(); markQEDirty();
   });
   body.querySelectorAll('[data-delq]').forEach(b => b.onclick = () => {
@@ -1890,7 +1915,7 @@ const GAMES = [
   { id: 'towerdefense', name: 'Tower Defence', icon: 'bxs-castle', color: '#4b3fd0', file: 'games/towerdefense.html' },
 ];
 const GAME_DESC = { battleship: 'Sink the enemy fleet', asteroids: 'Blast the space rocks', platformer: 'Run, jump, reach the trophy', match3: 'Swap tiles to match 3', checkers: 'Jump and capture the robot', towerdefense: 'Stop the UFOs' };
-const gameBtns = (attr, id) => `<button class="playbtn browse" data-browse="${id}"><i class='bx bxs-joystick'></i> Browse games</button>`;
+const gameBtns = (attr, id) => `<button class="playbtn browse" data-browse="${id}"><i class='bx bxs-joystick'></i> Play</button>`;
 function openGamePicker(quizId, set) {
   openModal(`<h3>Pick a game</h3><p class="sub">Every game uses the same questions.</p>
     <div class="gpick">${GAMES.map(g => `<button class="gcard" data-g="${g.id}"><span class="gic" style="background:${g.color}"><i class='bx ${g.icon}'></i></span><b>${g.name}</b><small>${GAME_DESC[g.id] || ''}</small></button>`).join('')}</div>
@@ -1923,7 +1948,7 @@ function openGame(type, qs) {
   $('#battleWrap').classList.add('show');
   document.body.style.overflow = 'hidden';
 }
-$('#battleClose').onclick = () => { finishGameRun(); $('#battleWrap').classList.remove('show'); $('#battleFrame').onload = null; $('#battleFrame').src = 'about:blank'; document.body.style.overflow = ''; };
+$('#battleClose').onclick = () => { finishGameRun(); $('#battleWrap').classList.remove('show'); $('#battleFrame').onload = null; $('#battleFrame').src = 'about:blank'; document.body.style.overflow = ''; showResults(); };
 
 
 /* ===================== AI (QuizSpill's own AI helper on Cloudflare Workers AI) ===================== */
@@ -1937,7 +1962,7 @@ function renderAIErrors() {
   const panel = document.getElementById('aiErrors'), list = document.getElementById('aiErrorList'), cnt = document.getElementById('aiErrCount'), tot = document.getElementById('aiErrTotal');
   if (!panel || !list) return;
   cnt.textContent = aiErrors.length; tot.textContent = aiErrors.length;
-  document.getElementById('aiErrorsToggle').style.display = aiErrors.length ? '' : 'none';   // debugging help, only when something failed
+  document.getElementById('aiErrorsToggle').style.display = aiErrors.length && Cloud.isDev() ? '' : 'none';   // debugging help for the developer's account only (errors still go to the console)
   panel.hidden = aiErrors.length === 0;
   list.innerHTML = aiErrors.map(e => `<li><b>${esc(e.label)} <span style="opacity:.6;font-weight:400">· ${esc(e.time)}</span></b>${esc(e.detail)}${e.context ? '<br><span style="opacity:.7">' + esc(e.context) + '</span>' : ''}</li>`).join('');
 }
@@ -2180,9 +2205,15 @@ async function generateQuiz(req) {
   let data = null; try { data = parseQuizJSON(raw); } catch (e) {}
   if (!data || !data.questions.length) { logAIError('Bad JSON', new Error('No questions'), String(raw).slice(0, 400)); return fail('The AI sent back something I couldn’t read. Tap Try again.'); }
   data.title = data.title || titleFromRequest(req.topic);
-  addQuestionSet({ title: data.title, questions: data.questions, grade: req.grade || '', difficulty: req.difficulty || '' });
+  const made = { title: data.title, questions: data.questions, grade: req.grade || '', difficulty: req.difficulty || '' };
+  addQuestionSet(made);
   Cloud.trackAI();
-  botSay('Saved "' + data.title + '" with ' + data.questions.length + ' question' + (data.questions.length === 1 ? '' : 's') + '. It\'s in the Questions tab. Ask for another quiz any time.');
+  botSay('Saved "' + data.title + '" with ' + data.questions.length + ' question' + (data.questions.length === 1 ? '' : 's') + '. Check the answers, then assign it. Ask for another quiz any time.');
+  const acts = document.createElement('div'); acts.className = 'msg-acts';
+  acts.innerHTML = `<button class="btn" data-review-qs="${made.id}">Review questions</button><button class="btn ghost" data-assign-qs="${made.id}">Assign to a class</button>`;
+  acts.querySelector('[data-review-qs]').onclick = () => { editQuiz(made.id); setQEMode('preview'); };
+  acts.querySelector('[data-assign-qs]').onclick = () => assignQuiz(made.id);
+  $('#chatLog').appendChild(acts); $('#chatLog').scrollTop = $('#chatLog').scrollHeight;
   setWaiting(false); updateChips();
 }
 // Manual mode: the teacher writes the questions in the set editor.
