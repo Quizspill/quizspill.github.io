@@ -105,13 +105,6 @@ function recordScore(classId, game, quizId, won, score, answers, quit) {
   if (uiMode === 'student' && studentSession && studentSession.classId === classId && studentTab === 'scores') renderStudentClass();
 }
 
-function classMastery(c) {
-  const all = getAllClassScores(c.id);
-  let total = 0, correct = 0;
-  all.forEach(s => (s.answers || []).forEach(a => { total++; if (a.correct) correct++; }));
-  return { total, correct, pct: total ? Math.round(correct / total * 100) : 0 };
-}
-
 // A teacher can rename students (c.renames) or remove them (c.removed: sid -> when); everything uses these.
 const studentName = (c, s) => ((c.renames || {})[s.id]) || s.name;
 const isRemoved = (c, sid) => !!(c.removed && c.removed[sid]);
@@ -299,87 +292,37 @@ function addAssignment() {
     cur().setupDone = true; tab = 'assignments'; save(); render();
   };
 }
-function focusPost() { tab = 'activity'; render(); const t = $('#postBox'); if (t) t.focus(); }
+function focusPost() {                       // the Post button: post what's typed, or put the cursor in the box
+  const t = $('#postBox'); if (t && t.value.trim()) return addPost(t.value);
+  tab = 'activity'; render(); const n = $('#postBox'); if (n) n.focus();
+}
 
 function listHtml(items, key, empty, opts = {}) {
   if (!items.length) return `<div class="card"><div class="empty">${empty}</div></div>`;
+  const c = cur(), roster = (c.students || []).filter(s => !isRemoved(c, s.id));
   return `<div class="card">${items.map(i => {
-    let extra = '';
-    if (i.kind === 'quiz' && i.quizId) {
-      extra = `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        ${assignPlayBtn(i)}
-        ${opts.showStats ? `<button class="iconbtn-sm" data-stats-for="${i.id}" title="View stats" aria-label="View stats" style="margin-left:auto;background:#E6EEFB;color:#2F65C8"><i class='bx bxs-bar-chart-alt-2'></i></button>` : ''}
-      </div>`;
-    }
-    const c = cur(), roster = (c.students || []).filter(s => !isRemoved(c, s.id));
-    const progress = key === 'assignments' && roster.length ? `, <b>${roster.filter(s => assignmentDone(c, i, s.id)).length}/${roster.length} done</b>` : '';
-    return `<div class="post"><div class="meta">${tAv(teacherOf(cur()), i.kind === 'quiz' ? 'bx-task' : 'bxs-user')}<div><b>${esc(teacherOf(cur()).name)}</b><small>${fmt(i.time)}${i.kind === 'quiz' ? ', quiz' : ''}${progress} ${dueLabel(i, false)}</small></div>
-      <button class="del" data-del="${key}:${i.id}" aria-label="Delete"><i class='bx bx-trash'></i></button></div><p>${esc(i.text)}</p>${extra}</div>`;
+    const quiz = i.kind === 'quiz' && i.quizId, missing = quiz && !qsets.some(q => q.id === i.quizId);
+    const done = key === 'assignments' && roster.length ? roster.filter(s => assignmentDone(c, i, s.id)).length : null;
+    const meta = [quiz ? 'Quiz' : 'Task', 'set ' + fmt(i.time), done !== null ? `<b>${done} of ${roster.length} done</b>` : ''].filter(Boolean).join(', ');
+    return `<div class="post asg"><div class="asg-top"><div class="asg-main"><b class="asg-title">${esc(i.text)}</b><small>${meta} ${dueLabel(i, false)}</small>
+        ${missing ? `<small class="asg-warn">This question set was deleted. Students can't play it. Delete this assignment or assign the quiz again.</small>` : ''}</div>
+      <div class="asg-btns">${quiz && opts.showStats ? `<button class="iconbtn-sm" data-stats-for="${i.id}" title="Results" aria-label="Results for ${esc(i.text)}"><i class='bx bxs-bar-chart-alt-2'></i></button>` : ''}
+        <button class="iconbtn-sm" data-edit-asg="${i.id}" title="Edit" aria-label="Edit ${esc(i.text)}"><i class='bx bx-edit'></i></button>
+        <button class="iconbtn-sm danger del" data-del="${key}:${i.id}" title="Delete" aria-label="Delete ${esc(i.text)}"><i class='bx bx-trash'></i></button></div></div>
+      ${quiz && !missing ? `<div class="asg-play">${assignPlayBtn(i)}</div>` : ''}</div>`;
   }).join('')}</div>`;
 }
-
-/* ===================== Teacher: dashboard ===================== */
-function dashHtml(c) {
-  const mastery = classMastery(c);
-  const students = c.students || [];
-  const allScores = getAllClassScores(c.id);
-  const gamesPlayed = allScores.length;
-  const pct = mastery.pct;
-  const ringColor = pct >= 80 ? '#26890c' : pct >= 60 ? '#d89e00' : pct >= 40 ? '#f97316' : pct > 0 ? '#DB504A' : '#ccc';
-  const heading = pct >= 80 ? 'Excellent mastery!' : pct >= 60 ? 'Good progress' : pct > 0 ? 'Still learning' : 'Waiting for the first game';
-  const sub = mastery.total
-    ? mastery.correct + ' of ' + mastery.total + ' quiz answers correct'
-    : 'Students haven\'t played any quizzes yet.';
-  const R = 44, C = 2 * Math.PI * R;
-  const list = (items, empty) => items.length ? items.slice(0, 3).map(i => `<div class="li"><span>${esc(i.text)}</span><span>${fmt(i.time)}</span></div>`).join('') : `<div class="none">${empty}</div>`;
-  const qsList = qsets.length ? qsets.slice(0, 3).map(q => `<div class="li"><span>${esc(q.title)}</span><span>${q.questions.length} Q</span></div>`).join('') : '<div class="none">No question sets yet. Make one in Quiz Maker.</div>';
-  const rosterList = students.length
-    ? students.slice(0, 3).map(s => {
-        const sc = getStudentScores(c.id, s.id);
-        let tot = 0, cor = 0;
-        sc.forEach(x => (x.answers || []).forEach(a => { tot++; if (a.correct) cor++; }));
-        const m = tot ? Math.round(cor / tot * 100) : 0;
-        return `<div class="li"><span><i class='bx bxs-user' style="margin-right:6px;color:var(--blue)"></i>${esc(studentName(c, s))}</span><span>${m}%</span></div>`;
-      }).join('')
-    : '<div class="none">Share the join code and students show up here.</div>';
-
-  const acts = classActivity(c), today = acts.filter(a => a.time >= Clock.now() - 864e5);
-  let tTot = 0, tCor = 0; today.forEach(a => { tTot += a.total; tCor += a.correct; });
-  const todayHtml = `<div class="sec">Last 24 hours</div>
-  <div class="today">
-    <div class="tstat"><b>${today.length}</b><small>games played</small></div>
-    <div class="tstat"><b>${new Set(today.map(a => a.sid)).size}</b><small>students active</small></div>
-    <div class="tstat"><b>${tTot ? Math.round(tCor / tTot * 100) + '%' : '—'}</b><small>answers correct</small></div>
-    <div class="tstat"><b>${c.assignments.length}</b><small>assignments posted</small></div>
-  </div>
-  <div class="rep feed"><h4>Latest activity</h4>${acts.length ? acts.slice(0, 5).map(activityLine).join('') : '<div class="none">Activity shows up here as students play.</div>'}</div>`;
-
-  return `${todayHtml}<div class="dmeta"><span>Class report</span><span>Created ${fmt(c.created)}</span></div>
-  <div class="sumrow">
-    <div class="sum ringbox">
-      <div class="ring">
-        <svg width="108" height="108">
-          <circle cx="54" cy="54" r="${R}" fill="none" stroke="var(--grey)" stroke-width="9"/>
-          <circle cx="54" cy="54" r="${R}" fill="none" stroke="${ringColor}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct / 100)}"/>
-        </svg>
-        <b>${pct}%<small>mastery</small></b>
-      </div>
-      <div><h3>${heading}</h3><p>${sub}</p><button class="btn" data-act="post">Create post</button></div>
-    </div>
-    <div class="sum">
-      <div class="stat"><span><i class='bx bxs-user'></i>Students</span><b>${students.length}</b></div>
-      <div class="stat"><span><i class='bx bxs-joystick'></i>Games played</span><b>${gamesPlayed}</b></div>
-      <div class="stat"><span><i class='bx bx-task'></i>Assignments</span><b>${c.assignments.length}</b></div>
-    </div>
-    <div class="sum promo"><small>Join code</small><div class="pc">${c.code}</div><button data-act="code">Show code</button></div>
-  </div>
-  <div class="sec">Class reports</div>
-  <div class="reports">
-    <div class="rep"><h4>Assignments (${c.assignments.length})</h4>${list(c.assignments, 'Nothing assigned. Assign a quiz from the Assignments tab.')}<button class="seeall" data-tab="assignments">See all</button></div>
-    <div class="rep"><h4>Posts (${c.posts.length})</h4>${list(c.posts, 'Nothing posted. Students see posts on the Activity tab.')}<button class="seeall" data-tab="activity">See all</button></div>
-    <div class="rep"><h4><i class='bx bx-list-check' style="color:var(--blue);margin-right:6px"></i>Questions (${qsets.length})</h4>${qsList}<button class="seeall" data-goto-qs>See all</button></div>
-    <div class="rep"><h4><i class='bx bxs-user' style="color:var(--blue);margin-right:6px"></i>Students (${students.length})</h4>${rosterList}${students.length ? `<button class="seeall" data-show-roster>See all</button>` : ''}</div>
-  </div>`;
+function editAssignment(a) {               // change the title and due date of an assignment
+  const d = a.due ? new Date(a.due) : null, pad = n => String(n).padStart(2, '0');
+  openModal(`<h3>Edit assignment</h3><p class="sub">Students see the change straight away.</p>
+    <label class="pf-l" for="ask">Title</label><input type="text" id="ask" maxlength="120" value="${esc(a.text)}">${dueField()}
+    <div class="foot"><button class="btn ghost" data-x>Cancel</button><button class="btn" data-ok>Save</button></div>`);
+  if (d) $('#dueIn').value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  $('#modal [data-x]').onclick = closeModal;
+  $('#modal [data-ok]').onclick = () => {
+    const t = $('#ask').value.trim(); if (!t) return;
+    a.text = t; a.due = dueFromInput($('#dueIn').value); closeModal(); save(); render(); toast('Assignment updated');
+  };
 }
 
 /* ===================== Teacher: roster modal ===================== */
@@ -391,7 +334,7 @@ function showRoster() {
     const scores = getStudentScores(c.id, s.id);
     let total = 0, correct = 0;
     scores.forEach(sc => (sc.answers || []).forEach(a => { total++; if (a.correct) correct++; }));
-    return { s, name: studentName(c, s), games: scores.length, mastery: total ? Math.round(correct / total * 100) : 0 };
+    return { s, name: studentName(c, s), games: scores.length, mastery: total ? Math.round(correct / total * 100) : null };
   });
   openModal(`<h3>Students in ${esc(c.name)}</h3><p class="sub">${rows.length} student${rows.length === 1 ? '' : 's'}, rename or remove anyone</p>
     <div style="max-height:52vh;overflow-y:auto;margin-bottom:14px">
@@ -400,7 +343,7 @@ function showRoster() {
           <div class="roster-av">${esc((r.name.trim()[0] || '?').toUpperCase())}</div>
           <div style="flex:1;min-width:0">
             <div class="roster-name">${esc(r.name)}${r.name !== r.s.name ? ` <small>(signed up as ${esc(r.s.name)})</small>` : ''}</div>
-            <div class="roster-meta">${r.games} game${r.games === 1 ? '' : 's'}, ${r.mastery}% correct${r.s.joinedAt ? ", joined " + fmt(r.s.joinedAt) : ""}</div>
+            <div class="roster-meta">${r.mastery === null ? 'Not played yet' : `${r.games} game${r.games === 1 ? '' : 's'}, ${r.mastery}% correct`}${r.s.joinedAt ? ", joined " + fmt(r.s.joinedAt) : ""}</div>
           </div>
           <button class="iconbtn-sm" data-rn="${esc(r.s.id)}" title="Rename" aria-label="Rename"><i class='bx bx-edit'></i></button>
           <button class="iconbtn-sm danger" data-rm="${esc(r.s.id)}" title="Remove from class" aria-label="Remove from class"><i class='bx bx-user-x'></i></button>
@@ -440,7 +383,7 @@ function showAssignmentStats(a) {
   const quizId = a.quizId;
   const qset = qsets.find(q => q.id === quizId);
   const questions = qset ? qset.questions : [];
-  const students = c.students || [];
+  const students = (c.students || []).filter(s => !isRemoved(c, s.id));
 
   const perStudent = students.map(s => ({ ...s, name: studentName(c, s) })).map(s => {
     const scores = getStudentScores(c.id, s.id).filter(x => x.quizId === quizId);
@@ -479,42 +422,20 @@ function showAssignmentStats(a) {
   const playedNames = perStudent.map(p => p.s.name).join(', ') || 'No one has played yet';
   const notDone = students.filter(s => !isRemoved(c, s.id) && !assignmentDone(c, a, s.id)).map(s => studentName(c, s));
 
-  let worstQBlock = '';
-  if (worstQ !== null && worstPct > 0 && questions[worstQ]) {
-    const missedNames = Array.from(qMissedBy[worstQ] || []).join(', ');
-    worstQBlock = `<div style="margin-top:16px;padding:14px;background:#fff6d6;border-radius:4px;border:1px solid #e3c25a">
-      <div style="font-weight:700;font-size:13px;color:#8a6b00;margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em">Most missed question</div>
-      <div style="font-size:15px;color:var(--dark);margin-bottom:8px">${esc(questions[worstQ].question)}</div>
-      <div style="font-size:13px;color:var(--dark)"><b>${Math.round(worstPct * 100)}%</b> missed (${qWrongs[worstQ] || 0} of ${qTotals[worstQ]} attempts)</div>
-      <div style="font-size:12px;color:var(--dark-grey);margin-top:6px">Missed by: ${esc(missedNames)}</div>
-    </div>`;
-  }
+  const row = (label, value, sub, cls = '') => `<div class="st-row ${cls}"><span>${label}</span><div><b>${value}</b>${sub ? `<small>${sub}</small>` : ''}</div></div>`;
+  let extra = '';
+  if (worstQ !== null && worstPct > 0 && questions[worstQ])
+    extra += row('Most missed question', esc(questions[worstQ].question), `${Math.round(worstPct * 100)}% missed (${qWrongs[worstQ] || 0} of ${qTotals[worstQ]} attempts), missed by ${esc(Array.from(qMissedBy[worstQ] || []).join(', '))}`, 'warn');
+  if (worstStudent && worstStudentWrong > 0)
+    extra += row('Most misses', esc(worstStudent.s.name), `${worstStudentWrong} wrong answer${worstStudentWrong === 1 ? '' : 's'}`, 'bad');
 
-  let worstStudentBlock = '';
-  if (worstStudent && worstStudentWrong > 0) {
-    worstStudentBlock = `<div style="margin-top:12px;padding:14px;background:#fde8e6;border-radius:4px;border:1px solid #e2a09a">
-      <div style="font-weight:700;font-size:13px;color:#8a2721;margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em">Most misses</div>
-      <div style="font-size:15px;color:var(--dark)"><b>${esc(worstStudent.s.name)}</b> — ${worstStudentWrong} incorrect answer${worstStudentWrong === 1 ? '' : 's'}</div>
-    </div>`;
-  }
-
-  openModal(`<h3>Assignment stats</h3><p class="sub">${esc(a.text)}</p>
-    <div style="padding:16px;background:var(--light-blue);border-radius:10px;margin-bottom:16px">
-      <div style="font-size:12px;color:var(--dark-grey);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Played by</div>
-      <div style="font-size:15px;color:var(--dark);font-weight:600">${perStudent.length} student${perStudent.length === 1 ? '' : 's'}</div>
-      <div style="font-size:13px;color:var(--dark-grey);margin-top:6px">${esc(playedNames)}</div>
+  openModal(`<h3>Results</h3><p class="sub">${esc(a.text)}</p>
+    <div class="st-rows">
+      ${row('Played by', perStudent.length + ' student' + (perStudent.length === 1 ? '' : 's'), esc(playedNames))}
+      ${row('Answers correct', totalAnswers ? pct + '%' : 'None yet', totalAnswers ? `${totalCorrect} of ${totalAnswers} correct<span class="an-bar"><i class="${pct < 60 ? 'low' : pct < 80 ? 'mid' : 'ok'}" style="width:${Math.max(2, pct)}%"></i></span>` : '')}
+      ${row(notDone.length ? 'Not done yet' : 'Everyone is done', notDone.length ? notDone.length + ' student' + (notDone.length === 1 ? '' : 's') : 'All finished', (notDone.length ? esc(notDone.join(', ')) : 'Every student has finished a game with this quiz.') + (a.due ? ', ' + dueLabel(a, !notDone.length) : ''), notDone.length ? 'warn' : 'ok')}
+      ${extra}
     </div>
-    <div style="margin-bottom:8px">
-      <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--dark-grey);margin-bottom:6px"><span>Questions answered correctly</span><span><b style="color:var(--blue);font-size:15px">${pct}%</b></span></div>
-      <div style="height:14px;background:var(--grey);border-radius:8px;overflow:hidden"><div style="height:100%;background:linear-gradient(90deg,#26890c,#4ab54b);width:${pct}%;transition:width .3s"></div></div>
-      <div style="font-size:12px;color:var(--dark-grey);margin-top:4px">${totalCorrect} of ${totalAnswers} correct</div>
-    </div>
-    <div style="margin-top:12px;padding:14px;background:${notDone.length ? '#fff6d6' : '#e6f5e9'};border-radius:10px">
-      <div style="font-weight:700;font-size:13px;margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em">${notDone.length ? 'Not done yet (' + notDone.length + ')' : 'Everyone is done'}</div>
-      <div style="font-size:13px">${notDone.length ? esc(notDone.join(', ')) : 'Every student has finished a game with this quiz.'}${a.due ? ', ' + dueLabel(a, !notDone.length) : ''}</div>
-    </div>
-    ${worstQBlock}
-    ${worstStudentBlock}
     <div class="foot" style="margin-top:20px"><button class="btn ghost" data-x>Close</button></div>`);
   $('#modal [data-x]').onclick = closeModal;
 }
@@ -538,16 +459,21 @@ function render() {
     $('#firstClass').onclick = createClass;
   } else {
     let body = '';
+    if (tab !== 'assignments') tab = 'activity';      // the old Dashboard tab now lives on the Analytics page
+    const roster = (c.students || []).filter(x => !isRemoved(c, x.id));
     if (tab === 'activity') {
-      body = `<div class="card"><div class="composer">${tAv(teacherOf(cur()))}<textarea id="postBox" placeholder="Post something"></textarea></div>
-        <div class="actions"><button data-act="post"><i class='bx bx-message-rounded'></i>Create post</button><button data-act="share"><i class='bx bx-share-alt'></i>Share</button><button data-act="assign"><i class='bx bx-task'></i>Assign</button></div></div>`;
-      if (!(c.posts.length && c.assignments.length)) body += `<div class="card setup"><div class="hd"><span>Set up your class</span></div>
-        <div class="cards"><button data-act="code"><i class='bx bx-user-plus'></i>Invite members</button><button data-act="assign"><i class='bx bx-task'></i>Assign</button><button data-act="post"><i class='bx bx-news'></i>Create post</button></div></div>`;
+      body = `<div class="card"><div class="composer">${tAv(teacherOf(cur()))}<textarea id="postBox" placeholder="Post something to the class" aria-label="Post something to the class"></textarea></div>
+        <div class="actions"><button data-act="post"><i class='bx bx-message-rounded'></i>Post</button><button data-act="assignquiz"><i class='bx bx-task'></i>Assign quiz</button><button data-act="code"><i class='bx bx-user-plus'></i>Invite students</button></div></div>`;
+      if (!roster.length) {
+        const steps = [[roster.length > 0, 'Invite students', 'Share the join code so they can join.', 'code'],
+          [c.assignments.length > 0, 'Assign a quiz', 'Pick a question set and a game.', 'assignquiz'],
+          [c.posts.length > 0, 'Post a welcome note', 'Students see it on the class page.', 'post']];
+        body += `<div class="card setup"><div class="hd"><span>Get the class going</span></div><ol class="checklist">${steps.map(([done, t, sub, act]) =>
+          `<li class="${done ? 'done' : ''}"><button data-act="${act}"><i class='bx ${done ? 'bx-check-square' : 'bx-square'}' aria-hidden="true"></i><span><b>${t}</b><small>${sub}</small></span></button></li>`).join('')}</ol></div>`;
+      }
       body += `<h3 style="margin:8px 0 12px">Posts wall<span class="badge">${c.settings.studentsCanPost ? 'Students can post' : 'Only you can post'}</span></h3>`;
       if (!c.settings.wallVisible) body += `<div class="card"><div class="wall-off">The wall is hidden from students. Only you can see it.</div></div>`;
       body += wallHtml(c, 'teacher');
-    } else if (tab === 'dashboard') {
-      body = `<div class="dash-tools"><button class="btn ghost" id="exportGrades"><i class='bx bx-download'></i> Export grades</button></div>` + dashHtml(c);
     } else {
       body = `<div class="assign-panel">
         <div class="ap-icon"><i class='bx bx-task'></i></div>
@@ -555,13 +481,14 @@ function render() {
         <div class="ap-actions">
           <button class="btn" id="assignQuizBtn"><i class='bx bx-plus'></i> Assign quiz</button>
           <button class="btn ghost" id="assignTextBtn"><i class='bx bx-text'></i> Text assignment</button>
+          <button class="btn ghost" id="exportGrades"><i class='bx bx-download'></i> Export grades</button>
         </div>
       </div>`;
       body += listHtml(c.assignments, 'assignments', 'No assignments yet. Use "Assign quiz" above to add one.', { showStats: true });
     }
     const picker = `<div class="classpick"><select id="classPick" aria-label="Switch class">${own.map(x => `<option value="${x.id}" ${x.id === activeId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}<option value="__new">+ Create class</option></select></div>`;
-    v.innerHTML = `${picker}<div class="ctop"><h1><i class='bx ${classIcon(c)} cls-icon'></i>${esc(c.name)}</h1><div class="tools"><button class="codechip" id="joinBtn" title="Show and copy the join code"><small>Join code</small><b>${esc(c.code)}</b><i class='bx bx-copy'></i></button><i class='bx bx-list-check' id="qsShortcut" title="Question sets" tabindex="0" style="cursor:pointer"></i><i class='bx bx-cog' id="gear" title="Teacher settings" tabindex="0"></i></div></div>
-      <div class="row"><div class="tabs">${['activity','dashboard','assignments'].map(t => `<button data-tab="${t}" class="${tab === t ? 'on' : ''}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div></div><div class="tabbody">${body}</div>`;
+    v.innerHTML = `${picker}<div class="ctop"><h1><i class='bx ${classIcon(c)} cls-icon'></i>${esc(c.name)}</h1><div class="tools"><button class="codechip" id="joinBtn" title="Show and copy the join code"><small>Join code</small><b>${esc(c.code)}</b><i class='bx bx-copy' aria-hidden="true"></i></button><button class="btn ghost studentsbtn" data-show-roster><i class='bx bxs-user' aria-hidden="true"></i> Students (${roster.length})</button><button class="toolbtn" id="qsShortcut" title="Question sets" aria-label="Question sets"><i class='bx bx-list-check' aria-hidden="true"></i></button><button class="toolbtn" id="gear" title="Class settings" aria-label="Class settings"><i class='bx bx-cog' aria-hidden="true"></i></button></div></div>
+      <div class="row"><div class="tabs">${['activity','assignments'].map(t => `<button data-tab="${t}" class="${tab === t ? 'on' : ''}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div></div><div class="tabbody">${body}</div>`;
   }
   paintNotifs();
   route();
@@ -583,6 +510,7 @@ $('#classView').addEventListener('click', e => {
   if (e.target.closest('#assignQuizBtn')) return pickAndAssignQuiz();
   if (e.target.closest('#assignTextBtn')) return addAssignment();
   if (e.target.closest('#exportGrades')) return exportGrades(cur());
+  const ea = e.target.closest('[data-edit-asg]'); if (ea) { const a = cur().assignments.find(x => String(x.id) === ea.dataset.editAsg); if (a) editAssignment(a); return; }
   const sb = e.target.closest('[data-stats-for]');
   if (sb) { const a = cur().assignments.find(x => String(x.id) === sb.dataset.statsFor); if (a) showAssignmentStats(a); return; }
   const t = e.target.closest('[data-tab]'); if (t) { const changed = tab !== t.dataset.tab; tab = t.dataset.tab; render(); if (changed) FX.enter($('#classView .tabbody')); return; }
@@ -590,9 +518,11 @@ $('#classView').addEventListener('click', e => {
   if (e.target.closest('#gear')) return showSettings();
   const pq = e.target.closest('[data-play-quiz]'); if (pq) { const qs = getQuestionSets().find(x => x.id === pq.dataset.playQuiz); openGame(pq.dataset.game || 'battleship', qs || null); return; }
   const dw = e.target.closest('[data-delwall]'); if (dw) return deleteWallPost(cur(), dw.dataset.delwall);
-  const d = e.target.closest('[data-del]'); if (d) { const [k, id] = d.dataset.del.split(':'); const c = cur(); c[k] = c[k].filter(x => String(x.id) !== id); save(); return render(); }
+  const d = e.target.closest('[data-del]'); if (d) { const [k, id] = d.dataset.del.split(':'); const c = cur(); const it = c[k].find(x => String(x.id) === id);
+    if (!it || !confirm('Delete "' + it.text + '"? Students will no longer see it.')) return;
+    c[k] = c[k].filter(x => String(x.id) !== id); save(); return render(); }
   const a = e.target.closest('[data-act]'); if (!a) return;
-  ({ post: focusPost, share: showCode, assign: addAssignment, code: showCode })[a.dataset.act]();
+  const fn = ({ post: focusPost, share: showCode, assign: addAssignment, assignquiz: pickAndAssignQuiz, code: showCode })[a.dataset.act]; if (fn) fn();
 });
 $('#classView').addEventListener('change', e => {
   if (e.target.id !== 'classPick') return;
@@ -1488,22 +1418,26 @@ function wireStudentBodyHandlers() {
 }
 
 /* ===================== Teacher: analytics ===================== */
-let anClassId = null;
+let anSort = 'pct';                      // Students table order: 'name' | 'games' | 'pct' | 'last'
 function renderAnalytics() {
   const box = $('#anBody'); if (!box) return;
   const own = classes.filter(c => !c.remote);
   if (!own.length) { box.innerHTML = `<div class="card"><div class="empty">Create a class first. Its stats show up here once students play.</div></div>`; return; }
-  if (!own.some(c => c.id === anClassId)) anClassId = (own.find(c => c.id === activeId) || own[0]).id;
-  const c = own.find(x => x.id === anClassId), acts = classActivity(c), weekAgo = Clock.now() - 7 * 864e5;
+  // one "current class" for the whole app: Analytics opens on the class that's open on the Classes page
+  if (!own.some(c => c.id === activeId)) activeId = own.slice().sort((a, b) => (b.opened || 0) - (a.opened || 0))[0].id;
+  const c = cur(), acts = classActivity(c), now = Clock.now(), dayAgo = now - 864e5, weekAgo = now - 7 * 864e5;
+  const roster = (c.students || []).filter(s => !isRemoved(c, s.id));
   let tot = 0, cor = 0; acts.forEach(a => { tot += a.total; cor += a.correct; });
-  // per student
+  // per student (everyone on the roster, plus anyone with results who isn't on it any more but wasn't removed)
   const per = {};
-  (c.students || []).forEach(s => { per[s.id] = { name: studentName(c, s), games: 0, total: 0, correct: 0, last: 0 }; });
-  acts.forEach(a => { const p = per[a.sid] || (per[a.sid] = { name: a.name, games: 0, total: 0, correct: 0, last: 0 });
+  roster.forEach(s => { per[s.id] = { sid: s.id, name: studentName(c, s), games: 0, total: 0, correct: 0, last: 0 }; });
+  acts.forEach(a => { const p = per[a.sid] || (per[a.sid] = { sid: a.sid, name: a.name, games: 0, total: 0, correct: 0, last: 0 });
     p.games++; p.total += a.total; p.correct += a.correct; p.last = Math.max(p.last, a.time); });
-  const studs = Object.values(per).map(p => ({ ...p, pct: p.total ? Math.round(p.correct / p.total * 100) : null }))
-    .sort((a, b) => (b.pct === null ? -1 : b.pct) - (a.pct === null ? -1 : a.pct) || a.name.localeCompare(b.name));
-  const needHelp = studs.filter(p => p.total >= 5 && p.pct < 60).sort((a, b) => a.pct - b.pct);
+  const studs = Object.values(per).map(p => ({ ...p, pct: p.total ? Math.round(p.correct / p.total * 100) : null }));
+  const byPct = (a, b) => (a.pct === null ? 101 : a.pct) - (b.pct === null ? 101 : b.pct);
+  studs.sort(anSort === 'name' ? (a, b) => a.name.localeCompare(b.name) : anSort === 'games' ? (a, b) => b.games - a.games
+    : anSort === 'last' ? (a, b) => b.last - a.last : (a, b) => byPct(a, b) || a.name.localeCompare(b.name));
+  const needHelp = studs.filter(p => p.total >= 5 && p.pct < 60).sort(byPct);
   // most-missed questions (at least 2 attempts)
   const q = {};
   acts.forEach(a => a.answers.forEach(x => { const k = a.quizId + '|' + x.qIdx, e = q[k] || (q[k] = { quizId: a.quizId, qIdx: x.qIdx, total: 0, wrong: 0 }); e.total++; if (!x.correct) e.wrong++; }));
@@ -1512,44 +1446,55 @@ function renderAnalytics() {
     const qq = set && set.questions[e.qIdx];
     return { ...e, pct: Math.round(e.wrong / e.total * 100), text: qq ? qq.question : 'Question ' + (e.qIdx + 1), set: set ? set.title : '' };
   }).sort((a, b) => b.pct - a.pct || b.total - a.total).slice(0, 6);
-  // games played
   const gm = {}; acts.forEach(a => { gm[a.game] = (gm[a.game] || 0) + 1; });
   const gmax = Math.max(1, ...Object.values(gm));
   const lbOn = !!(c.settings && c.settings.leaderboard), lb = leaderboardFor(c).slice(0, 5);
+  const quizAsg = (c.assignments || []).filter(a => a.kind === 'quiz' && a.quizId).slice(0, 4);
   const bar = (pct, cls) => `<div class="an-bar"><i class="${cls || ''}" style="width:${Math.max(2, pct)}%"></i></div>`;
   const tone = pct => pct === null ? '' : pct < 60 ? 'low' : pct < 80 ? 'mid' : 'ok';
+  const th = (key, label, extra = '') => `<th${extra}><button class="an-sort ${anSort === key ? 'on' : ''}" data-an-sort="${key}" aria-label="Sort by ${label}">${label}</button></th>`;
 
   box.innerHTML = `
-    <div class="an-classes">${own.map(x => `<button class="ctab ${x.id === c.id ? 'on' : ''}" data-an-class="${x.id}">${esc(x.name)}</button>`).join('')}</div>
-    <div class="today">
-      <div class="tstat"><b>${(c.students || []).length}</b><small>students</small></div>
-      <div class="tstat"><b>${acts.length}</b><small>games played</small></div>
-      <div class="tstat"><b>${tot ? Math.round(cor / tot * 100) + '%' : '—'}</b><small>answers correct</small></div>
+    <div class="an-tools"><label class="an-pick"><span>Class</span><select id="anClass">${own.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+      <button class="btn ghost" id="anExport"><i class='bx bx-download'></i> Export grades</button></div>
+    <div class="today an-strip">
+      <div class="tstat"><b>${roster.length}</b><small>students</small></div>
+      <div class="tstat"><b>${new Set(acts.filter(a => a.time >= dayAgo).map(a => a.sid)).size}</b><small>active today</small></div>
       <div class="tstat"><b>${new Set(acts.filter(a => a.time >= weekAgo).map(a => a.sid)).size}</b><small>active this week</small></div>
+      <div class="tstat"><b>${acts.length}</b><small>games played</small></div>
+      <div class="tstat"><b>${tot ? Math.round(cor / tot * 100) + '%' : 'None yet'}</b><small>answers correct</small></div>
     </div>
     <div class="an-grid">
-      <div class="rep"><h4><i class='bx bxs-error-circle' style="color:var(--red);margin-right:6px"></i>Needs help</h4>
-        ${needHelp.length ? needHelp.map(p => `<div class="an-q"><b>${esc(p.name)}</b> — ${p.pct}% correct<small>${p.correct} of ${p.total} answers, ${p.games} game${p.games === 1 ? '' : 's'}</small>${bar(p.pct, 'low')}</div>`).join('')
-          : '<div class="none">Nobody is below 60% (students show up here after 5+ answers).</div>'}</div>
-      <div class="rep"><h4><i class='bx bx-question-mark' style="color:#d89e00;margin-right:6px"></i>Most-missed questions</h4>
+      <div class="rep"><h4>Needs help</h4>
+        ${needHelp.length ? needHelp.map(p => `<div class="an-q"><b>${esc(p.name)}</b>, ${p.pct}% correct<small>${p.correct} of ${p.total} answers, ${p.games} game${p.games === 1 ? '' : 's'}</small>${bar(p.pct, 'low')}</div>`).join('')
+          : '<div class="none">Nobody is below 60%. Students show up here after 5 or more answers.</div>'}</div>
+      <div class="rep"><h4>Most-missed questions</h4>
         ${missed.length ? missed.map(m => `<div class="an-q">${esc(m.text)}<small>${m.pct}% missed, ${m.wrong} of ${m.total} attempts${m.set ? ', ' + esc(m.set) : ''}</small>${bar(m.pct, 'low')}</div>`).join('')
           : '<div class="none">Not enough answers yet.</div>'}</div>
-      <div class="rep"><h4><i class='bx bxs-joystick' style="color:var(--blue);margin-right:6px"></i>Games played</h4>
-        ${Object.keys(gm).length ? Object.keys(gm).sort((a, b) => gm[b] - gm[a]).map(g => `<div class="an-q">${esc(gameName(g))}<small>${gm[g]} game${gm[g] === 1 ? '' : 's'}</small>${bar(gm[g] / gmax * 100)}</div>`).join('')
-          : '<div class="none">Games show up here once a student plays one.</div>'}</div>
-      <div class="rep"><h4><i class='bx bxs-trophy' style="color:#d89e00;margin-right:6px"></i>Leaderboard <span class="badge">${lbOn ? 'Students can see it' : 'Hidden from students'}</span></h4>
-        ${lb.length ? lb.map((r, i) => `<div class="li"><span>${i + 1}. ${esc(r.name)}</span><span>${r.correct} correct</span></div>`).join('') : '<div class="none">Students appear here after they join with the code.</div>'}
-        <button class="btn ghost" style="margin-top:12px;align-self:flex-start" data-an-lb>${lbOn ? 'Hide from students' : 'Show to students'}</button></div>
     </div>
     <div class="rep an-table"><h4>Students</h4>
-      ${studs.length ? `<table><thead><tr><th>Student</th><th>Games</th><th>Correct</th><th style="width:30%">Accuracy</th><th>Last played</th></tr></thead><tbody>
-        ${studs.map(p => `<tr><td><b>${esc(p.name)}</b></td><td>${p.games}</td><td>${p.correct}/${p.total}</td><td>${p.pct === null ? '<span class="dim">—</span>' : p.pct + '%' + bar(p.pct, tone(p.pct))}</td><td>${p.last ? fmt(p.last) : '<span class="dim">Not yet</span>'}</td></tr>`).join('')}
-      </tbody></table>` : '<div class="none">Share the join code and students show up here.</div>'}</div>`;
+      ${studs.length ? `<table><thead><tr>${th('name', 'Student')}${th('games', 'Games')}<th>Correct</th>${th('pct', 'Accuracy', ' style="width:22%"')}${quizAsg.map(a => `<th class="an-asg" title="${esc(a.text)}">${esc(a.text.length > 18 ? a.text.slice(0, 17) + '...' : a.text)}</th>`).join('')}${th('last', 'Last played')}</tr></thead><tbody>
+        ${studs.map(p => `<tr><td><b>${esc(p.name)}</b></td><td>${p.games}</td><td>${p.total ? p.correct + '/' + p.total : '<span class="dim">None</span>'}</td><td>${p.pct === null ? '<span class="dim">Not played</span>' : p.pct + '%' + bar(p.pct, tone(p.pct))}</td>${quizAsg.map(a => `<td>${assignmentDone(c, a, p.sid) ? '<span class="an-done">Done</span>' : '<span class="dim">Not done</span>'}</td>`).join('')}<td>${p.last ? fmt(p.last) : '<span class="dim">Never</span>'}</td></tr>`).join('')}
+      </tbody></table>` : '<div class="none">Share the join code and students show up here.</div>'}</div>
+    <div class="rep feed"><h4>Latest activity</h4>${acts.length ? acts.slice(0, 8).map(activityLine).join('') : '<div class="none">Activity shows up here as students play.</div>'}</div>
+    <div class="an-grid">
+      <div class="rep"><h4>Leaderboard <span class="badge">${lbOn ? 'Students can see it' : 'Hidden from students'}</span></h4>
+        ${lb.length ? lb.map((r, i) => `<div class="li"><span>${i + 1}. ${esc(r.name)}</span><span>${r.correct} correct${r.answered ? ', ' + Math.round(r.correct / r.answered * 100) + '%' : ''}</span></div>`).join('') : '<div class="none">Students appear here after they join with the code.</div>'}
+        <button class="btn ghost" style="margin-top:12px;align-self:flex-start" data-an-lb>${lbOn ? 'Hide from students' : 'Show to students'}</button></div>
+      <div class="rep"><h4>Games played</h4>
+        ${Object.keys(gm).length ? Object.keys(gm).sort((a, b) => gm[b] - gm[a]).map(g => `<div class="an-q">${esc(gameName(g))}<small>${gm[g]} game${gm[g] === 1 ? '' : 's'}</small>${bar(gm[g] / gmax * 100)}</div>`).join('')
+          : '<div class="none">Games show up here once a student plays one.</div>'}</div>
+    </div>`;
 }
+$('#anBody').addEventListener('change', e => {
+  if (e.target.id !== 'anClass') return;
+  activeId = e.target.value; const c = cur(); if (c) c.opened = Clock.now(); save(); tab = 'activity'; render(); renderAnalytics();
+});
 $('#anBody').addEventListener('click', e => {
-  const b = e.target.closest('[data-an-class]'); if (b) { anClassId = b.dataset.anClass; return renderAnalytics(); }
+  const srt = e.target.closest('[data-an-sort]'); if (srt) { anSort = srt.dataset.anSort; return renderAnalytics(); }
+  if (e.target.closest('#anExport')) return exportGrades(cur());
   if (e.target.closest('[data-an-lb]')) {
-    const c = classes.find(x => x.id === anClassId); if (!c) return;
+    const c = cur(); if (!c) return;
     c.settings.leaderboard = !c.settings.leaderboard; save(); renderAnalytics();
     toast(c.settings.leaderboard ? 'Leaderboard on for students' : 'Leaderboard hidden');
   }
@@ -1617,7 +1562,11 @@ function renderQuestionSets() {
   list.querySelectorAll('[data-assign]').forEach(b => b.onclick = () => assignQuiz(b.dataset.assign));
   list.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editQuiz(b.dataset.edit));
   list.querySelectorAll('[data-export]').forEach(b => b.onclick = () => exportQuestions(b.dataset.export));
-  list.querySelectorAll('[data-delqs]').forEach(b => b.onclick = () => { if (!confirm('Delete this question set?')) return; qsets = qsets.filter(x => x.id !== b.dataset.delqs); saveQSets(); renderQuestionSets(); });
+  list.querySelectorAll('[data-delqs]').forEach(b => b.onclick = () => {
+    const id = b.dataset.delqs, used = classes.filter(c => !c.remote && (c.assignments || []).some(a => a.quizId === id)).map(c => c.name);
+    if (!confirm(used.length ? 'This set is assigned in ' + used.join(', ') + '. If you delete it, students can no longer play that assignment. Delete it anyway?' : 'Delete this question set?')) return;
+    qsets = qsets.filter(x => x.id !== id); saveQSets(); save(); renderQuestionSets(); render();
+  });
 }
 $('#qsToAI').onclick = () => goNav('ai');
 
@@ -1720,10 +1669,12 @@ function ensureQEShell() {
 }
 
 function markQEDirty() {
+  if (qeState) qeState.dirty = true;
   const el = document.getElementById('qeDirtyHint'); if (!el) return;
   el.textContent = 'Unsaved changes';
 }
 function clearQEDirty() {
+  if (qeState) qeState.dirty = false;
   const el = document.getElementById('qeDirtyHint'); if (!el) return;
   el.textContent = '';
 }
@@ -1914,12 +1865,13 @@ async function saveQuestionEditor() {
     qsets.unshift(qs);
   }
   saveQSets();
-  closeQuestionEditor();
+  closeQuestionEditor(true);
   renderQuestionSets();
   toast('Saved "' + qs.title + '"');
 }
-function closeQuestionEditor() {
-  const scrim = document.getElementById('qeScrim'); if (!scrim) return;
+function closeQuestionEditor(force) {      // force = saved, so nothing to lose
+  const scrim = document.getElementById('qeScrim'); if (!scrim || !scrim.classList.contains('show')) return;
+  if (!force && qeState && qeState.dirty && !confirm('Discard your changes to this set?')) return;
   scrim.classList.remove('show');
   document.body.style.overflow = '';
   qeState = null;
@@ -1948,7 +1900,9 @@ function openGamePicker(quizId, set) {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-browse]'); if (b) openGamePicker(b.dataset.browse); });
 // An assignment can name its game; otherwise students pick one.
-const assignPlayBtn = a => a.game && GAMES.some(g => g.id === a.game)
+const assignPlayBtn = a => a.kind === 'quiz' && a.quizId && a.quizId !== 'preset' && !qsets.some(q => q.id === a.quizId)
+  ? `<span class="asg-warn">This quiz was removed by your teacher.</span>`
+  : a.game && GAMES.some(g => g.id === a.game)
   ? `<button class="playbtn browse" data-play-game="${a.game}" data-quiz="${esc(a.quizId)}"><i class='bx bxs-joystick'></i> Play ${esc(gameName(a.game))}</button>`
   : gameBtns('', a.quizId);
 document.addEventListener('click', e => { const b = e.target.closest('[data-play-game]'); if (b) openGame(b.dataset.playGame, qsets.find(x => x.id === b.dataset.quiz) || null); });
@@ -2313,61 +2267,35 @@ const TOUR_KEY = () => 'adminhub_tour_done_' + uiMode;
 const visibleEl = sel => [].concat(sel || []).map(x => document.querySelector(x))
   .find(e => e && e.getClientRects().length && e.getBoundingClientRect().width > 0) || null;
 function teacherTourSteps() {
-  const steps = [];
-  if (!classes.some(c => !c.remote)) steps.push({ sel: ['#firstClass', '#createClass'], title: 'Make your first class',
-    text: 'Tap <b>Create class</b> and give it a name, like “Period 3 History”. The tour carries on once it’s made.',
-    wait: () => classes.some(c => !c.remote), before: () => goNav('classes') });
   const page = v => () => { if (nav !== v) goNav(v); };
   const classTab = t => () => { if (nav !== 'classes') goNav('classes'); if (tab !== t) { tab = t; render(); } };
+  const steps = [{ title: 'Welcome to QuizSpill', text: 'A quick look at the teacher side, in a few steps. Tap <b>Next</b> to move along, or <b>Skip tour</b> any time.', before: () => goNav('classes') }];
+  if (!classes.some(c => !c.remote)) steps.push({ sel: ['#firstClass', '#createClass'], title: 'Make your first class',
+    text: 'Tap <b>Create class</b> and give it a name, like "Period 3 History". The tour carries on once it is made.',
+    wait: () => classes.some(c => !c.remote), before: () => goNav('classes') });
   steps.push(
-    { title: 'Welcome to QuizSpill!', text: 'Here’s a quick tour of everything on the teacher side. Tap <b>Next</b> to move along, or <b>Skip tour</b> any time.', before: classTab('activity') },
-    // ---- Classes ----
-    { sel: ['#ownedList', '#classPick'], title: 'Your classes', text: 'All your classes are listed here. Tap one to open it, or make another with <b>Create class</b>.', before: classTab('activity') },
-    { sel: '#joinBtn', title: 'Your join code', text: 'Students type this code to join your class. Tap it to copy it or show it big on the board.' },
-    { sel: '#classView .tabs', title: 'Class tabs', text: 'Each class has three tabs: <b>Activity</b>, <b>Dashboard</b> and <b>Assignments</b>. Let’s look at each one.' },
-    { sel: '#classView .card', title: 'Activity: the class wall', text: 'Write announcements here — they show up on your students’ class page. You can also <b>Share</b> the join code or <b>Assign</b> work from here.', before: classTab('activity') },
-    { sel: '#classView .today', title: 'Dashboard: last 24 hours', text: 'Games played, students active and how many answers were right today — plus the latest activity.', before: classTab('dashboard') },
-    { sel: '#classView .sumrow', title: 'Dashboard: class report', text: 'Overall mastery for the class, student count, games played, and the join code for sharing.' },
-    { sel: '#assignQuizBtn', title: 'Assignments', text: '<b>Assign quiz</b>: pick a question set, then choose which game students play it in — or let them pick. Each assignment has a stats button to see how it went.', before: classTab('assignments') },
-    { sel: '#assignTextBtn', title: 'Text assignments', text: 'Post a plain to-do (like “Read chapter 4”) without a quiz.' },
-    { sel: '#gear', title: 'Class settings', text: 'Turn on the <b>class leaderboard</b>, choose whether students can post, hide the wall, or delete the class.' },
-    // ---- Quiz Maker ----
-    { sel: ['#sidebar li[data-view="ai"]', '#bottomBar [data-bb="ai"]'], title: 'Quiz Maker', text: 'Next, where you make question sets.', before: classTab('activity') },
-    { sel: '#makerPick', title: 'AI or Manual', text: '<b>AI Question Maker</b>: tell the AI what quiz you want. <b>Manual Question Maker</b>: write the questions yourself, no AI needed.', before: () => { page('ai')(); showMaker('pick'); } },
-    { sel: '.chat-wrap', title: 'AI Question Maker', text: 'Type what you want in your own words, like “make me a 10 question dinosaur quiz for 3rd grade”. It writes the quiz and saves it to Question sets.', before: () => { page('ai')(); showMaker('ai'); } },
-    { sel: '#chatChips', optional: true, title: 'Examples', text: 'Tap an example instead of typing.' },
-    { sel: '#aiAttach', title: 'Use your own notes', text: 'Attach a <b>.txt</b> or <b>.pdf</b> (or paste long notes) and the questions come from your material.' },
-    { sel: '#authBadge', title: 'AI status', text: 'Shows whether the AI is ready. No extra sign-in: your QuizSpill account is all you need. If it says the AI is unreachable, tap it to test your network.' },
-    { sel: '#makerBack', title: 'Back to the choices', text: '<b>Back</b> returns to the AI and Manual cards. <b>New chat</b> starts over.' },
-    // ---- Questions ----
-    { sel: ['#sidebar li[data-view="questions"]', '#bottomBar [data-bb="questions"]'], title: 'Question sets', text: 'Every quiz you make lands here.', before: page('questions') },
-    { sel: '#qsList .qset', title: 'A question set', text: 'Play it in any game, or use the buttons: <b>eye</b> shows/hides it in student practice, <b>assign</b> sends it to a class, <b>edit</b> changes questions, <b>trash</b> deletes it.' },
-    { sel: '#qsToAI', title: 'Make a new set', text: 'Jumps to Quiz Maker to make another one.' },
-    // ---- Analytics ----
-    { sel: ['#sidebar li[data-view="analytics"]', '#bottomBar [data-bb="analytics"]'], title: 'Analytics', text: 'How each class is doing.', before: page('analytics') },
-    { sel: '#anBody .an-classes', optional: true, title: 'Pick a class', text: 'Switch between your classes here.' },
-    { sel: '#anBody .an-grid', optional: true, title: 'Who needs help', text: '<b>Needs help</b> lists students under 60%, <b>Most-missed questions</b> shows what to reteach, plus games played and the leaderboard.' },
-    { sel: '#anBody .an-table', optional: true, title: 'Every student', text: 'Games, correct answers, accuracy and when they last played.' },
-    // ---- everywhere ----
-    { sel: '#notificationIcon', title: 'Student activity', text: 'When students play, their results show up here.', before: classTab('activity') },
-    { sel: ['#settingsLink', '#bottomBar [data-bb="account"]'], title: 'Your account', text: 'Change your name and photo, switch between teacher and student — and replay this tour with <b>Show me around</b>.' }
+    { sel: '#joinBtn', title: 'Your join code', text: 'Students type this code to join. Tap it to copy it or show it big on the board.', before: classTab('activity') },
+    { sel: '#classView .tabs', title: 'Activity and Assignments', text: '<b>Activity</b> is the class wall for posts. <b>Assignments</b> is where you assign quizzes, check results and export grades.' },
+    { sel: ['#sidebar li[data-view="ai"]', '#bottomBar [data-bb="ai"]'], title: 'Quiz Maker', text: 'Make a quiz with the AI by saying what you want, or write the questions yourself.' },
+    { sel: ['#sidebar li[data-view="questions"]', '#bottomBar [data-bb="questions"]'], title: 'Question sets', text: 'Every quiz you make lands here, ready to edit, play or assign.' },
+    { sel: ['#sidebar li[data-view="analytics"]', '#bottomBar [data-bb="analytics"]'], title: 'Analytics', text: 'Who needs help, which questions get missed, and every student\'s results, one class at a time.' },
+    { sel: '#notificationIcon', title: 'Student activity', text: 'When students play, their results show up here.' },
+    { sel: ['#settingsLink', '#bottomBar [data-bb="account"]'], title: 'Your account', text: 'Change your name and photo, and replay this tour with <b>Show me around</b>.' }
   );
   return steps;
 }
 function studentTourSteps() {
   const steps = [];
   if (!joinedIds.length) steps.push({ sel: '.student-join-card', title: 'Join your class',
-    text: 'Type the class code your teacher gave you, then tap <b>Join class</b>. The tour carries on once you’re in.',
+    text: 'Type the class code your teacher gave you, then tap <b>Join class</b>. The tour carries on once you are in.',
     wait: () => joinedIds.length > 0 && !!studentSession && !studentJoinOpen });
   steps.push(
-    { title: 'Welcome to QuizSpill!', text: 'Here’s a quick look around. Tap <b>Next</b> to move along, or <b>Skip tour</b> any time.', before: () => { studentJoinOpen = false; studentTab = 'home'; route(); } },
+    { title: 'Welcome to QuizSpill', text: 'A quick look around. Tap <b>Next</b> to move along, or <b>Skip tour</b> any time.', before: () => { studentJoinOpen = false; studentTab = 'home'; route(); } },
     { sel: '#studentNav', title: 'Your classes', text: 'Every class you join gets its own tab here. Tap <b>Join class</b> to add another one.' },
-    { sel: '#studentClassInner .tabs', title: 'Class pages', text: '<b>Home</b>, your teacher’s <b>posts</b>, <b>assignments</b>, <b>practice</b> games and <b>my scores</b>.' },
+    { sel: '#studentClassInner .tabs', title: 'Class pages', text: '<b>Home</b>, your teacher\'s <b>posts</b>, your <b>assignments</b> and <b>my scores</b>.' },
     { sel: '#studentTabBody', title: 'Assignments', text: 'Quizzes from your teacher show up here. Tap <b>Play</b> to start one.', before: () => { studentTab = 'assignments'; renderStudentClass(); } },
-    { sel: ['.shquick', '#studentTabBody'], title: 'Play and learn', text: 'Every game uses your class’s questions. Run out of ammo or moves? Answer a question to keep going!', before: () => { studentTab = 'home'; renderStudentClass(); } },
-    { sel: '[data-student-tab="leaderboard"]', optional: true, title: 'Class leaderboard', text: 'See how everyone in your class ranks by correct answers.' },
-    { sel: '[data-student-tab="scores"]', title: 'My scores', text: 'Every game you’ve played and how many questions you got right.' },
-    { sel: ['#settingsLink', '#bottomBar [data-bb="account"]'], title: 'Your account', text: 'Change your name or photo — and replay this tour with <b>Show me around</b>.' }
+    { sel: '[data-student-tab="leaderboard"]', optional: true, title: 'Class leaderboard', text: 'See how everyone in your class is doing.' },
+    { sel: ['#settingsLink', '#bottomBar [data-bb="account"]'], title: 'Your account', text: 'Change your name or photo, and replay this tour with <b>Show me around</b>.' }
   );
   return steps;
 }
@@ -2492,18 +2420,24 @@ function applyRemoteClass(d) {
   (d.qsets || []).forEach(q => { const i = qsets.findIndex(x => x.id === q.id); const nq = { ...q, _remote: d.code }; if (i < 0) qsets.push(nq); else if (qsets[i]._remote) qsets[i] = nq; });
   saveRemote(); return c;
 }
-// Small status badge (bottom-left) so problems are visible, e.g. on an iPad with no console
+// Connection note in the top bar (it used to float bottom-left and covered buttons). Only shown when something is wrong,
+// and it only says "offline" when the device really has no internet.
 (function () {
-  const b = document.createElement('div'); b.id = 'cloudBadge';
-  b.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;font:700 12px "Atkinson Hyperlegible",system-ui,sans-serif;padding:4px 10px;border-radius:4px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);max-width:70vw';
+  const b = document.createElement('span'); b.id = 'cloudBadge'; b.setAttribute('role', 'status');
   const paint = () => {
-    // only shown when there's a problem — a working connection needs no badge
-    const m = { error: ['#DB504A', 'Can’t reach QuizSpill right now — changes will sync when you’re back online'], offline: ['#777', 'Offline — changes stay on this device'] }[Cloud.status];
-    b.style.display = m ? '' : 'none';
-    if (m) { b.style.color = m[0]; b.textContent = m[1]; b.title = Cloud.lastError || ''; }
+    const err = String(Cloud.lastError || '');
+    let m = null;
+    if (!navigator.onLine) m = ['off', 'Offline', 'You are offline. Changes stay on this device and sync when you are back online.'];
+    else if (Cloud.status === 'offline') m = ['off', 'This device only', 'QuizSpill could not reach the cloud, so changes are saved on this device only.'];
+    else if (Cloud.status === 'error') m = /permission|denied|unauth/i.test(err)
+      ? ['err', 'Not saved', 'A change was not saved because this account is not allowed to make it. Reload the page and try again.']
+      : ['err', 'Not synced yet', 'QuizSpill could not reach the cloud. Changes will sync when the connection is back.'];
+    b.hidden = !m;
+    if (m) { b.className = m[0]; b.textContent = m[1]; b.title = m[2]; b.setAttribute('aria-label', m[2]); }
   };
-  window.addEventListener('cloudstatus', paint); paint();
-  document.body.appendChild(b);
+  window.addEventListener('cloudstatus', paint); addEventListener('online', paint); addEventListener('offline', paint); paint();
+  const nav = document.querySelector('#content nav'), bell = document.getElementById('notificationIcon');
+  if (nav && bell) nav.insertBefore(b, bell); else document.body.appendChild(b);
 })();
 const studentWatched = new Set();
 function cloudWatchStudent() {            // keep every joined class's posts / assignments / sets / leaderboard live

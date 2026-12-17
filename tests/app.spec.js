@@ -32,7 +32,7 @@ test('assigning a quiz with a due date shows the due badge and progress', async 
   await page.click('#modal [data-ag=""]');
   const post = page.locator('#classView .post').first();
   await expect(post).toContainText('Overdue');
-  await expect(post).toContainText('0/2 done');
+  await expect(post).toContainText('0 of 2 done');
   expect(errors).toEqual([]);
 });
 
@@ -197,7 +197,7 @@ test('teacher exports grades as a spreadsheet', async ({ page }) => {
     const c = classes[0];
     cloudScores[c.id] = [{ sid: 's1', name: 'Ava', game: 'tetris', quizId: 'qs_preset', won: true, quit: false, score: 9, time: Date.now() + 1000, answers: [{ qIdx: 0, correct: true }, { qIdx: 1, correct: true }, { qIdx: 2, correct: false }] }];
   });
-  await page.click('#classView [data-tab="dashboard"]');
+  await page.evaluate(() => render());                // Export grades sits on the Assignments tab (and on Analytics)
   const [download] = await Promise.all([page.waitForEvent('download'), page.click('#exportGrades')]);
   expect(download.suggestedFilename()).toMatch(/^Period-3-grades-.*\.csv$/);
   const text = require('fs').readFileSync(await download.path(), 'utf8').replace(/^﻿/, '');
@@ -244,7 +244,7 @@ test('teacher sees which students ticked off a written assignment', async ({ pag
   const id = await page.evaluate(() => classes[0].assignments[0].id);
   // as it arrives from the cloud roster: Ava ticked it off, Ben didn't
   await addStudents(page, [{ id: 's1', uid: 'u1', name: 'Ava', done: [id] }, { id: 's2', uid: 'u2', name: 'Ben', done: [] }]);
-  await expect(page.locator('#classView .post').first()).toContainText('1/2 done');
+  await expect(page.locator('#classView .post').first()).toContainText('1 of 2 done');
   expect(errors).toEqual([]);
 });
 
@@ -722,5 +722,75 @@ test('student menu: tapping Join class and a class switches pages (side menu on 
   const id = await page.evaluate(() => joinedIds[0]);
   await item(id).click();
   await expect(page.locator('[data-student-tab="assignments"]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('class page: the Post button posts what was typed; only Activity and Assignments tabs; Students button opens the list', async ({ page }) => {
+  const errors = await openApp(page);
+  await createClass(page, 'Period 3');
+  await expect(page.locator('#classView .tabs button')).toHaveText(['Activity', 'Assignments']);
+  await page.fill('#postBox', 'Test on Friday');
+  await page.click('#classView .actions [data-act="post"]');
+  await expect(page.locator('#classView')).toContainText('Test on Friday');
+  await addStudents(page, [{ id: 's1', name: 'Ava' }]);
+  await page.click('#classView [data-show-roster]');
+  await expect(page.locator('#modal')).toContainText('Ava');
+  await expect(page.locator('#modal')).toContainText('Not played yet');
+  expect(errors).toEqual([]);
+});
+
+test('assignments: edit changes title and due date; delete asks first', async ({ page }) => {
+  const errors = await openApp(page);
+  page.removeAllListeners('dialog');
+  let answer = false; page.on('dialog', d => answer ? d.accept() : d.dismiss());
+  await createClass(page, 'Period 3');
+  await page.evaluate(() => { classes[0].assignments.unshift({ id: 5, text: 'Read chapter 4', time: Date.now() }); save(); tab = 'assignments'; render(); });
+  await page.click('[data-edit-asg="5"]');
+  await page.fill('#ask', 'Read chapter 5');
+  await page.fill('#dueIn', '2030-01-02');
+  await page.click('#modal [data-ok]');
+  await expect(page.locator('#classView .asg-title')).toHaveText('Read chapter 5');
+  expect(await page.evaluate(() => new Date(classes[0].assignments[0].due).getDate())).toBe(2);
+  await page.click('[data-del="assignments:5"]');                 // dismissed: still there
+  await expect(page.locator('#classView .asg-title')).toHaveCount(1);
+  answer = true;
+  await page.click('[data-del="assignments:5"]');
+  await expect(page.locator('#classView .asg-title')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('question editor: closing with unsaved changes asks first', async ({ page }) => {
+  const errors = await openApp(page);
+  page.removeAllListeners('dialog');
+  let asked = 0; page.on('dialog', d => { asked++; d.dismiss(); });
+  await page.evaluate(() => { goNav('questions'); editQuiz('qs_preset'); });
+  await page.keyboard.press('Escape');                                // nothing changed: closes without asking
+  await expect(page.locator('#qeScrim')).not.toHaveClass(/show/);
+  expect(asked).toBe(0);
+  await page.evaluate(() => editQuiz('qs_preset'));
+  await page.fill('#qeTitle', 'Changed');
+  await page.keyboard.press('Escape');                                // dismissed: stays open
+  expect(asked).toBe(1);
+  await expect(page.locator('#qeScrim')).toHaveClass(/show/);
+  expect(errors).toEqual([]);
+});
+
+test('analytics: one page with a class dropdown, the 24-hour numbers, export and a Done column per quiz', async ({ page }) => {
+  const errors = await openApp(page);
+  await createClass(page, 'Period 3');
+  await addStudents(page, [{ id: 's1', name: 'Ava' }, { id: 's2', name: 'Ben' }]);
+  await page.evaluate(() => {
+    const c = classes[0];
+    c.assignments.unshift({ id: 9, kind: 'quiz', quizId: 'qs_preset', text: 'Quiz: Preset', time: Date.now() - 1000 });
+    cloudScores[c.id] = [{ sid: 's1', name: 'Ava', game: 'battleship', quizId: 'qs_preset', won: true, quit: false, score: 3, time: Date.now(), answers: [{ qIdx: 0, correct: true }, { qIdx: 1, correct: false }] }];
+    save(); goNav('analytics');
+  });
+  await expect(page.locator('#anClass')).toHaveValue(await page.evaluate(() => classes[0].id));
+  await expect(page.locator('#anBody .an-classes')).toHaveCount(0);
+  await expect(page.locator('#anBody .an-strip')).toContainText('1active today');
+  const rows = page.locator('#anBody .an-table tbody tr');
+  await expect(rows.filter({ hasText: 'Ava' })).toContainText('Done');
+  await expect(rows.filter({ hasText: 'Ben' })).toContainText('Not played');
+  await expect(page.locator('#anExport')).toBeVisible();
   expect(errors).toEqual([]);
 });

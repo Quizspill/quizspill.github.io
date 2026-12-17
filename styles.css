@@ -524,7 +524,6 @@ main{padding:28px 24px;color:var(--dark)}
   .classpick{display:block}
   .ctop{flex-wrap:wrap}
   .ctop h1{font-size:26px}
-  #cloudBadge{bottom:74px!important}
   .bottombar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:1500;background:var(--light);border-top:1px solid #ddd;box-shadow:0 -2px 10px rgba(0,0,0,.06);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
   .bottombar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:none;color:var(--dark-grey);font-size:11px;font-weight:600;padding:4px 0}
   .bottombar button .bx{font-size:23px}
@@ -563,7 +562,7 @@ main{padding:28px 24px;color:var(--dark)}
 .tr-foot .btn{padding:8px 18px;font-size:14px}
 .tr-skip{background:none;border:none;color:var(--dark-grey);font-size:13px;font-weight:600;padding:6px 0}
 .tr-wait{display:flex;align-items:center;gap:6px;color:var(--blue);font-size:13px;font-weight:600}
-body.touring #cloudBadge{display:none}
+
 
 /* ===== student list, due dates, to-do / done ===== */
 .roster-row{padding:12px 0;border-bottom:1px solid var(--rule);display:flex;align-items:center;gap:10px}
@@ -722,3 +721,48 @@ body:not(.dev-on) .seesaw.rock .ss-plank{animation-name:ss-tip-left}
 
 /* Keyboard focus: one visible ring everywhere */
 :where(a,button,input,select,textarea,[tabindex]):focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+
+/* Connection note: a small ruled tag in the top bar */
+#cloudBadge{font-size:13px;font-weight:700;padding:3px 8px;border:1px solid var(--rule);border-radius:var(--r);white-space:nowrap;cursor:help;color:var(--dark-grey);background:var(--light)}
+#cloudBadge.err{color:var(--red);border-color:var(--red)}
+#cloudBadge[hidden]{display:none}
+
+/* Class page: setup checklist, assignment rows, header buttons */
+.checklist{list-style:none;margin:0;padding:0 8px 8px}
+.checklist button{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:none;border:none;border-top:1px solid var(--rule);padding:12px;font:inherit;color:var(--dark);cursor:pointer}
+.checklist li:first-child button{border-top:none}
+.checklist button:hover{background:var(--light-blue)}
+.checklist .bx{font-size:24px;color:var(--blue)}
+.checklist b{display:block;font-size:16px}
+.checklist small{color:var(--dark-grey);font-size:14px}
+.checklist li.done b{text-decoration:line-through;color:var(--dark-grey)}
+.asg-top{display:flex;gap:12px;align-items:flex-start}
+.asg-main{flex:1;min-width:0}
+.asg-title{display:block;font-size:17px;word-break:break-word}
+.asg-main small{display:block;color:var(--dark-grey);margin-top:2px}
+.asg-warn{display:block;color:var(--red);font-size:14px;margin-top:6px}
+.asg-btns{display:flex;gap:6px;flex-shrink:0}
+.asg-play{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.ctop .tools .toolbtn{background:none;border:none;color:var(--dark);font-size:26px;padding:4px;border-radius:var(--r);cursor:pointer;display:flex}
+.ctop .tools .toolbtn:hover{color:var(--blue);background:var(--light-blue)}
+.ctop .tools .studentsbtn{font-size:15px;padding:8px 12px}
+/* Assignment results pop-up: ruled rows */
+.st-rows{border-top:1px solid var(--rule)}
+.st-row{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.st-row>span{color:var(--dark-grey)}
+.st-row b{display:block;font-size:16px;color:var(--dark)}
+.st-row small{display:block;color:var(--dark-grey);margin-top:2px}
+.st-row.warn>span{color:#8a6b00}.st-row.bad>span{color:var(--red)}.st-row.ok>span{color:#26890c}
+.st-row .an-bar{display:block}
+@media(max-width:500px){.st-row{grid-template-columns:1fr;gap:2px}}
+/* Analytics page */
+.an-tools{display:flex;gap:12px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
+.an-pick{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--dark-grey);min-width:220px}
+.an-pick select{font:inherit;font-size:16px;color:var(--dark);background:var(--light);border:1px solid var(--rule);border-bottom:2px solid #9AA9C4;border-radius:var(--r) var(--r) 0 0;padding:9px 12px}
+.an-strip{grid-template-columns:repeat(5,1fr)}
+.an-sort{background:none;border:none;font:inherit;font-weight:700;color:var(--dark);cursor:pointer;padding:0}
+.an-sort.on{color:var(--blue);text-decoration:underline;text-underline-offset:4px}
+.an-table th.an-asg{font-weight:400;color:var(--dark-grey);max-width:120px}
+.an-done{color:#26890c;font-weight:700}
+@media(max-width:700px){.an-strip{grid-template-columns:repeat(2,1fr)}.an-strip .tstat:nth-child(odd){border-left:none}.an-strip .tstat:nth-child(n+3){border-top:1px solid var(--rule)}}
+.rep.an-table{margin-bottom:16px}
