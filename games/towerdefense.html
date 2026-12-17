@@ -501,11 +501,11 @@ function placeUfo(u) {
 }
 function hpBar(w) {
   const g = new THREE.Group();
-  const bg = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.1), new THREE.MeshBasicMaterial({ color: 0x111111, depthTest: false, transparent: true, opacity: 0.75 }));
-  const fg = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.1), new THREE.MeshBasicMaterial({ color: 0x59d67b, depthTest: false, transparent: true }));
-  fg.position.z = 0.001; bg.renderOrder = 10; fg.renderOrder = 11; g.add(bg, fg); g.userData = { fg, w }; return g;
+  const bg = new THREE.Mesh(BAR_GEO, new THREE.MeshBasicMaterial({ color: 0x111111, depthTest: false, transparent: true, opacity: 0.75 }));
+  const fg = new THREE.Mesh(BAR_GEO, new THREE.MeshBasicMaterial({ color: 0x59d67b, depthTest: false, transparent: true }));
+  bg.scale.x = w; fg.position.z = 0.001; bg.renderOrder = 10; fg.renderOrder = 11; g.add(bg, fg); g.userData = { fg, w }; return g;
 }
-function setBar(bar, f) { const { fg, w } = bar.userData; f = Math.max(0, Math.min(1, f)); fg.scale.x = Math.max(0.001, f); fg.position.x = -w * (1 - f) / 2; fg.material.color.set(f > 0.5 ? 0x59d67b : f > 0.25 ? 0xffcf3f : 0xff5a5a); }
+function setBar(bar, f) { const { fg, w } = bar.userData; f = Math.max(0, Math.min(1, f)); fg.scale.x = w * Math.max(0.001, f); fg.position.x = -w * (1 - f) / 2; fg.material.color.set(f > 0.5 ? 0x59d67b : f > 0.25 ? 0xffcf3f : 0xff5a5a); }
 
 /* ---- towers ---- */
 function towerStats(t) {
@@ -563,7 +563,7 @@ const SHOT_MODEL = { arrow: 'weapon-ammo-arrow', cannonball: 'weapon-ammo-cannon
 function fire(t, u, st) {
   const T = TOWERS[t.type], from = t.grp.position.clone().setY(t.top);
   let o;
-  if (T.shot === 'bolt') o = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshBasicMaterial({ color: 0xc89bff }));
+  if (T.shot === 'bolt') o = new THREE.Mesh(BOLT_GEO, new THREE.MeshBasicMaterial({ color: 0xc89bff }));
   else { o = model(SHOT_MODEL[T.shot], G.def.theme); o.scale.setScalar(T.shot === 'bullet' ? 0.9 : 0.75); }
   o.position.copy(from); fx.add(o);
   const s = { o, u, dmg: st.dmg, T, from, t: 0 };
@@ -584,18 +584,19 @@ function hitUfo(u, dmg, slow) {
 function killUfo(u, byPlayer) {
   if (u.dead) return; u.dead = true;
   world.remove(u.o); world.remove(u.bar); if (u.beam) world.remove(u.beam);
-  if (u.victim) { u.victim.lifting = false; u.victim.grp.position.y = 0; u.victim.abductor = null; }
+  if (u.victim) { u.victim.lifting = false; u.victim.grp.position.y = 0; u.victim.bar.position.y = u.victim.top + 0.35; u.victim.abductor = null; }
   if (byPlayer) { G.coins += u.U.coins; G.score += u.U.pts; puff(u.o.position.clone(), u.U.boss ? 0xff9d5a : 0xfff0a0, u.U.boss ? 2.2 : 0.7); sfx(u.U.boss ? 'bigboom' : 'boom'); }
   if (u.U.boss) { $('bossBar').classList.add('hidden'); if (byPlayer) banner('Mothership down!', '+' + u.U.coins + ' coins'); }
   hud();
 }
+const PUFF_GEO = new THREE.SphereGeometry(0.3, 12, 10), BOLT_GEO = new THREE.SphereGeometry(0.11, 10, 8), ZAP_GEO = new THREE.CylinderGeometry(0.03, 0.03, 1, 6), BAR_GEO = new THREE.PlaneGeometry(1, 0.1);   // shared: a geometry made per shot or UFO stays in GPU memory after it is removed
 function puff(p, color, size) {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }));
+  const m = new THREE.Mesh(PUFF_GEO, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }));
   m.position.copy(p); m.userData = { life: 0.35, size }; fx.add(m);
 }
 function zap(a, b) {
-  const len = a.distanceTo(b), m = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, len, 6), new THREE.MeshBasicMaterial({ color: 0xff4040 }));
-  m.position.copy(a).lerp(b, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+  const len = a.distanceTo(b), m = new THREE.Mesh(ZAP_GEO, new THREE.MeshBasicMaterial({ color: 0xff4040 }));
+  m.scale.y = len; m.position.copy(a).lerp(b, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
   m.userData = { life: 0.18, laser: true }; fx.add(m);
 }
 let popList = [];
@@ -639,7 +640,7 @@ function update(dt) {
     } else if (u.state === 'toTower' || u.state === 'back') {
       const t = u.victim, target = u.state === 'toTower' ? t.grp.position.clone().setY(t.top + 0.9) : along(G.map, u.home).p.setY(u.y);
       const dv = target.clone().sub(u.o.position), dl = dv.length();
-      if (u.state === 'toTower' && !G.towers[key(t.x, t.z)]) { u.state = 'back'; u.victim = null; continue; }
+      if (u.state === 'toTower' && G.towers[key(t.x, t.z)] !== t) { u.state = 'back'; u.victim = null; continue; }
       if (dl < 0.05) {
         if (u.state === 'toTower') { u.state = 'beam'; u.beamT = 4; u.beam = model('enemy-ufo-beam', G.def.theme); u.beam.traverse(o => { if (o.isMesh) { o.castShadow = false; o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.55; } }); world.add(u.beam); t.lifting = true; sfx('beam'); }
         else { u.state = 'path'; u.d = u.home; }
@@ -647,6 +648,7 @@ function update(dt) {
       u.bar.position.set(u.o.position.x, u.o.position.y + 0.55, u.o.position.z);
     } else if (u.state === 'beam') {
       const t = u.victim; u.beamT -= dt;
+      if (G.towers[key(t.x, t.z)] !== t) { world.remove(u.beam); u.beam = null; u.victim = null; u.state = 'back'; continue; }   // sold or destroyed mid-beam (maybe rebuilt on the same tile)
       const h = u.o.position.y; u.beam.position.set(u.o.position.x, 0.2, u.o.position.z); u.beam.scale.set(0.8, h - 0.2, 0.8);
       t.grp.position.y = (4 - u.beamT) * 0.12;
       t.bar.position.y = t.top + 0.35 + t.grp.position.y;
@@ -700,6 +702,7 @@ function reachCastle(u) {
   if (G.hearts <= 0) gameOver();
 }
 function gameOver() {
+  if (G.phase === 'over') return;          // two UFOs can reach the castle in the same frame: report once
   G.phase = 'over'; closePanel(); $('bossBar').classList.add('hidden');
   $('overText').textContent = 'The UFOs reached your castle on wave ' + G.wave + ' of the ' + G.def.name + ' map. Score: ' + G.score + '.';
   $('overScreen').classList.remove('hidden'); hud();
@@ -720,9 +723,10 @@ function ask(title, sub, done) {
 }
 function waveCleared() {
   G.phase = 'quiz'; G.score += 50; hud();
-  const n = G.wave; let i = 0;
+  const g = G, n = G.wave; let i = 0;
   banner('Wave ' + n + ' cleared!', 'Answer 3 questions for coins');
   const next = () => {
+    if (G !== g) return;                       // the player switched maps before the questions came
     if (i++ >= 3) { G.wave++; G.phase = 'build'; hud(); return; }
     ask('Wave ' + n + ' cleared! Question ' + i + ' of 3', 'Right = <b>+' + reward() + '</b> coins &nbsp;·&nbsp; Wrong = +10', next);
   };
@@ -780,7 +784,7 @@ function refreshPanel(fresh) {
   } else {
     const st = towerStats(t), uc = upgradeCost(t), rc = repairCost(t), L = LEVELS[t.lvl], hpF = Math.max(0, t.hp / st.max);
     const bar = (label, f, val, col) => '<div class="stat"><span>' + label + '</span><span class="bar"><i style="width:' + Math.round(Math.min(1, f) * 100) + '%;background:' + col + '"></i></span><b>' + val + '</b></div>';
-    p.innerHTML = '<div class="hd">' + TOWERS[t.type].name + ' <span class="lvchip" style="background:' + CHIP[t.lvl] + '">' + L.name + '</span><span class="lvl">' +
+    const html = '<div class="hd">' + TOWERS[t.type].name + ' <span class="lvchip" style="background:' + CHIP[t.lvl] + '">' + L.name + '</span><span class="lvl">' +
       LEVELS.map((l, i) => '<i style="background:' + (i <= t.lvl ? CHIP[i] : 'transparent') + '"></i>').join('') + '</span>' + close + '</div>' +
       '<div class="tinfo">' + pic(t.type) + '<div class="stats">' +
       bar('Damage', st.dmg / 46, st.dmg.toFixed(1), '#ff8a5a') + bar('Range', st.range / 5.7, st.range.toFixed(1), '#4aa3ff') +
@@ -789,6 +793,8 @@ function refreshPanel(fresh) {
       (uc ? '<button class="up" data-up type="button"' + (G.coins < uc ? ' disabled' : '') + '>Upgrade to ' + LEVELS[t.lvl + 1].name + ' · ' + uc + '</button>' : '<button class="up" disabled type="button">Max level</button>') +
       '<button class="rep" data-rep type="button"' + (!rc || G.coins < rc ? ' disabled' : '') + '>' + (rc ? 'Repair · ' + rc : 'Full health') + '</button>' +
       '<button class="sell" data-sell type="button">Sell +' + Math.floor(t.spent * 0.6) + '</button></div>';
+    if (!fresh && p.dataset.html === html) return;     // nothing changed: keep the buttons, so a press in progress still clicks
+    p.dataset.html = html; p.innerHTML = html;
     const q = sel => p.querySelector(sel);
     if (q('[data-up]')) q('[data-up]').onclick = () => { upgrade(t); refreshPanel(true); };
     q('[data-rep]').onclick = () => { repair(t); refreshPanel(true); };

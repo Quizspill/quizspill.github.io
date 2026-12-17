@@ -451,6 +451,7 @@ function hitAliens(b,bi){                 /* true if bullet b hit a saucer */
 /* The Mothership: flies in from the top, slides side to side, fires fans of shots and drops squid aliens.
    It comes back every 5 stages with more health and more shots. */
 function isBossStage(){return stage%5===0;}
+function hudBottom(){return document.querySelector(".hud-top").getBoundingClientRect().bottom;}   /* on phones the HUD wraps to 3-4 rows */
 function spawnBoss(){
   var n=stage/5,hp=40+30*(n-1);
   state.boss={x:W/2,y:-60,t:0,hp:hp,maxHp:hp,n:n,fireT:2,dropT:5,flashing:0,arrived:false};
@@ -459,7 +460,7 @@ function spawnBoss(){
 function updateBoss(dt){
   var bo=state.boss;if(!bo)return;
   if(bo.flashing>0)bo.flashing-=dt;
-  var ty=H*0.22;
+  var ty=Math.max(H*0.22,hudBottom()+90);   /* below the health bar */
   if(!bo.arrived){bo.y+=90*dt;if(bo.y>=ty){bo.y=ty;bo.arrived=true;}return;}
   bo.t+=dt;bo.x=W/2+Math.sin(bo.t*0.55)*W*0.3;bo.y=ty+Math.sin(bo.t*1.3)*8;
   bo.fireT-=dt;
@@ -813,6 +814,7 @@ function endGame(won){
   try{window.parent.postMessage({type:'gameEnd',game:'asteroids',quizId:QUIZ_ID,won:won,score:score,answers:quizAnswers},'*');}catch(e){}
 }
 function killPlayer(){
+  if(!state.running)return;            /* already over: a 2nd hit in the same frame must not end the game twice */
   var now=performance.now();
   if(player.armor&&now>=player.invulnUntil&&player.shield<=0){
     player.armor=false;armorT=0;player.invulnUntil=now+800;
@@ -880,7 +882,7 @@ function joyStart(e){
 }
 function joyMove(e){
   if(!joyActive)return;e.preventDefault();
-  var t=e.touches?e.touches[0]:e;
+  var t=e.touches?e.targetTouches[0]:e;   /* targetTouches: not the finger holding FIRE */
   var dx=t.clientX-joyCenter.x,dy=t.clientY-joyCenter.y;
   var d=Math.sqrt(dx*dx+dy*dy),max=50;
   if(d>max){dx=(dx/d)*max;dy=(dy/d)*max;}
@@ -891,6 +893,7 @@ function joyEnd(e){if(e)e.preventDefault();joyActive=false;joyDX=0;joyDY=0;joyKn
 joyEl.addEventListener("touchstart",joyStart,{passive:false});
 joyEl.addEventListener("touchmove",joyMove,{passive:false});
 joyEl.addEventListener("touchend",joyEnd,{passive:false});
+joyEl.addEventListener("touchcancel",joyEnd,{passive:false});
 joyEl.addEventListener("mousedown",joyStart);
 window.addEventListener("mousemove",joyMove);
 window.addEventListener("mouseup",joyEnd);
@@ -901,6 +904,7 @@ function fireDown(e){e.preventDefault();initAudio();resumeAudio();btnHeld=true;f
 function fireUp(e){if(e)e.preventDefault();btnHeld=false;syncFiring();}
 fireBtn.addEventListener("touchstart",fireDown,{passive:false});
 fireBtn.addEventListener("touchend",fireUp,{passive:false});
+fireBtn.addEventListener("touchcancel",fireUp,{passive:false});
 fireBtn.addEventListener("mousedown",fireDown);
 fireBtn.addEventListener("mouseup",fireUp);
 fireBtn.addEventListener("mouseleave",fireUp);
@@ -1168,10 +1172,9 @@ function update(dt){
     showBanner("STAGE CLEAR","+500 bonus","clear");
     score+=500;updateHud();
     sfx.clear();
-    setTimeout(function(){
-      if(state.running){state.stageCleared=false;nextStage();}
-    },1400);
+    state.clearT=1.4;                  /* game time, so New Game, pause and quizzes don't skip or rush the next stage */
   }
+  if(state.stageCleared&&(state.clearT-=dt)<=0){state.stageCleared=false;nextStage();}
 
   if(shake>0.1)shake*=Math.pow(0.0015,dt);else shake=0;
 }
@@ -1284,7 +1287,7 @@ function drawBoss(){
 }
 function drawBossBar(){                    /* boss health bar under the top HUD */
   var bo=state.boss;if(!bo)return;
-  var w=Math.round(A(W)*0.5),x=Math.round((A(W)-w)/2),y=A(84);
+  var w=Math.round(A(W)*0.5),x=Math.round((A(W)-w)/2),y=A(Math.max(84,hudBottom()+30));
   text8("MOTHERSHIP",A(W)/2,y-7,"#fff8e6");
   sq(x-1,y-1,w+2,6,"#fff8e6");sq(x,y,w,4,"#333333");sq(x,y,Math.max(0,Math.round(w*bo.hp/bo.maxHp)),4,"#ef5b4c");
 }

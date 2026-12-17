@@ -113,6 +113,7 @@ let b=[], turn=1, busy=false, over=false, legal=[];
 let cand=null, kk=1, cur=-1, q=0;
 const ps=new Map();
 let hintTimer=null;
+let gid=0;   // bumped by New game, so a robot turn or end timer left over from the last game stops
 
 /* A question pops up every 3 of your moves. A wrong answer gives no moves, so a different
    question comes up right away — keep going until you get one right. */
@@ -271,6 +272,7 @@ function clearSel(){
 
 /* ---------------- game flow ---------------- */
 function newGame(){
+  gid++;
   PL.innerHTML='';HL.innerHTML='';ps.clear();
   b=Array(64).fill(0);
   for(let r=0;r<8;r++)for(let c=0;c<8;c++)if((r+c)%2){
@@ -318,7 +320,8 @@ function end(t){
   over=true;busy=false;
   clearSel();mark();
   status(t);
-  setTimeout(()=>KIT.end(t==='You win!'),700);   // shows the result and sends the score to the app
+  const g=gid;
+  setTimeout(()=>{ if(g===gid)KIT.end(t==='You win!'); },700);   // shows the result and sends the score to the app
 }
 
 /* ---------------- human input (fixed: destinations checked FIRST) ---------------- */
@@ -395,11 +398,14 @@ async function aiTurn(){
   clearSel();mark();
   $('#rob').classList.add('think');
   status('RX-9 is thinking…');
+  const g=gid;
   await wait(650);
+  if(g!==gid)return;
 
   const m=pick();
   status('RX-9 is moving…');
-  await robot(m);
+  await robot(m,g);
+  if(g!==gid)return;
 
   b=apply(b,m,-1);
   const endSq=K(m.path[m.path.length-1]);
@@ -411,7 +417,7 @@ async function aiTurn(){
   finishTurn(m,-1);
 }
 
-async function robot(m){
+async function robot(m,g){
   const P=m.path;
   let curKey=K(P[0]);
   const e=ps.get(curKey);
@@ -425,6 +431,7 @@ async function robot(m){
     ps.set(toKey,e);
     place(e,to[0],to[1]);
     await wait(420);
+    if(g!==gid)return;
 
     if(m.caps[i-1]){
       const ck=K(m.caps[i-1]);
@@ -433,11 +440,12 @@ async function robot(m){
     }
     curKey=toKey;
     await wait(60);
+    if(g!==gid)return;
   }
 }
 
 $('#nw').onclick=$('#ob').onclick=newGame;
-addEventListener('resize',()=>{ if(!busy) layout(); });
+addEventListener('resize',()=>{ layout(); drawHL(); });   // also during the robot's turn, or pieces stay at the old size
 
 newGame();
 </script></body></html>
