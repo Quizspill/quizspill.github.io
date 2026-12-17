@@ -764,9 +764,6 @@ body:not(.dev-on) .seesaw.rock .ss-plank{animation-name:ss-tip-left}
 .st-row .an-bar{display:block}
 @media(max-width:500px){.st-row{grid-template-columns:1fr;gap:2px}}
 /* Analytics page */
-.an-tools{display:flex;gap:12px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
-.an-pick{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--dark-grey);min-width:220px}
-.an-pick select{font:inherit;font-size:16px;color:var(--dark);background:var(--light);border:1px solid var(--rule);border-bottom:2px solid #9AA9C4;border-radius:var(--r) var(--r) 0 0;padding:9px 12px}
 .an-strip{grid-template-columns:repeat(5,1fr)}
 .an-sort{background:none;border:none;font:inherit;font-weight:700;color:var(--dark);cursor:pointer;padding:0}
 .an-sort.on{color:var(--blue);text-decoration:underline;text-underline-offset:4px}

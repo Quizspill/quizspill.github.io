@@ -16,7 +16,7 @@ window.addEventListener('error', function (e) {
 
 let nav = 'classes';
 let devOpen = false;                       // developer page showing (developer account only)
-const VIEWS = ['classes', 'ai', 'questions', 'analytics'];
+const VIEWS = ['classes', 'ai', 'questions'];
 
 /* ===================== Identity / mode ===================== */
 let studentIdentity = null;
@@ -459,7 +459,7 @@ function render() {
     $('#firstClass').onclick = createClass;
   } else {
     let body = '';
-    if (tab !== 'assignments') tab = 'activity';      // the old Dashboard tab now lives on the Analytics page
+    if (!['activity', 'assignments', 'analytics'].includes(tab)) tab = 'activity';   // an old saved 'dashboard' tab opens Activity
     const roster = (c.students || []).filter(x => !isRemoved(c, x.id));
     if (tab === 'activity') {
       body = `<div class="card"><div class="composer">${tAv(teacherOf(cur()))}<textarea id="postBox" placeholder="Post something to the class" aria-label="Post something to the class"></textarea></div>
@@ -474,6 +474,8 @@ function render() {
       body += `<h3 style="margin:8px 0 12px">Posts wall<span class="badge">${c.settings.studentsCanPost ? 'Students can post' : 'Only you can post'}</span></h3>`;
       if (!c.settings.wallVisible) body += `<div class="card"><div class="wall-off">The wall is hidden from students. Only you can see it.</div></div>`;
       body += wallHtml(c, 'teacher');
+    } else if (tab === 'analytics') {
+      body = analyticsHtml(c);
     } else {
       body = `<div class="assign-panel">
         <div class="ap-icon"><i class='bx bx-task'></i></div>
@@ -488,7 +490,7 @@ function render() {
     }
     const picker = `<div class="classpick"><select id="classPick" aria-label="Switch class">${own.map(x => `<option value="${x.id}" ${x.id === activeId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}<option value="__new">+ Create class</option></select></div>`;
     v.innerHTML = `${picker}<div class="ctop"><h1><i class='bx ${classIcon(c)} cls-icon'></i>${esc(c.name)}</h1><div class="tools"><button class="codechip" id="joinBtn" title="Show and copy the join code"><small>Join code</small><b>${esc(c.code)}</b><i class='bx bx-copy' aria-hidden="true"></i></button><button class="btn ghost studentsbtn" data-show-roster><i class='bx bxs-user' aria-hidden="true"></i> Students (${roster.length})</button><button class="toolbtn" id="qsShortcut" title="Question sets" aria-label="Question sets"><i class='bx bx-list-check' aria-hidden="true"></i></button><button class="toolbtn" id="gear" title="Teacher settings" aria-label="Teacher settings"><i class='bx bx-cog' aria-hidden="true"></i></button></div></div>
-      <div class="row"><div class="tabs">${['activity','assignments'].map(t => `<button data-tab="${t}" class="${tab === t ? 'on' : ''}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div></div><div class="tabbody">${body}</div>`;
+      <div class="row"><div class="tabs">${['activity','assignments','analytics'].map(t => `<button data-tab="${t}" class="${tab === t ? 'on' : ''}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div></div><div class="tabbody">${body}</div>`;
   }
   paintNotifs();
   route();
@@ -510,6 +512,9 @@ $('#classView').addEventListener('click', e => {
   if (e.target.closest('#assignQuizBtn')) return pickAndAssignQuiz();
   if (e.target.closest('#assignTextBtn')) return addAssignment();
   if (e.target.closest('#exportGrades')) return exportGrades(cur());
+  const srt = e.target.closest('[data-an-sort]'); if (srt) { anSort = srt.dataset.anSort; return render(); }
+  if (e.target.closest('[data-an-lb]')) { const c = cur(); c.settings.leaderboard = !c.settings.leaderboard; save(); render();
+    return toast(c.settings.leaderboard ? 'Leaderboard on for students' : 'Leaderboard hidden'); }
   const ea = e.target.closest('[data-edit-asg]'); if (ea) { const a = cur().assignments.find(x => String(x.id) === ea.dataset.editAsg); if (a) editAssignment(a); return; }
   const sb = e.target.closest('[data-stats-for]');
   if (sb) { const a = cur().assignments.find(x => String(x.id) === sb.dataset.statsFor); if (a) showAssignmentStats(a); return; }
@@ -835,17 +840,17 @@ function route() {
 }
 function goNav(v) {                       // teacher: switch page (sidebar or phone bottom bar)
   if (devOpen) setDev(false);
+  if (v === 'analytics') { v = 'classes'; tab = 'analytics'; render(); }   // Analytics is a tab on the class page now
   const changed = nav !== v; nav = v;
   if (v === 'ai') openAITab();
   if (v === 'questions') renderQuestionSets();
-  if (v === 'analytics') renderAnalytics();
   route(); scrollTo(0, 0);
   if (changed) FX.enter(document.querySelector('main .view.on'));
 }
 function paintBottomBar() {               // phone-only tab bar (CSS shows it on small screens)
   const bar = $('#bottomBar'); if (!bar) return;
   const items = uiMode === 'teacher'
-    ? [['classes', 'bxs-graduation', 'Classes'], ['ai', 'bxs-bot', 'Quiz Maker'], ['questions', 'bx-list-check', 'Questions'], ['analytics', 'bxs-doughnut-chart', 'Analytics'], ['account', 'bxs-user-circle', 'Account']]
+    ? [['classes', 'bxs-graduation', 'Classes'], ['ai', 'bxs-bot', 'Quiz Maker'], ['questions', 'bx-list-check', 'Questions'], ['account', 'bxs-user-circle', 'Account']]
     : studentNavItems().map(it => [it.id, it.icon, it.id === '__join' ? 'Join' : it.label]).concat([['account', 'bxs-user-circle', 'Account']]);
   const on = uiMode === 'teacher' ? nav : studentNavActive();
   bar.classList.toggle('many', items.length > 5);           // lots of classes: the bar scrolls sideways
@@ -1431,13 +1436,8 @@ function wireStudentBodyHandlers() {
 
 /* ===================== Teacher: analytics ===================== */
 let anSort = 'pct';                      // Students table order: 'name' | 'games' | 'pct' | 'last'
-function renderAnalytics() {
-  const box = $('#anBody'); if (!box) return;
-  const own = classes.filter(c => !c.remote);
-  if (!own.length) { box.innerHTML = `<div class="card"><div class="empty">Create a class first. Its stats show up here once students play.</div></div>`; return; }
-  // one "current class" for the whole app: Analytics opens on the class that's open on the Classes page
-  if (!own.some(c => c.id === activeId)) activeId = own.slice().sort((a, b) => (b.opened || 0) - (a.opened || 0))[0].id;
-  const c = cur(), acts = classActivity(c), now = Clock.now(), dayAgo = now - 864e5, weekAgo = now - 7 * 864e5;
+function analyticsHtml(c) {             // the Analytics tab on the class page
+  const acts = classActivity(c), now = Clock.now(), dayAgo = now - 864e5, weekAgo = now - 7 * 864e5;
   const roster = (c.students || []).filter(s => !isRemoved(c, s.id));
   let tot = 0, cor = 0; acts.forEach(a => { tot += a.total; cor += a.correct; });
   // per student (everyone on the roster, plus anyone with results who isn't on it any more but wasn't removed)
@@ -1466,9 +1466,7 @@ function renderAnalytics() {
   const tone = pct => pct === null ? '' : pct < 60 ? 'low' : pct < 80 ? 'mid' : 'ok';
   const th = (key, label, extra = '') => `<th${extra}><button class="an-sort ${anSort === key ? 'on' : ''}" data-an-sort="${key}" aria-label="Sort by ${label}">${label}</button></th>`;
 
-  box.innerHTML = `
-    <div class="an-tools"><label class="an-pick"><span>Class</span><select id="anClass">${own.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
-      <button class="btn ghost" id="anExport"><i class='bx bx-download'></i> Export grades</button></div>
+  return `
     <div class="today an-strip">
       <div class="tstat"><b>${roster.length}</b><small>students</small></div>
       <div class="tstat"><b>${new Set(acts.filter(a => a.time >= dayAgo).map(a => a.sid)).size}</b><small>active today</small></div>
@@ -1498,20 +1496,6 @@ function renderAnalytics() {
           : '<div class="none">Games show up here once a student plays one.</div>'}</div>
     </div>`;
 }
-$('#anBody').addEventListener('change', e => {
-  if (e.target.id !== 'anClass') return;
-  activeId = e.target.value; const c = cur(); if (c) c.opened = Clock.now(); save(); tab = 'activity'; render(); renderAnalytics();
-});
-$('#anBody').addEventListener('click', e => {
-  const srt = e.target.closest('[data-an-sort]'); if (srt) { anSort = srt.dataset.anSort; return renderAnalytics(); }
-  if (e.target.closest('#anExport')) return exportGrades(cur());
-  if (e.target.closest('[data-an-lb]')) {
-    const c = cur(); if (!c) return;
-    c.settings.leaderboard = !c.settings.leaderboard; save(); renderAnalytics();
-    toast(c.settings.leaderboard ? 'Leaderboard on for students' : 'Leaderboard hidden');
-  }
-});
-
 /* ===================== Questions storage ===================== */
 const QKEY = 'adminhub_questions_v2';
 let qsets = [];
@@ -2306,10 +2290,9 @@ function teacherTourSteps() {
     wait: () => classes.some(c => !c.remote), before: () => goNav('classes') });
   steps.push(
     { sel: '#joinBtn', title: 'Your join code', text: 'Students type this code to join. Tap it to copy it or show it big on the board.', before: classTab('activity') },
-    { sel: '#classView .tabs', title: 'Activity and Assignments', text: '<b>Activity</b> is the class wall for posts. <b>Assignments</b> is where you assign quizzes, check results and export grades.' },
+    { sel: '#classView .tabs', title: 'Activity, Assignments, Analytics', text: '<b>Activity</b> is the class wall for posts. <b>Assignments</b> is where you assign quizzes, check results and export grades. <b>Analytics</b> shows who needs help, which questions get missed, and every student\'s results.' },
     { sel: ['#sidebar li[data-view="ai"]', '#bottomBar [data-bb="ai"]'], title: 'Quiz Maker', text: 'Make a quiz with the AI by saying what you want, or write the questions yourself.' },
     { sel: ['#sidebar li[data-view="questions"]', '#bottomBar [data-bb="questions"]'], title: 'Question sets', text: 'Every quiz you make lands here, ready to edit, play or assign.' },
-    { sel: ['#sidebar li[data-view="analytics"]', '#bottomBar [data-bb="analytics"]'], title: 'Analytics', text: 'Who needs help, which questions get missed, and every student\'s results, one class at a time.' },
     { sel: '#notificationIcon', title: 'Student activity', text: 'When students play, their results show up here.' },
     { sel: ['#settingsLink', '#bottomBar [data-bb="account"]'], title: 'Your account', text: 'Change your name and photo, and replay this tour with <b>Show me around</b>.' }
   );
@@ -2418,7 +2401,7 @@ async function cloudPublishAll() {
   if (uiMode === 'teacher') Cloud.saveQsets(qsets.filter(q => !q._remote)).catch(e => console.warn('Question backup failed', e));
   cloudWatchTeacher();
 }
-function cloudRefresh() { clearTimeout(refreshTimer); refreshTimer = setTimeout(() => { if (uiMode === 'teacher') { render(); if (nav === 'analytics') renderAnalytics(); } }, 600); }
+function cloudRefresh() { clearTimeout(refreshTimer); refreshTimer = setTimeout(() => { if (uiMode === 'teacher') { render(); } }, 600); }
 function cloudWatchTeacher() {            // pull students + scores from students' devices into the teacher's screens
   classes.filter(c => !c.remote).forEach(c => {
     if (cloudWatched.has(c.id)) return; cloudWatched.add(c.id);

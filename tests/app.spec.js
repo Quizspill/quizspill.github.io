@@ -725,10 +725,10 @@ test('student menu: tapping Join class and a class switches pages (side menu on 
   expect(errors).toEqual([]);
 });
 
-test('class page: the Post button posts what was typed; only Activity and Assignments tabs; Students button opens the list', async ({ page }) => {
+test('class page: the Post button posts what was typed; Activity, Assignments and Analytics tabs; Students button opens the list', async ({ page }) => {
   const errors = await openApp(page);
   await createClass(page, 'Period 3');
-  await expect(page.locator('#classView .tabs button')).toHaveText(['Activity', 'Assignments']);
+  await expect(page.locator('#classView .tabs button')).toHaveText(['Activity', 'Assignments', 'Analytics']);
   await page.fill('#postBox', 'Test on Friday');
   await page.click('#classView .actions [data-act="post"]');
   await expect(page.locator('#classView')).toContainText('Test on Friday');
@@ -775,7 +775,7 @@ test('question editor: closing with unsaved changes asks first', async ({ page }
   expect(errors).toEqual([]);
 });
 
-test('analytics: one page with a class dropdown, the 24-hour numbers, export and a Done column per quiz', async ({ page }) => {
+test('analytics: a tab on the class page with the 24-hour numbers and a Done column per quiz, no Analytics page in the menu', async ({ page }) => {
   const errors = await openApp(page);
   await createClass(page, 'Period 3');
   await addStudents(page, [{ id: 's1', name: 'Ava' }, { id: 's2', name: 'Ben' }]);
@@ -785,13 +785,14 @@ test('analytics: one page with a class dropdown, the 24-hour numbers, export and
     cloudScores[c.id] = [{ sid: 's1', name: 'Ava', game: 'battleship', quizId: 'qs_preset', won: true, quit: false, score: 3, time: Date.now(), answers: [{ qIdx: 0, correct: true }, { qIdx: 1, correct: false }] }];
     save(); goNav('analytics');
   });
-  await expect(page.locator('#anClass')).toHaveValue(await page.evaluate(() => classes[0].id));
-  await expect(page.locator('#anBody .an-classes')).toHaveCount(0);
-  await expect(page.locator('#anBody .an-strip')).toContainText('1active today');
-  const rows = page.locator('#anBody .an-table tbody tr');
+  await expect(page.locator('#classView [data-tab="analytics"]')).toHaveClass(/on/);
+  await expect(page.locator('#sidebar li[data-view="analytics"]')).toHaveCount(0);
+  await expect(page.locator('#classView .an-strip')).toContainText('1active today');
+  const rows = page.locator('#classView .an-table tbody tr');
   await expect(rows.filter({ hasText: 'Ava' })).toContainText('Done');
   await expect(rows.filter({ hasText: 'Ben' })).toContainText('Not played');
-  await expect(page.locator('#anExport')).toBeVisible();
+  await page.click('[data-an-sort="name"]');
+  await expect(rows.first()).toContainText('Ava');
   expect(errors).toEqual([]);
 });
 

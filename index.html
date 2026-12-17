@@ -50,7 +50,7 @@ window.addEventListener('load', function () {
   }
 });
 </script>
-<link rel="stylesheet" href="styles.css?v=34">
+<link rel="stylesheet" href="styles.css?v=35">
 </head>
 <body>
 <!-- Loading screen: "QUIZSPILL" writes itself out like a worm (NASA-worm style lettering) while the account, the app and
@@ -144,7 +144,6 @@ window.Splash = (function () {
     <li class="active" data-view="classes"><a href="#" title="Classes"><i class='bx bxs-graduation bx-sm' aria-hidden="true"></i><span class="text">Classes</span></a></li>
     <li data-view="ai"><a href="#" title="Quiz Maker"><i class='bx bxs-bot bx-sm' aria-hidden="true"></i><span class="text">Quiz Maker</span></a></li>
     <li data-view="questions"><a href="#" title="Questions"><i class='bx bx-list-check bx-sm' aria-hidden="true"></i><span class="text">Questions</span></a></li>
-    <li data-view="analytics"><a href="#" title="Analytics"><i class='bx bxs-doughnut-chart bx-sm' aria-hidden="true"></i><span class="text">Analytics</span></a></li>
   </ul>
   <ul class="side-menu top student-menu" id="studentNav" style="display:none">
     <li><a href="#" id="studentLeaveBtn" class="logout" style="display:none" title="Leave class"><i class='bx bx-log-out bx-sm' aria-hidden="true"></i><span class="text">Leave class</span></a></li>
@@ -226,16 +225,6 @@ window.Splash = (function () {
       <div id="qsList"></div>
     </div>
 
-    <div class="view" id="analyticsView" data-view="analytics">
-      <div class="pagehead">
-        <div>
-          <h1>Analytics</h1>
-          <p>How each class is doing: who needs help, which questions get missed, and what students play.</p>
-        </div>
-      </div>
-      <div id="anBody"></div>
-    </div>
-
     <div class="view" id="devView" data-view="dev"><div id="devBody"></div></div>
 
     <div class="class-tabs" id="studentClassTabs" hidden></div>
@@ -275,7 +264,7 @@ window.Splash = (function () {
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <!-- bump ?v= on these (and app.js in data.js) after changing them, so browsers skip their old cached copy -->
 <script src="auth.js?v=5"></script>
-<script src="data.js?v=63"></script>
+<script src="data.js?v=64"></script>
 <!-- data.js loads app.js after sign-in -->
 </body>
 </html>
