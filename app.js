@@ -1004,7 +1004,7 @@ function showResults() {
       ${r.finished.length ? `<div class="st-row ok"><span>Assignment done</span><div><b>${esc(r.finished.join(', '))}</b></div></div>` : ''}
       ${wrong ? `<div class="st-row warn"><span>To review</span><div><b>${wrong} question${wrong === 1 ? '' : 's'}</b><small>They are waiting in Mistakes.</small></div></div>` : r.total ? `<div class="st-row ok"><span>Mistakes</span><div><b>None, great job</b></div></div>` : ''}
     </div>
-    <div class="foot"><button class="btn ghost" data-x>Back to class</button>${wrong ? '<button class="btn ghost" data-rv>Review mistakes</button>' : ''}<button class="btn" data-again>Play again</button></div>`);
+    <div class="foot res-foot"><button class="btn ghost" data-x>Back to class</button>${wrong ? '<button class="btn ghost" data-rv>Review mistakes</button>' : ''}<button class="btn" data-again>Play again</button></div>`);
   $('#modal [data-x]').onclick = () => { closeModal(); renderStudentClass(); };
   const rv = $('#modal [data-rv]'); if (rv) rv.onclick = () => { closeModal(); studentTab = 'mistakes'; renderStudentClass(); };
   $('#modal [data-again]').onclick = () => { closeModal(); openGame(r.game, qsets.find(x => x.id === r.quizId) || null); };

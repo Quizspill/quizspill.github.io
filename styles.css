@@ -463,7 +463,8 @@ main{padding:28px 24px;color:var(--dark)}
 #content nav .dd li small{display:block;color:var(--dark-grey);font-size:12px;margin-top:2px}
 #content nav .dd li.none{color:var(--dark-grey)}
 .codechip{display:flex;align-items:center;gap:8px;background:var(--light);color:var(--dark);border:1px solid var(--rule);border-radius:var(--r);padding:6px 10px;font-size:14px}
-.codechip small{color:var(--dark-grey);font-size:13px;font-weight:700}
+.codechip small{color:var(--dark-grey);font-size:13px;font-weight:700;white-space:nowrap}
+.studentsbtn{white-space:nowrap}
 .codechip b{font-size:17px;letter-spacing:.06em;color:#24272C;background:var(--hi);padding:0 4px}
 .codechip .bx{font-size:18px}
 .classpick{display:none;margin-bottom:14px}
@@ -529,6 +530,7 @@ main{padding:28px 24px;color:var(--dark)}
   #content nav{padding:0 16px}
   .classpick{display:block}
   .ctop{flex-wrap:wrap}
+  .ctop .tools{flex-wrap:wrap;gap:8px 10px}
   .ctop h1{font-size:26px}
   .bottombar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:1500;background:var(--light);border-top:1px solid var(--rule);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
   .bottombar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:none;color:var(--dark-grey);font-size:11px;font-weight:600;padding:4px 0}
@@ -772,6 +774,8 @@ body:not(.dev-on) .seesaw.rock .ss-plank{animation-name:ss-tip-left}
 .an-done{color:#26890c;font-weight:700}
 @media(max-width:700px){.an-strip{grid-template-columns:repeat(2,1fr)}.an-strip .tstat:nth-child(odd){border-left:none}.an-strip .tstat:nth-child(n+3){border-top:1px solid var(--rule)}}
 .rep.an-table{margin-bottom:16px}
+@media(max-width:700px){.an-strip .tstat:last-child:nth-child(odd){grid-column:1/-1}}
+@media(max-width:576px){.res-foot{flex-direction:column-reverse;align-items:stretch}.res-foot .btn{width:100%;margin:0}}
 
 /* Student class page: one-line header, Next up first, a thin strip of numbers */
 .student-class-hd{display:block}
