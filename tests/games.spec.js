@@ -1,7 +1,7 @@
 // The pixel-art look shared by the games (games/pixel.js). Each game is opened on its own page.
 const { test, expect } = require('@playwright/test');
 
-const PIXEL_GAMES = ['platformer', 'checkers', 'asteroids', 'kingspigs'];   // more join as they are converted
+const PIXEL_GAMES = ['platformer', 'checkers', 'asteroids', 'kingspigs', 'battleship', 'match3'];   // more join as they are converted
 
 async function openGame(page, id) {
   const errors = [];

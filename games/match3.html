@@ -5,38 +5,162 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Match 3</title>
 <style>
+  /* Gem vault look: everything is drawn at a small art size and scaled by a whole number (--s px per art pixel) */
   *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-  body{background:linear-gradient(160deg,#020617,#0f172a);color:#f1f5f9;font-family:"Outfit",system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:12px}
-  .hud{display:flex;gap:14px;font-weight:700;font-size:14px;margin-bottom:10px;flex-wrap:wrap;justify-content:center}.hud b{color:#38bdf8}
-  #box{position:relative;background:#0b0e14;border-radius:12px;box-shadow:inset 0 0 15px rgba(0,0,0,.8);overflow:hidden;touch-action:none}
-  .blk{position:absolute;border-radius:8px;cursor:pointer;transition:transform .25s cubic-bezier(.4,0,.2,1),opacity .2s;will-change:transform;box-shadow:0 4px 0 rgba(0,0,0,.35)}
-  .blk.sel{outline:4px solid #fff;outline-offset:-4px;z-index:5;animation:pulse .7s ease-in-out infinite}
-  @keyframes pulse{50%{outline-color:#f2cc60}}
-  .gone{transform:scale(0)!important;opacity:0;pointer-events:none}
-  .shake{animation:shake .2s}@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-  .fx{position:absolute;left:0;right:0;top:40%;text-align:center;font-weight:900;font-size:26px;pointer-events:none;text-shadow:0 2px 8px #000;animation:up .8s ease-out forwards;z-index:9}
-  @keyframes up{to{transform:translateY(-50px);opacity:0}}
-  .hint{margin-top:12px;font-size:13px;color:#94a3b8;text-align:center;max-width:320px;line-height:1.4}
-  .btn{padding:10px 18px;border:none;border-radius:8px;background:rgba(255,255,255,.22);color:inherit;font-family:inherit;font-weight:700;cursor:pointer}
+  :root{--s:4px;--ink:#140b06;--gold:#f2c24b;--gold2:#c98a1c;--gold3:#7a4a12;--velvet:#2a1f33;--text:#f3e6c8;
+    --edge:0 -3px 0 var(--ink),0 3px 0 var(--ink),-3px 0 0 var(--ink),3px 0 0 var(--ink)}
+  body{background:#c69a96 var(--wall,none) 0 0/calc(var(--s)*32) calc(var(--s)*16);color:var(--text);min-height:100vh;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:12px}
+  .side{display:contents}
+  body.wide{flex-direction:row;gap:24px}
+  body.wide .side{display:flex;flex-direction:column;align-items:center;gap:16px;width:220px}
+  h1{display:flex;align-items:center;gap:10px;font-size:18px;color:var(--gold);letter-spacing:2px;
+    text-shadow:2px 0 var(--ink),-2px 0 var(--ink),0 2px var(--ink),0 -2px var(--ink),2px 4px var(--ink)}
+  h1 img{width:24px;height:24px}
+  .hud{display:grid;grid-template-columns:auto auto;gap:8px 20px;font-size:10px;padding:12px 14px;background:var(--velvet);
+    box-shadow:inset 0 3px 0 #43354f,inset 0 -3px 0 #1a1220,var(--edge)}
+  body.wide .hud{grid-template-columns:auto;width:100%}
+  .hud b{color:var(--gold)}
+  .vault{order:2;padding:calc(var(--s)*2);background:var(--frame) 0 0/100% 100%}
+  #box{position:relative;overflow:hidden;touch-action:none;background:var(--tray) 0 0/100% 100%}
+  .blk{position:absolute;cursor:pointer;transition:transform .25s cubic-bezier(.4,0,.2,1),opacity .2s;will-change:transform;
+    background:center/100% 100% no-repeat;image-rendering:pixelated}
+  /* idle glint: a tiny star that blinks now and then, at a random time per gem */
+  .blk::after{content:"";position:absolute;left:calc(var(--s)*2);top:calc(var(--s)*2);width:calc(var(--s)*5);height:calc(var(--s)*5);
+    background:var(--twinkle) 0 0/100% 100%;opacity:0;animation:tw 5s steps(1) infinite;animation-delay:var(--d,0s);pointer-events:none}
+  @keyframes tw{0%{opacity:0}90%{opacity:1}94%{opacity:0}}
+  .blk.sel{outline:var(--s) solid #fff0a8;outline-offset:calc(var(--s)*-1);z-index:5;animation:pulse .7s steps(1) infinite}
+  @keyframes pulse{50%{outline-color:var(--gold2)}}
+  /* a match: the gem bursts through 3 sparkle frames, then is removed */
+  .gone{background-image:var(--spk)!important;background-size:300% 100%!important;animation:spk .25s steps(3,jump-none) forwards;pointer-events:none}
+  .gone::after{display:none}
+  @keyframes spk{from{background-position:0 0}to{background-position:100% 0}}
+  .shake{animation:shake .2s steps(4)}@keyframes shake{25%{transform:translateX(calc(var(--s)*-1))}75%{transform:translateX(var(--s))}}
+  .fx{position:absolute;left:0;right:0;top:40%;text-align:center;font-size:16px;color:#fff0a8;pointer-events:none;z-index:9;
+    text-shadow:2px 0 var(--ink),-2px 0 var(--ink),0 2px var(--ink),0 -2px var(--ink),2px 4px var(--ink);animation:up .8s steps(8) forwards}
+  @keyframes up{to{transform:translateY(-48px);opacity:0}}
+  .hint{order:3;font-size:8px;line-height:2;color:#3f3851;text-align:center;max-width:320px;padding:6px 10px;background:#e8cbc4;box-shadow:0 -3px 0 #b98a87,0 3px 0 #b98a87,-3px 0 0 #b98a87,3px 0 0 #b98a87}
+  body.wide .hint{max-width:220px}
+  @media (prefers-reduced-motion:reduce){.blk::after{animation:none}}
+  /* GameKit's end screen in the vault colours (this game is endless, so it only shows if GameKit ends a run) */
+  body.px .kit-end{background:rgba(20,11,6,.72);color:var(--text);padding:24px}
+  body.px .kit-end>div{background:var(--velvet);padding:32px 20px;max-width:340px;width:100%;
+    box-shadow:inset 0 4px 0 #43354f,inset 0 -4px 0 #1a1220,0 -4px 0 var(--gold2),0 4px 0 var(--gold2),-4px 0 0 var(--gold2),4px 0 0 var(--gold2),
+      0 -8px 0 var(--ink),0 8px 0 var(--ink),-8px 0 0 var(--ink),8px 0 0 var(--ink),4px 4px 0 var(--ink),-4px 4px 0 var(--ink),4px -4px 0 var(--ink),-4px -4px 0 var(--ink)}
+  body.px .kit-end h2{font-size:20px;color:var(--gold);margin-bottom:16px}
+  body.px .kit-end p{font-size:10px;color:var(--text);margin-bottom:24px}
+  body.px .kit-end .btn{--px-line:var(--ink);font-size:10px;padding:14px 22px;color:var(--ink);background:var(--gold);box-shadow:inset 0 -4px 0 var(--gold2),inset 0 4px 0 #fff0a8,var(--edge)}
 </style>
 </head>
-<body>
-<div class="hud">
-  <span>Score <b id="sc">0</b>/<b id="tg">∞</b></span>
-  <span>Best <b id="bs">0</b></span>
-  <span>Lv <b id="lv">1</b></span>
-  <span>Moves <b id="am">8</b></span>
+<body class="px">
+<div class="side">
+  <h1><img class="pxi" id="t1" alt="">Match 3<img class="pxi" id="t2" alt=""></h1>
+  <div class="hud">
+    <span>Score <b id="sc">0</b>/<b id="tg">∞</b></span>
+    <span>Best <b id="bs">0</b></span>
+    <span>Lv <b id="lv">1</b></span>
+    <span>Moves <b id="am">8</b></span>
+  </div>
+  <div class="hint">Swipe a tile (or tap it, then tap a neighbor) to swap. Match 3 or more in a row or column. A good swap uses a move. Endless mode.</div>
 </div>
-<div id="box"></div>
-<div class="hint">Swipe a tile (or tap it, then tap a neighbor) to swap. Match 3 or more in a row or column. A good swap uses a move. Endless mode.</div>
+<div class="vault"><div id="box"></div></div>
 
+<script src="pixel.js"></script>
 <script src="quiz-modal.js"></script>
+<script>
+/* ---- Gem vault art, drawn here in code (original pixel art, nothing from an asset pack) ----
+   One art pixel = S screen pixels. S is a whole number picked to fit the screen, so every art pixel is a crisp square. */
+var M3ART = (function () {
+  var wide = innerWidth > innerHeight;
+  // the board is 86 art px plus a 2 px frame each side = 90; leave room for the HUD beside it (sideways) or above/below it (upright)
+  var avail = wide ? Math.min(innerHeight - 24, innerWidth - 280) : Math.min(innerWidth - 24, innerHeight - 230);
+  var S = Math.max(3, Math.min(5, Math.floor(avail / 90)));
+  document.body.classList.toggle('wide', wide);
+
+  function rng(seed) { return function () { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }; }
+
+  // 4 gems: each a different colour AND shape (round ruby, diamond sapphire, octagon emerald, triangle topaz), lit from the top left
+  var GEMS = {
+    '#f85149': { pal: { o: '#2b0814', d: '#8e1b33', m: '#d6334b', f: '#b02340', l: '#ff7a80', w: '#ffe2dc' }, rows: [
+      '....oooo....', '..oowwlmoo..', '.owwllmmmmo.', '.owlllmmmdo.', 'owllllmfmmdo', 'olllmmfmmmdo',
+      'olmmmffmmddo', 'ommmmmmmmddo', '.ommmmmmddo.', '.odmmmmdddo.', '..ooddddoo..', '....oooo....'] },
+    '#58a6ff': { pal: { o: '#0b1033', d: '#1d3a8f', m: '#2f6fe0', f: '#2452b8', l: '#79b6ff', w: '#e2f3ff' }, rows: [
+      '.....oo.....', '....owlo....', '...owllmo...', '..owllmfmo..', '.owllmfmmmo.', 'owllmfmmmmdo',
+      'olmmfmmmmddo', '.ommfmmmddo.', '..ommmmddo..', '...ommddo...', '....oddo....', '.....oo.....'] },
+    '#3fb950': { pal: { o: '#06200f', d: '#147a3a', m: '#2fb355', f: '#1f9446', l: '#7ee08b', w: '#e4ffd9' }, rows: [
+      '..oooooooo..', '.owwlllllmo.', 'owlfffffffdo', 'owflllllmfdo', 'olflwllmmfdo', 'olfllmmmmfdo',
+      'olflmmmmmfdo', 'olfmmmmmmfdo', 'olmfffffffdo', 'olmmmmmmmddo', '.oddddddddo.', '..oooooooo..'] },
+    '#d29922': { pal: { o: '#2e1704', d: '#a35a0d', m: '#f0a024', f: '#c97a14', l: '#ffd765', w: '#fff6cf' }, rows: [
+      '.....oo.....', '....owmo....', '....olmo....', '...owlmmo...', '...olwmmo...', '..owlmfmdo..',
+      '..olmmfmdo..', '.owlmmfmmdo.', '.olmmmfmddo.', 'olmmmmfmmddo', 'oddddddddddo', '.oooooooooo.'] }
+  };
+  var gem = {}, spk = {};
+  Object.keys(GEMS).forEach(function (k) {
+    var G = GEMS[k];
+    gem[k] = PX.sprite(12, 12, function (g) { PX.map(g, G.rows, G.pal); });
+    // 3 burst frames side by side: the gem cracks into a star, the star opens, then scattered glints
+    spk[k] = PX.sprite(36, 12, function (g) {
+      var p = G.pal, px = function (x, y, c) { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
+      PX.map(g, G.rows.map(function (r) { return r.replace(/[mf]/g, 'l').replace(/d/g, 'm'); }), p);
+      g.fillStyle = p.w; g.fillRect(5, 2, 2, 8); g.fillRect(2, 5, 8, 2);
+      g.fillStyle = p.l; g.fillRect(13, 5, 10, 2); g.fillRect(17, 1, 2, 10);
+      g.fillStyle = p.w; g.fillRect(15, 5, 6, 2); g.fillRect(17, 3, 2, 6); g.fillRect(16, 4, 4, 4);
+      px(14, 2, p.l); px(21, 2, p.l); px(14, 9, p.l); px(21, 9, p.l);
+      [[25, 2], [33, 1], [27, 9], [34, 8], [30, 5], [24, 6], [31, 10]].forEach(function (q, i) { px(q[0], q[1], i % 2 ? p.l : p.w); });
+      px(29, 5, p.l); px(31, 5, p.l); px(30, 4, p.l); px(30, 6, p.l);
+    });
+  });
+  var twinkle = PX.sprite(5, 5, function (g) { PX.map(g, ['..l..', '..w..', 'lwwwl', '..w..', '..l..'], { w: '#ffffff', l: '#fff0a8' }); });
+
+  // velvet-lined wooden tray: a recessed slot for each of the 6x6 cells, brass studs where the slats cross
+  var tray = PX.sprite(86, 86, function (g) {
+    var r = rng(7), x, y, i, j;
+    g.fillStyle = '#3a2216'; g.fillRect(0, 0, 86, 86);
+    for (y = 0; y < 86; y++) for (x = 0; x < 86; x++) { var v = r(); if (v < .12) { g.fillStyle = v < .05 ? '#2b180f' : '#4b2d1b'; g.fillRect(x, y, 1, 1); } }
+    for (i = 0; i < 6; i++) for (j = 0; j < 6; j++) {
+      x = 2 + j * 14; y = 2 + i * 14;
+      g.fillStyle = '#21152c'; g.fillRect(x, y, 12, 12);
+      g.fillStyle = '#0f0918'; g.fillRect(x, y, 12, 1); g.fillRect(x, y, 1, 12);
+      g.fillStyle = '#2f2140'; g.fillRect(x + 1, y + 11, 11, 1); g.fillRect(x + 11, y + 1, 1, 11);
+      if ((i + j) % 2) { g.fillStyle = '#271a33'; g.fillRect(x + 3, y + 3, 1, 1); g.fillRect(x + 8, y + 7, 1, 1); }
+    }
+    for (i = 0; i < 7; i++) for (j = 0; j < 7; j++) {
+      g.fillStyle = '#c98a1c'; g.fillRect(j * 14, i * 14, 2, 2); g.fillStyle = '#f2c24b'; g.fillRect(j * 14, i * 14, 1, 1);
+    }
+  });
+  // the gold rim around the tray: a dark outline with stepped (missing) corners and a lit top-left edge
+  var frame = PX.sprite(90, 90, function (g) {
+    g.fillStyle = '#140b06'; g.fillRect(1, 0, 88, 90); g.fillRect(0, 1, 90, 88);
+    g.fillStyle = '#c98a1c'; g.fillRect(1, 1, 88, 88);
+    g.fillStyle = '#f2c24b'; g.fillRect(1, 1, 88, 1); g.fillRect(1, 1, 1, 88);
+    g.fillStyle = '#7a4a12'; g.fillRect(1, 88, 88, 1); g.fillRect(88, 1, 1, 88);
+    g.fillStyle = '#fff0a8'; for (var k = 0; k < 7; k++) { g.fillRect(3 + k * 14, 1, 1, 1); g.fillRect(1, 3 + k * 14, 1, 1); }
+  });
+  // castle wall behind everything: light dusty-pink bricks, half-offset every other row
+  var wall = PX.sprite(32, 16, function (g) {
+    var r = rng(3), x, y;
+    g.fillStyle = '#3f3851'; g.fillRect(0, 0, 32, 16);
+    [[0, 0, 15], [16, 0, 15], [-8, 8, 15], [8, 8, 15], [24, 8, 15]].forEach(function (b) {
+      g.fillStyle = '#c69a96'; g.fillRect(b[0], b[1], b[2], 7);
+      g.fillStyle = '#d9b2aa'; g.fillRect(b[0], b[1], b[2], 1);
+      g.fillStyle = '#b98a87'; g.fillRect(b[0], b[1] + 6, b[2], 1);
+    });
+    for (y = 0; y < 16; y++) for (x = 0; x < 32; x++) if (y % 8 && y % 8 < 6 && r() < .04) { g.fillStyle = '#b98a87'; g.fillRect(x, y, 1, 1); }
+  });
+
+  var rs = document.documentElement.style, u = function (s) { return 'url("' + s + '")'; };
+  rs.setProperty('--s', S + 'px'); rs.setProperty('--wall', u(wall)); rs.setProperty('--tray', u(tray));
+  rs.setProperty('--frame', u(frame)); rs.setProperty('--twinkle', u(twinkle));
+  document.getElementById('t1').src = gem['#f85149']; document.getElementById('t2').src = gem['#58a6ff'];
+  return { S: S, paint: function (el, k) { el.style.backgroundImage = u(gem[k]); el.style.setProperty('--spk', u(spk[k])); } };
+})();
+</script>
 <script>
 (function () {
   "use strict";
-  var R = 6, C = 6, G = 8, STEP = Infinity, START_AMMO = 8;
+  var R = 6, C = 6, G = 2 * M3ART.S, STEP = Infinity, START_AMMO = 8;
   var COLORS = ['#f85149', '#58a6ff', '#3fb950', '#d29922'];
-  var BS = Math.max(34, Math.min(50, Math.floor((Math.min(innerWidth, 440) - 40 - G * (C + 1)) / C)));
+  var BS = 12 * M3ART.S;   // one gem = 12 art px
   var $ = function (i) { return document.getElementById(i); };
   var box = $('box'), grid, els, score = 0, busy, sel, down;
   var level = 1, target = STEP, best = 0;
@@ -62,7 +186,8 @@
 
   function make(r, c, color, fall) {
     var el = document.createElement('div');
-    el.className = 'blk'; el.style.width = el.style.height = BS + 'px'; el.style.background = color;
+    el.className = 'blk'; el.style.width = el.style.height = BS + 'px'; M3ART.paint(el, color);
+    el.style.setProperty('--d', (Math.random() * 5).toFixed(2) + 's');
     grid[r][c] = color; els[r][c] = el; box.appendChild(el);
     if (fall) { place(el, -2, c); el.getBoundingClientRect(); }       // start above the board, then animate down
     place(el, r, c);
@@ -108,7 +233,7 @@
       cols.sort(function () { return Math.random() - .5; });
       for (var i = 0; i < cols.length; i++) grid[i / C | 0][i % C] = cols[i];
     } while (matches().length || !hasSwap());
-    for (r = 0; r < R; r++) for (c = 0; c < C; c++) { els[r][c].className = 'blk'; els[r][c].style.background = grid[r][c]; }
+    for (r = 0; r < R; r++) for (c = 0; c < C; c++) { els[r][c].className = 'blk'; M3ART.paint(els[r][c], grid[r][c]); }
     box.classList.add('shake'); setTimeout(function () { box.classList.remove('shake'); }, 200); await delay(250);
   }
   function clearSel() { if (sel && els[sel.r][sel.c]) els[sel.r][sel.c].classList.remove('sel'); sel = null; }
