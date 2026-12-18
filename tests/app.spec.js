@@ -108,9 +108,17 @@ test('Platformer replaced Tetris in the games list; old Tetris results keep thei
   expect(errors).toEqual([]);
 });
 
+test('Kings and Pigs is in the games list and opens its own page', async ({ page }) => {
+  const errors = await openApp(page);
+  expect(await page.evaluate(() => GAMES.find(g => g.id === 'kingspigs').name)).toBe('Kings and Pigs');
+  await page.evaluate(() => openGame('kingspigs', qsets.find(x => x.id === 'qs_preset')));
+  await expect(page.locator('#battleFrame')).toHaveAttribute('src', /games\/kingspigs\.html\?v=\d+/);
+  expect(errors).toEqual([]);
+});
+
 test('Block Blast, Bubble Shooter and Hangman are gone; old results keep their names', async ({ page }) => {
   const errors = await openApp(page);
-  expect(await page.evaluate(() => GAMES.map(g => g.id))).toEqual(['battleship', 'asteroids', 'platformer', 'match3', 'checkers', 'towerdefense']);
+  expect(await page.evaluate(() => GAMES.map(g => g.id))).toEqual(['battleship', 'asteroids', 'platformer', 'match3', 'checkers', 'towerdefense', 'kingspigs']);
   expect(await page.evaluate(() => ['blockblast', 'bubble', 'hangman'].map(gameName))).toEqual(['Block Blast', 'Bubble Shooter', 'Hangman']);
   await page.evaluate(() => openGame('hangman', qsets.find(x => x.id === 'qs_preset')));    // an old link opens the first game
   await expect(page.locator('#battleFrame')).toHaveAttribute('src', /games\/battleship\.html/);
