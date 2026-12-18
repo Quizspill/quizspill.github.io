@@ -206,7 +206,7 @@
     });
   }
   $('playBtn').onclick = function () { startLevel(menuLv); };
-  $('toLevels').onclick = function () { if (!qOpen && !K.over) { menuLv = lvN; showMenu(); } };
+  $('toLevels').onclick = function () { if (!qOpen && !K.over && !(world && world.p.dead)) { menuLv = lvN; showMenu(); } };   // not mid-death: that would skip the out-of-hearts question and carry 0 hearts on
 
   // ---------- level finished ----------
   function finished() {
@@ -234,7 +234,7 @@
 
   // ---------- skip: 3 questions, all must be right ----------
   function skipLevel() {
-    if (!playing || qOpen || K.over || !world || world.done) return;
+    if (!playing || qOpen || K.over || !world || world.done || world.p.dead) return;
     playing = false; skipRight = 0; keys.l = keys.r = keys.j = false; nextSkipQ();
   }
   function nextSkipQ() {

@@ -1327,7 +1327,8 @@ function later(fn, ms) {
   const run = runId
   timers.push(setTimeout(() => { if (run === runId) fn() }, ms))
 }
-function resetTimers() { runId++; timers.forEach(clearTimeout); timers = [] }
+// also drop shells still in flight, so a shot from the old game cannot land in the next one
+function resetTimers() { runId++; timers.forEach(clearTimeout); timers = []; ownView.shells = []; enemyView.shells = [] }
 function set(patch) { Object.assign(G, patch); render() }
 function aim(patch) { Object.assign(G, patch) }
 
@@ -1616,7 +1617,7 @@ function openQuiz() {
 /* ---- combat flow ---- */
 function backToPlayer() {
   set({ turn: 'player', busy: false, view: 'enemy', hud: 'Your turn \u2014 aim at enemy waters, release to fire' })
-  if (G.ammo <= 0) later(openQuiz, 600)
+  if (G.ammo <= 0) openQuiz()   // right away: a delayed popup can open under a finger that is tapping to fire and answer it unseen
 }
 function resolveAiShot(cell) {
   const out = applyShot(G.player, cell.r, cell.c)

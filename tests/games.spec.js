@@ -78,6 +78,18 @@ test('platformer: losing every heart asks a question; a right answer refills hea
   expect(errors).toEqual([]);
 });
 
+test('platformer: Levels and Skip wait while the player is dying, so 0 hearts never carries into a level', async ({ page }) => {
+  const errors = await openGame(page, 'platformer');
+  await page.click('#playBtn');
+  await page.waitForTimeout(400);
+  await page.evaluate(() => { const w = __plat.world(); w.p.y = w.H * 16 + 40; });   // fall off the level
+  await page.waitForFunction(() => __plat.world().p.dead);
+  await page.click('#toLevels'); await page.click('#skipBtn');
+  await expect(page.locator('#menu')).toBeHidden();
+  await expect(page.locator('.quiz-box')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('platformer: finishing a level asks a question that unlocks the next one, and it is remembered', async ({ page }) => {
   const errors = await openGame(page, 'platformer');
   await expect(page.locator('#lvGrid button[data-lv="2"]')).toHaveClass(/lock/);
@@ -262,6 +274,17 @@ test('asteroids: every 5th stage is a Mothership boss with a health bar, and bea
   expect(errors).toEqual([]);
 });
 
+test('asteroids: New Game right after a stage clear starts at stage 1 (the old clear does not carry over)', async ({ page }) => {
+  const errors = await openGame(page, 'asteroids');
+  await page.evaluate(() => { window.__galaxy.toStage(5); window.__galaxy.hitBoss(1000); });
+  for (let i = 0; i < 5 && await page.locator('.lvl-card').count(); i++) await page.locator('.lvl-card').first().click();
+  await page.waitForTimeout(200);
+  await page.click('#newGameBtn');
+  await page.waitForTimeout(2000);
+  expect(await page.evaluate(() => window.__galaxy.stage())).toBe(1);
+  expect(errors).toEqual([]);
+});
+
 // ---- Tower Defence (3D, castles vs UFOs) ----
 async function openTD(page, map = 'grass') {
   test.slow();                    // 3D drawn in software on the CI machine is slow: give these tests 3x the time
@@ -344,10 +367,11 @@ test('tower defence: losing every heart ends the game and reports the score to t
   const errors = await openTD(page, 'snow');
   await td(page, () => { window.__sent = []; window.parent.postMessage = m => window.__sent.push(m); });
   await page.locator('#startBtn').click();
-  await td(page, () => { for (let i = 0; i < 7; i++) window.__td.spawn('tank', window.__td.pathLen() - 0.2); window.__td.step(1); });
+  await td(page, () => { for (let i = 0; i < 8; i++) window.__td.spawn('tank', window.__td.pathLen() - 0.2); window.__td.step(1); });   // the last two arrive together
   await expect(page.locator('#overScreen')).toBeVisible();
   await expect(page.locator('#overText')).toContainText('wave 1 of the Snow map');
   expect((await td(page, () => window.__sent))[0]).toMatchObject({ type: 'gameEnd', game: 'towerdefense', won: false });
+  expect((await td(page, () => window.__sent)).length).toBe(1);                       // reported once
   await page.locator('#againBtn').click();
   expect(await td(page, () => window.__td.info())).toMatchObject({ map: 'snow', wave: 1, hearts: 20, phase: 'build' });
   expect(errors).toEqual([]);
@@ -414,6 +438,10 @@ test('tower defence: an abductor beams a tower away unless it is shot down in ti
   await td(page, () => { window.__td.sell(9, 2); window.__td.build('catapult', 9, 2); window.__td.spawn('abductor', 10); });
   await td(page, () => window.__td.step(12));
   expect(await td(page, () => window.__td.towers().length)).toBe(0);                   // not stopped: beamed away
+  // the tower is sold mid-beam and a new one built on the same tile: the beam stops, the new tower stays
+  expect(await td(page, () => { window.__td.killAll(); window.__td.build('ballista', 9, 2); window.__td.spawn('abductor', 10); for (let i = 0; i < 80; i++) { window.__td.step(0.1); const u = window.__td.ufos()[0]; if (!u || u.state === 'beam') return u && u.state; } })).toBe('beam');
+  await td(page, () => { window.__td.sell(9, 2); window.__td.build('crystal', 9, 2); window.__td.step(5); });
+  expect(await td(page, () => window.__td.towers().map(t => t.type))).toEqual(['crystal']);
   expect(errors).toEqual([]);
 });
 
