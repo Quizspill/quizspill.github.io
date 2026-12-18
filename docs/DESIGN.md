@@ -1,5 +1,7 @@
 # QuizSpill design notes (main app, not the games)
 
+**Current look (Dec 18):** the owner asked for the look from before the Dec 8 redesign back, with today's layout and features kept. `styles.css` is the old style again: Poppins and Lato, `--light` #F9F9F9 on `--grey` #eee, the brand blue #2F65C8, rounded cards with soft shadows, boxed tabs, pill badges, the curved active sidebar item and the blue-to-green Play buttons. Newer parts (class tabs, Analytics tab, Next up card, results card, Quiz Maker review, the one-sheet sign-in) are styled to match. The redesign notes below are kept for history only.
+
 Direction: **a classroom, not a startup dashboard.** The app should feel like paper, rulers, a whiteboard marker and a highlighter on a teacher's desk. It was redesigned with the avoid-ai-design skill to drop the template look (soft shadows on every card, gradients, pill buttons, uppercase labels, curved active tabs, colored side stripes).
 
 ## Tokens (styles.css `:root`)

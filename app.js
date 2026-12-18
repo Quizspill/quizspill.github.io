@@ -7,8 +7,8 @@ window.addEventListener('error', function (e) {
   if (!e.filename || /ResizeObserver|^Script error/.test(e.message || '')) return;   // harmless / outside scripts
   if (document.getElementById('__errbar')) return;
   var el = document.createElement('div'); el.id = '__errbar';
-  el.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:999999;background:#fff;color:#24272C;border:1px solid #C8392F;box-shadow:0 6px 24px rgba(0,0,0,.18);border-radius:4px;padding:10px 12px 10px 14px;font:15px "Atkinson Hyperlegible",system-ui,sans-serif;display:flex;gap:10px;align-items:center;max-width:92vw';
-  el.innerHTML = '<span>Part of QuizSpill stopped working. Reload the page to fix it.</span><button style="border:none;background:#2F65C8;color:#fff;border-radius:4px;padding:6px 12px;font:inherit;font-weight:600;cursor:pointer">Reload</button><button aria-label="Close" style="border:none;background:none;font-size:20px;cursor:pointer;color:#999">&times;</button>';
+  el.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:999999;background:#fff;color:#342E37;border-left:4px solid #DB504A;box-shadow:0 6px 24px rgba(0,0,0,.18);border-radius:10px;padding:10px 12px 10px 14px;font:14px Poppins,sans-serif;display:flex;gap:10px;align-items:center;max-width:92vw';
+  el.innerHTML = '<span>Part of QuizSpill stopped working. Reload the page to fix it.</span><button style="border:none;background:#2F65C8;color:#fff;border-radius:6px;padding:6px 12px;font:inherit;font-weight:600;cursor:pointer">Reload</button><button aria-label="Close" style="border:none;background:none;font-size:20px;cursor:pointer;color:#999">&times;</button>';
   el.children[1].onclick = function () { location.reload(); };
   el.children[2].onclick = function () { el.remove(); };
   document.body.appendChild(el);
@@ -931,7 +931,7 @@ function leaveStudentClass() {
   if (!c) { joinedIds = joinedIds.filter(id => id !== studentSession.classId); saveJoined(); studentSession = null; saveStudentSession(); route(); return; }
   openModal(`<h3>Leave ${esc(c.name)}?</h3>
     <p class="sub" style="margin-bottom:16px">You'll need the class code your teacher gave you to rejoin.</p>
-    <div style="padding:12px 14px;background:#fff6d6;border-radius:4px;border:1px solid #e3c25a;font-size:13px;color:#5a4100;margin-bottom:16px">
+    <div style="padding:12px 14px;background:#fff6d6;border-radius:8px;border-left:3px solid #d89e00;font-size:13px;color:#5a4100;margin-bottom:16px">
       <b>Before you leave,</b> make sure your teacher knows. Leaving by mistake means asking them for the code again.
     </div>
     <div class="foot"><button class="btn ghost" data-x>Cancel</button><button class="btn danger" data-confirm>Yes, continue</button></div>`);
@@ -939,7 +939,7 @@ function leaveStudentClass() {
   $('#modal [data-confirm]').onclick = () => {
     openModal(`<h3>Are you absolutely sure?</h3>
       <p class="sub" style="margin-bottom:16px">Ask your teacher to confirm. Only click leave if they know you're leaving this class.</p>
-      <div style="padding:12px 14px;background:#fde8e6;border-radius:4px;border:1px solid #8a2721;font-size:13px;color:#5a1a16;margin-bottom:16px">
+      <div style="padding:12px 14px;background:#fde8e6;border-radius:8px;border-left:3px solid #8a2721;font-size:13px;color:#5a1a16;margin-bottom:16px">
         Your scores and progress will stay with the class for your teacher, but you won't see the class until you rejoin.
       </div>
       <div class="foot"><button class="btn ghost" data-x>Cancel</button><button class="btn danger" data-final>I'm sure, leave class</button></div>`);
