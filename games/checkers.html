@@ -1,105 +1,237 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Checkers vs Robot</title>
 <style>
-:root{--bg1:#dfe9f2;--bg2:#f6f9fc;--g1:#b9d6ee;--tx:#16222e;--pn:rgba(255,255,255,.7);--bd:#b4c5d4;--s:min(calc((100vw - 44px)/8),calc((100vh - 250px)/8),78px);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg1:#0b121a;--bg2:#17232f;--g1:#1d4258;--tx:#e8f1f8;--pn:rgba(20,32,44,.7);--bd:#2c4254}}
-:root[data-theme=dark]{--bg1:#0b121a;--bg2:#17232f;--g1:#1d4258;--tx:#e8f1f8;--pn:rgba(20,32,44,.7);--bd:#2c4254}
+/* Checkers in a sunny castle-workshop, in the same soft palette as Kings and Pigs. Every picture here (wall, board, pieces, crown, robot, sparks) is drawn in code below,
+   on a 12-pixel grid per square, and scaled up by a whole number so each art pixel stays a crisp square.
+   --s (one square on screen) and --k (screen pixels per art pixel) are set by fit() in the game script. */
+:root{--s:36px;--k:3;--ink:#3f3851;--cream:#ffeab7;--peach:#fbca97;
+  --edge:0 -4px 0 var(--ink),0 4px 0 var(--ink),-4px 0 0 var(--ink),4px 0 0 var(--ink);
+  --frame:0 -4px 0 #f3b27a,0 4px 0 #f3b27a,-4px 0 0 #f3b27a,4px 0 0 #f3b27a,
+    0 -8px 0 var(--ink),0 8px 0 var(--ink),-8px 0 0 var(--ink),8px 0 0 var(--ink),
+    -4px -4px 0 var(--ink),4px -4px 0 var(--ink),-4px 4px 0 var(--ink),4px 4px 0 var(--ink)}
 *{box-sizing:border-box}html,body{margin:0}
-body{min-height:100vh;background:radial-gradient(900px 500px at 50% 0,var(--g1),transparent),linear-gradient(var(--bg2),var(--bg1));background-color:var(--bg1);color:var(--tx);font:15px system-ui,-apple-system,Segoe UI,sans-serif;overflow-x:hidden}
-main{display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px 8px 24px}
-header{display:flex;align-items:center;justify-content:space-between;gap:10px;width:calc(var(--s)*8 + 30px)}
-h1{margin:0;font-size:clamp(16px,4.4vw,26px);letter-spacing:.14em;text-transform:uppercase;text-align:center;line-height:1.1}h1 span{display:block;font-size:.5em;opacity:.6;letter-spacing:.3em}
-.pl{display:flex;align-items:center;gap:8px;background:var(--pn);border:1px solid var(--bd);border-radius:14px;padding:6px 10px}.pl small{display:block;opacity:.7}.pl.r{flex-direction:row-reverse;text-align:right}
-.av{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 28%,#ffb09f,#e8473a 52%,#a3231b);box-shadow:0 3px 0 #7a1712;flex:none}
-#status{min-height:30px;padding:5px 16px;border-radius:99px;background:var(--pn);border:1px solid var(--bd);font-weight:600}
-.frame{padding:calc(var(--s)*.22);border-radius:22px;background:linear-gradient(145deg,#8a5a3a,#4d2f1d);box-shadow:0 20px 40px rgba(0,0,0,.4),inset 0 2px 0 rgba(255,255,255,.22)}
-#board{position:relative;width:calc(var(--s)*8);height:calc(var(--s)*8);background:repeating-conic-gradient(#6b4631 0 25%,#ecd7ab 0 50%) 0 0/calc(var(--s)*2) calc(var(--s)*2);box-shadow:0 0 0 3px #2c1a10,inset 0 0 18px rgba(0,0,0,.35);cursor:pointer}
-.pc{position:absolute;left:0;top:0;width:var(--s);height:var(--s);font-size:var(--s);z-index:2;transition:transform .38s cubic-bezier(.3,.8,.3,1),opacity .3s,scale .2s}
-.pc::before{content:"";position:absolute;inset:10%;border-radius:50%;background:radial-gradient(circle at 35% 28%,var(--hi),var(--md) 52%,var(--lo));box-shadow:0 .07em 0 var(--ed),0 .14em .14em rgba(0,0,0,.45),inset 0 0 0 .05em rgba(255,255,255,.16),inset 0 -.1em .2em rgba(0,0,0,.25)}
-.pc::after{content:"";position:absolute;inset:25%;border-radius:50%;border:.04em solid rgba(255,255,255,.4);box-shadow:inset 0 .02em .04em rgba(0,0,0,.3)}
-.h{--hi:#ffb09f;--md:#e8473a;--lo:#a3231b;--ed:#7a1712}.a{--hi:#c8f8ff;--md:#2fb3d6;--lo:#136c8f;--ed:#0b4561}
-.pc i{position:absolute;left:33%;top:37%;width:34%;height:27%;background:linear-gradient(#ffe27a,#f0a81e);clip-path:polygon(0 100%,0 25%,25% 58%,50% 0,75% 58%,100% 25%,100% 100%);opacity:0;scale:.4;transition:.3s;z-index:1}.k i{opacity:1;scale:1}
-.sel::before{box-shadow:0 0 0 .05em #ffe066,0 0 .3em .06em #ffe066,0 .07em 0 var(--ed)}
-.mv::before{animation:pu 1.6s infinite}@keyframes pu{50%{filter:brightness(1.3)}}
-.gone{opacity:0;scale:.3}
-#hl{position:absolute;inset:0}.tg{position:absolute;left:0;top:0;width:var(--s);height:var(--s);display:grid;place-items:center;pointer-events:none}
-.tg::after{content:"";width:34%;height:34%;border-radius:50%;background:rgba(255,224,102,.9);box-shadow:0 0 .6em #ffe066;animation:p2 .9s infinite alternate}@keyframes p2{to{scale:1.35}}
-.think .ey{animation:bl .45s infinite alternate}@keyframes bl{to{transform:scaleY(.2)}}
-.ctl{display:flex;gap:10px}select,.ctl button,#ov button{font:inherit;color:var(--tx);background:var(--pn);border:1px solid var(--bd);border-radius:10px;padding:8px 14px;cursor:pointer}.ctl button:hover{filter:brightness(1.1)}
-#ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(5,10,16,.55);z-index:99}#ov[hidden]{display:none}
-#ov div{background:var(--bg2);border:1px solid var(--bd);border-radius:18px;padding:24px 34px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.5)}#ov h2{margin:0 0 14px}
-body{background:#f3e9d2!important;color:#2a2118!important}
-h1{color:#2a2118}.pl,#status,select,.ctl button,#ov button{background:#fff8e6!important;color:#2a2118!important;border:3px solid #2a2118!important;box-shadow:3px 3px 0 #2a2118}
-.av{background:#ef5b4c;border:3px solid #2a2118;box-shadow:none}
-.frame{background:#b5683c;border:4px solid #2a2118;box-shadow:7px 7px 0 #2a2118}
-#board{background:repeating-conic-gradient(#c8794a 0 25%,#f6e3b4 0 50%) 0 0/calc(var(--s)*2) calc(var(--s)*2);box-shadow:none;outline:4px solid #2a2118}
-.h{--md:#ef5b4c;--hi:#ffb4a8}.a{--md:#3cc0d6;--hi:#b3f1fa}
-.pc::before{background:var(--md);border:.04em solid #2a2118;box-shadow:0 .06em 0 #2a2118}
-.pc::after{border:.035em solid var(--hi);box-shadow:none}
-.pc i{background:#ffd23f}
-.mv::before{animation:none;box-shadow:0 0 0 .035em #ffd23f,0 .06em 0 #2a2118}
-.sel::before{box-shadow:0 0 0 .06em #ffd23f,0 .06em 0 #2a2118}
-.tg::after{background:#ffd23f;border:3px solid #2a2118;box-shadow:none;animation:none}
-#ov div{background:#fff8e6;color:#2a2118;border:4px solid #2a2118;box-shadow:6px 6px 0 #2a2118}
-#hud{font-weight:700;font-size:15px}#hud b{color:#ef5b4c}
-/* ===== retro look (games/pixel.js): flat colors, chunky pixels, 8-bit font, no shading or shadows ===== */
-body{font-size:10px}
-h1{font-size:clamp(10px,3vw,18px);letter-spacing:.06em}h1 span{font-size:.5em;letter-spacing:.1em;margin-top:6px}
-.pl,#status,select,.ctl button,#ov div,#ov button{border-radius:0!important;box-shadow:none!important}
-.pl{gap:6px!important;padding:6px 8px!important}.pl small{margin-top:4px;font-size:8px;white-space:nowrap}.av{width:26px!important;height:26px!important}#rob{width:32px;height:32px}
-#status{font-size:10px;padding:8px 12px}
-#hud{font-size:10px!important}
-select,.ctl button{font-size:10px!important;padding:10px 12px!important}
-#board{background:repeating-conic-gradient(#c8794a 0 25%,#f6e3b4 0 50%) 0 0/calc(var(--s)*2) calc(var(--s)*2)}   /* flat squares, sharp on every browser */
-@media(max-width:600px){main{padding-top:58px}}   /* room for the app's close button */
-.frame{border-radius:0;background:#b5683c;box-shadow:none}
-.pc::before{background:var(--img) center/100% 100% no-repeat;border:none;border-radius:0;box-shadow:none;image-rendering:pixelated}
-.pc::after{display:none}
+body{min-height:100vh;background:#c69a96;color:var(--cream);font-size:8px;overflow-x:hidden;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+#wallbox{position:fixed;inset:0;overflow:hidden;z-index:-1}   /* clipped, so the wall can never widen the page */
+main{display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 16px 16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;width:calc(var(--s)*9)}
+h1{margin:0;font-size:16px;color:#ffd45a;text-align:center;line-height:1.5;
+  text-shadow:-2px 0 var(--ink),2px 0 var(--ink),0 -2px var(--ink),0 2px var(--ink),-2px -2px var(--ink),2px -2px var(--ink),-2px 2px var(--ink),2px 2px var(--ink),0 4px var(--ink)}
+h1 span{display:block;font-size:8px;color:var(--peach);margin-top:4px}
+/* peach ribbon plaques with a stepped two-colour rim; cream text with an ink outline */
+.pl,#status,#hud{background:#e8925a;text-shadow:-2px 0 var(--ink),2px 0 var(--ink),0 -2px var(--ink),0 2px var(--ink);box-shadow:var(--frame);margin:8px}
+.pl{display:flex;align-items:center;gap:8px;padding:6px 8px;line-height:1.6}.pl.r{flex-direction:row-reverse;text-align:right}
+.pl small{display:block;font-size:8px;color:#ffd7a8;white-space:nowrap}
+.av{width:36px;height:36px;flex:none;background:var(--px-red) 0 0/100% 100% no-repeat;image-rendering:pixelated}
+#rob{width:48px;height:48px;flex:none;margin:-8px 0}
+#status{min-height:16px;padding:8px 16px;margin-top:0;font-size:8px;background:#cd7363;box-shadow:inset 0 -4px 0 #ae444e,0 -4px 0 #ffd7a8,0 4px 0 #ffd7a8,-4px 0 0 #ffd7a8,4px 0 0 #ffd7a8,0 -8px 0 var(--ink),0 8px 0 var(--ink),-8px 0 0 var(--ink),8px 0 0 var(--ink),-4px -4px 0 var(--ink),4px -4px 0 var(--ink),-4px 4px 0 var(--ink),4px 4px 0 var(--ink)}
+#hud{padding:8px 12px;margin-top:0;background:transparent;box-shadow:none}#hud b{color:#ffd45a}
+/* the board: cream and terracotta squares in a peach wood frame, drawn on #bd */
+.frame{position:relative;padding:calc(var(--s)/2);box-shadow:0 calc(var(--k)*2px) 0 #b98a87}
+#bd{position:absolute;left:0;top:0;width:100%;height:100%}
+#board{position:relative;width:calc(var(--s)*8);height:calc(var(--s)*8);cursor:pointer}
+/* pieces: 12x12 sprites; the moving piece slides, a captured one bursts into sparks */
+.pc{position:absolute;left:0;top:0;width:var(--s);height:var(--s);z-index:2;transition:transform .38s cubic-bezier(.3,.8,.3,1)}
+.pc::before,.pc::after,.tg::after{content:"";position:absolute;inset:0;background:var(--img) 0 0/100% 100% no-repeat;image-rendering:pixelated}
 .h{--img:var(--px-red)}.a{--img:var(--px-blue)}
-.pc i{background:var(--px-crown) center/100% 100% no-repeat;clip-path:none;image-rendering:pixelated;left:30%;top:33%;width:40%;height:29%}
-.mv::before{box-shadow:none}
-.sel::before{box-shadow:none;outline:3px solid #ffd23f;outline-offset:2px}
-.tg::after{background:var(--px-dot) center/100% 100% no-repeat;border:none;border-radius:0;image-rendering:pixelated}
-.av{background:var(--px-red) center/100% 100% no-repeat;border:none;border-radius:0;image-rendering:pixelated}
+.pc i{position:absolute;left:calc(var(--s)/6);top:calc(var(--s)/12);width:calc(var(--s)*2/3);height:calc(var(--s)/2);
+  background:var(--px-crown) 0 0/100% 100% no-repeat;image-rendering:pixelated;z-index:1;display:none}
+.k i{display:block;animation:crown .45s steps(3,jump-none)}
+@keyframes crown{from{translate:0 calc(var(--s)/-3)}}
+.sel::before,.sel i{translate:0 calc(var(--s)/-12)}
+.sel::after{background-image:var(--px-sel)}
+.pc:not(.sel)::after{display:none}
+.mv:not(.sel)::before,.mv:not(.sel) i{animation:bob 1s steps(1) infinite}
+@keyframes bob{50%{translate:0 calc(var(--s)/-12)}}
+.gone{z-index:3}.gone i{display:none}
+.gone::before{background:var(--px-poof) 0 0/400% 100% no-repeat;animation:poof .35s steps(4,jump-none) forwards}
+@keyframes poof{to{background-position:100% 0}}
+#hl{position:absolute;inset:0}.tg{position:absolute;left:0;top:0;width:var(--s);height:var(--s);pointer-events:none;z-index:1}
+.tg::after{background:var(--px-dot) 0 0/200% 100% no-repeat;animation:tg .8s steps(1) infinite}
+@keyframes tg{50%{background-position:100% 0}}
+@media(prefers-reduced-motion:reduce){.mv::before,.mv i,.tg::after{animation:none!important}}
 .rob .ey{transform-box:fill-box;transform-origin:center}
-</style></head><body class="px"><main>
+.think .ey{animation:bl .45s steps(1) infinite}@keyframes bl{50%{transform:scaleY(.34)}}
+/* copper buttons, like the brick buttons in Kings and Pigs */
+.ctl{display:flex;gap:16px;padding:4px}
+select,.ctl button,#ov button{font:inherit;font-size:8px;line-height:1;color:var(--cream);background:#cd7363;border:0;border-radius:0;padding:12px 14px;cursor:pointer;
+  box-shadow:inset 0 -4px 0 #ae444e,inset 0 4px 0 #e27f6d,var(--edge);-webkit-appearance:none;appearance:none}
+select{padding-right:28px;background:#cd7363 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 3' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffeab7' d='M0 0h5v1H0zM1 1h3v1H1zM2 2h1v1H2z'/%3E%3C/svg%3E") right 10px center/10px 6px no-repeat}
+select option{background:#cd7363;color:var(--cream)}
+select:active,.ctl button:active,#ov button:active{background-color:#ae444e;box-shadow:inset 0 4px 0 #6e5967,var(--edge)}
+select:focus,.ctl button:focus{outline:none}select:focus-visible,.ctl button:focus-visible{outline:4px solid var(--cream);outline-offset:4px}
+#ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(63,56,81,.5);z-index:99}#ov[hidden]{display:none}
+#ov>div{background:#e8925a;box-shadow:var(--frame);padding:24px 32px;text-align:center}#ov h2{margin:0 0 16px;font-size:16px;font-weight:400;color:var(--cream)}
+/* GameKit's end screen gets the same plaque */
+body.px .kit-end{background:rgba(63,56,81,.5);color:var(--cream);padding:24px}
+body.px .kit-end>div{background:#e8925a;box-shadow:var(--frame);max-width:360px;width:100%;padding:32px 16px;text-align:center}
+body.px .kit-end h2{font-size:24px;color:var(--cream);margin-bottom:16px;text-shadow:-4px 0 var(--ink),4px 0 var(--ink),0 -4px var(--ink),0 4px var(--ink)}
+body.px .kit-end p{font-size:16px;color:var(--cream);text-shadow:-2px 0 var(--ink),2px 0 var(--ink),0 -2px var(--ink),0 2px var(--ink);margin-bottom:24px}
+body.px .kit-end .btn{font-size:16px;padding:16px 32px;color:var(--cream);background:#cd7363;box-shadow:inset 0 -4px 0 #ae444e,inset 0 4px 0 #e27f6d,var(--edge)}
+body.px .kit-end .btn:active{transform:none;background:#ae444e;box-shadow:inset 0 4px 0 #6e5967,var(--edge)}
+/* upright phone: title on top, the two plaques side by side under it */
+@media(max-width:600px){main{padding-top:64px}   /* room for the app's close button */
+  header{width:100%;flex-wrap:wrap;justify-content:center;column-gap:8px;row-gap:4px}h1{order:-1;width:100%}.av{width:24px;height:24px}#rob{width:36px;height:36px;margin:-4px 0}}
+@media(max-width:600px) and (max-height:700px){h1 span{display:none}main{gap:8px}}
+/* phone held sideways: the plaques move beside the board */
+@media(orientation:landscape) and (max-height:520px){
+  main{display:grid;grid-template-columns:auto 248px;grid-template-areas:"f h" "f s" "f u" "f c";align-content:center;justify-content:center;
+    column-gap:32px;row-gap:12px;min-height:100vh;padding:12px 16px}
+  .frame{grid-area:f;align-self:center}header{grid-area:h;width:auto;flex-wrap:wrap;justify-content:space-between}
+  header h1{order:-1;width:100%}#status{grid-area:s;justify-self:center}#hud{grid-area:u;justify-self:center}.ctl{grid-area:c;justify-self:center}
+}
+</style></head><body class="px"><div id="wallbox"><canvas id="wall"></canvas></div><main>
 <header><div class="pl"><span class="av"></span><div><b>You</b><small id="nh">12 pieces</small></div></div>
 <h1>Checkers<span>human vs robot</span></h1>
-<div class="pl r"><svg class="rob" id="rob" viewBox="0 0 64 64" width="42" height="42"><path d="M32 4v10" stroke="#8aa0b3" stroke-width="3"/><circle cx="32" cy="5" r="4" fill="#3ee6ff"/><rect x="8" y="14" width="48" height="40" rx="12" fill="#cfd9e3" stroke="#33414f" stroke-width="3"/><rect x="14" y="24" width="36" height="18" rx="9" fill="#17212b"/><circle class="ey" cx="25" cy="33" r="4.5" fill="#3ee6ff"/><circle class="ey" cx="39" cy="33" r="4.5" fill="#3ee6ff"/><rect x="22" y="46" width="20" height="3" rx="1.5" fill="#33414f"/></svg><div><b>RX-9</b><small id="na">12 pieces</small></div></div></header>
+<div class="pl r"><svg class="rob" id="rob" viewBox="0 0 24 24"></svg><div><b>RX-9</b><small id="na">12 pieces</small></div></div></header>
 <div id="status">Your move</div>
 <div id="hud">Question in <b id="am">3</b> moves</div>
-<div class="frame"><div id="board"><div id="hl"></div><div id="pieces"></div></div></div>
+<div class="frame"><canvas id="bd" width="108" height="108"></canvas><div id="board"><div id="hl"></div><div id="pieces"></div></div></div>
 <div class="ctl"><select id="lv"><option value="2">Easy</option><option value="4" selected>Medium</option><option value="6">Hard</option></select><button id="nw">New game</button></div>
 </main>
 <div id="ov" hidden><div><h2 id="ovt"></h2><button id="ob">Play again</button></div></div>
 <script src="quiz-modal.js?v=3"></script>
 <script src="pixel.js?v=3"></script>
 <script>
-/* Retro pixel art for the pieces, board, crown and robot, drawn once at start and handed to the CSS */
-(function(){
-  const INK='#2a2118', root=document.documentElement.style, url=u=>'url('+u+')';
-  const piece=c=>PX.sprite(12,12,g=>PX.disc(g,6,6,6,c,{outline:INK,noShine:true}));   // one flat color
-  root.setProperty('--px-red',url(piece('#ef5b4c')));
-  root.setProperty('--px-blue',url(piece('#3cc0d6')));
-  root.setProperty('--px-crown',url(PX.sprite(7,5,g=>PX.map(g,['Y..Y..Y','YYYYYYY','YYYYYYY','YYYYYYY','YYYYYYY'],{Y:'#ffd23f'}))));
-  root.setProperty('--px-dot',url(PX.sprite(6,6,g=>PX.disc(g,3,3,3,'#ffd23f',{outline:INK,noShine:true}))));
-  // the robot's head as pixel squares; its eyes are separate so they can still blink while it thinks
-  const C={k:'#33414f',g:'#cfd9e3',v:'#17212b',c:'#3ee6ff'};
-  const body=PX.svg(16,16,g=>PX.map(g,[
-    '.......c........',
-    '.......k........',
-    '..kkkkkkkkkkkk..',
-    '..kggggggggggk..',
-    '..kgvvvvvvvvgk..',
-    '..kgvvvvvvvvgk..',
-    '..kgvvvvvvvvgk..',
-    '..kgvvvvvvvvgk..',
-    '..kggggggggggk..',
-    '..kgggkkkkgggk..',
-    '..kggggggggggk..',
-    '..kkkkkkkkkkkk..'],C,0,2));
-  const eye=x=>'<g class="ey">'+PX.svg(16,16,g=>{g.fillStyle=C.c;g.fillRect(x,7,2,2)})+'</g>';
-  const rob=document.getElementById('rob');rob.setAttribute('viewBox','0 0 16 16');rob.innerHTML=body+eye(5)+eye(9);
+/* The workshop art, all original and drawn here once: light comes from the top left, outlines are dark plum ink. */
+const ART=(function(){
+  const INK='#3f3851', root=document.documentElement.style, url=u=>'url('+u+')';
+  // a tiny repeatable noise, so the wood grain and wall look hand-placed but are the same every time
+  const rnd=(x,y,s)=>{let h=(x*374761393+y*668265263+(s|0)*982451653)|0;h=(h^(h>>>13))*1274126177|0;return ((h^(h>>>16))>>>0)/4294967296};
+  const px=(g,x,y,c)=>{g.fillStyle=c;g.fillRect(x,y,1,1)};
+
+  /* a checker seen slightly from above: a shaded top with an engraved ring, and a thick side underneath.
+     c = [highlight, light, mid, dark, darkest] */
+  const piece=c=>PX.sprite(12,12,g=>{
+    const top=(x,y)=>((x-5.5)/4.1)**2+((y-4.5)/3.2)**2, side=(x,y)=>((x-5.5)/4.1)**2+((y-6.3)/3.2)**2;
+    const body=(x,y)=>top(x,y)<=1||side(x,y)<=1||(Math.abs(x-5.5)<=4.1&&y>=4.5&&y<=6.3);
+    for(let y=0;y<12;y++)for(let x=0;x<12;x++){
+      if(!body(x,y)){if(body(x-1,y)||body(x+1,y)||body(x,y-1)||body(x,y+1))px(g,x,y,INK);continue}
+      if(top(x,y)<=1){
+        const d=Math.sqrt(top(x,y)), n=(x-5.5)/4.1+(y-4.5)/3.2;
+        let k=2;
+        if(d>.5&&d<.72)k=n<0?3:1;                 // engraved ring: shadow on its top-left, light on its bottom-right
+        else if(d>=.72&&n<-.55)k=1;               // lit rim, top-left
+        else if(d>=.72&&n>.7)k=3;                 // shaded rim, bottom-right
+        px(g,x,y,c[k]);
+      }else px(g,x,y,x<3?c[3]:x>8?c[4]:(y==9?c[4]:c[3]));  // the side, darker toward the bottom right
+    }
+    px(g,3,2,c[0]);px(g,4,2,c[0]);px(g,3,3,c[0]);
+  });
+  const RED=['#ffe3da','#ff8e7a','#e8473a','#ae2f3e','#6e2340'], TEAL=['#e2fff7','#7fe0cf','#2f9fa0','#1d6676','#143f52'];
+  const GOLD=['#fff2b0','#ffd45a','#e0982a','#9a5a1a'];
+  root.setProperty('--px-red',url(piece(RED)));
+  root.setProperty('--px-blue',url(piece(TEAL)));
+  root.setProperty('--px-crown',url(PX.sprite(8,6,g=>PX.map(g,[
+    'o.oo.oo.',
+    'oaoaaoao',
+    'obabbabo',
+    'obbrbbbo',
+    'occcccco',
+    'oooooooo'],{o:INK,a:GOLD[0],b:GOLD[1],c:GOLD[2],r:'#e8473a'}))));
+  // selection: gold corner brackets around the lifted piece
+  root.setProperty('--px-sel',url(PX.sprite(12,12,g=>PX.map(g,[
+    'yyy......yyy','y..........y','y..........y','............','............','............',
+    '............','............','............','y..........y','y..........y','yyy......yyy'],{y:GOLD[1]}))));
+  // where a selected piece can go: a small gem that twinkles (2 frames side by side)
+  root.setProperty('--px-dot',url(PX.sprite(24,12,g=>{
+    const gem=['....o....','...oao...','..oaabo..','.oabbbco.','oabbbbbco','.obbbcco.','..obcco..','...oco...','....o....'];
+    PX.map(g,gem,{o:INK,a:GOLD[0],b:GOLD[1],c:GOLD[2]},1,1);
+    PX.map(g,gem,{o:INK,a:'#ffffff',b:GOLD[0],c:GOLD[1]},13,1);
+    px(g,13+0,2,GOLD[0]);px(g,13+8,8,GOLD[0]);
+  })));
+  // a capture: 4 frames (flash, sparks, sparks and smoke, fading smoke), drawn with ink so they show on light wood too
+  root.setProperty('--px-poof',url(PX.sprite(48,12,g=>{
+    const W='#ffffff', A=['#fff2b0','#ffd45a','#e0982a'], S=['#d8ccc6','#a8979c','#6e5f66'];
+    const dot=(f,x,y,c)=>{const X=f*12+Math.round(x),Y=Math.round(y);px(g,X,Y,c[0]);px(g,X+1,Y,c[1]);px(g,X,Y+1,c[1]);px(g,X+1,Y+1,c[2])};
+    const puff=(f,x,y)=>{const X=f*12+Math.round(x),Y=Math.round(y);px(g,X,Y-1,S[0]);px(g,X-1,Y,S[0]);px(g,X,Y,S[0]);px(g,X+1,Y,S[1]);px(g,X,Y+1,S[1]);px(g,X+1,Y+1,S[2])};
+    // frame 0: a four-point flash
+    for(let y=0;y<12;y++)for(let x=0;x<12;x++){const dx=Math.abs(x-5.5),dy=Math.abs(y-5.5);
+      if((dx<1&&dy<5)||(dy<1&&dx<5)||(dx<2&&dy<2))px(g,x,y,dx<1&&dy<1?W:dx+dy<3?A[0]:dx+dy<4?A[1]:A[2]);}
+    for(let a=0;a<8;a++){const c=Math.cos(a*Math.PI/4),s=Math.sin(a*Math.PI/4);
+      dot(1,5+c*3.8,5+s*3.8,a%2?[A[0],A[1],A[2]]:[W,A[0],A[2]]);                          // frame 1: a ring of sparks
+      if(a%2)puff(2,5.5+c*3,5.5+s*3); else px(g,24+Math.round(5.5+c*5),Math.round(5.5+s*5),A[2]);   // frame 2: smoke and flying sparks
+      if(a%2)px(g,36+Math.round(5.5+c*4.4),Math.round(5.5+s*4.4),S[1]);                    // frame 3: the last wisps
+    }
+    dot(1,5,5,[W,W,A[0]]);
+  })));
+
+  /* the board: maple and walnut squares with grain, inside a steel frame with rivets (108 = 6 + 8*12 + 6) */
+  function board(){
+    const g=document.getElementById('bd').getContext('2d');
+    const F=['#c4664e','#e8925a','#f3b27a','#ffd7a8'];                      // peach wood frame, dark to light
+    g.fillStyle=INK;g.fillRect(0,0,108,108);
+    g.fillStyle=F[2];g.fillRect(1,1,106,106);
+    g.fillStyle=F[3];g.fillRect(1,1,106,1);g.fillRect(1,1,1,106);          // lit top and left edge
+    g.fillStyle=F[1];g.fillRect(1,105,106,2);g.fillRect(105,1,2,106);      // shaded bottom and right edge
+    for(let i=8;i<100;i+=12){g.fillStyle=F[1];g.fillRect(i,2,6,1);g.fillRect(2,i,1,6);g.fillRect(i+6,104,6,1)}   // grain dashes
+    g.fillStyle=F[0];g.fillRect(5,5,98,1);g.fillRect(5,5,1,98);            // the frame's inner lip
+    g.fillStyle=F[3];g.fillRect(5,102,98,1);g.fillRect(102,5,1,98);
+    const peg=(x,y)=>{px(g,x,y,F[3]);px(g,x+1,y,F[1]);px(g,x,y+1,F[1]);px(g,x+1,y+1,F[0])};
+    [[2,2],[104,2],[2,104],[104,104]].forEach(([x,y])=>peg(x-1,y-1));
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+      const dark=(r+c)%2, x0=6+c*12, y0=6+r*12;
+      const W=dark?['#a8503f','#c4664e','#d27a5c','#e0906c']:['#efc596','#f8d9b0','#ffe7c4','#fff3dc'];   // [shade, grain, fill, light]
+      g.fillStyle=W[2];g.fillRect(x0,y0,12,12);
+      g.fillStyle=W[3];g.fillRect(x0,y0,12,1);g.fillRect(x0,y0,1,12);       // bevel toward the light
+      g.fillStyle=W[0];g.fillRect(x0,y0+11,12,1);g.fillRect(x0+11,y0,1,12);
+      // two short grain lines per square, placed by a repeatable dice roll
+      for(let n=0;n<2;n++){const a=2+(rnd(r,c,n)*7|0), b=2+(rnd(c,r,n+4)*5|0);g.fillStyle=W[1];
+        if((r+c)%4<2)g.fillRect(x0+b,y0+a+n*2,4,1); else g.fillRect(x0+a+n*2,y0+b,1,4);}
+    }
+  }
+
+  /* the wall behind: soft pink bricks in a running bond, 16x8 art pixels each */
+  function wall(k){
+    const cv=document.getElementById('wall'), w=Math.ceil(innerWidth/k), h=Math.ceil(innerHeight/k);
+    cv.width=w;cv.height=h;cv.style.width=w*k+'px';cv.style.height=h*k+'px';
+    const g=cv.getContext('2d'), M='#b98a87', B='#c69a96', L='#d9b2aa';
+    g.fillStyle=M;g.fillRect(0,0,w,h);
+    for(let y=0;y<h;y+=8)for(let x=-((y/8)%2)*8;x<w;x+=16){
+      g.fillStyle=B;g.fillRect(x+1,y+1,15,7);
+      g.fillStyle=L;g.fillRect(x+1,y+1,15,1);g.fillRect(x+1,y+1,1,7);
+      if(rnd(x,y,2)<.35){g.fillStyle=M;g.fillRect(x+4+(rnd(x,y,3)*6|0),y+4,3,1)}   // a worn dash on some bricks
+    }
+  }
+
+  /* RX-9: a 24x24 head, with faces for its moods. The eyes stay in their own group (class ey) so they can blink. */
+  const ROB={k:INK,a:'#e2e7f0',b:'#b4bccc',c:'#7a8399',d:'#4e5568',v:'#1a2230',m:'#c8503a'};
+  const head=PX.svg(24,24,g=>PX.map(g,[
+    '...........k............',
+    '..........kak...........',
+    '...........k............',
+    '...........k............',
+    '....kkkkkkkkkkkkkkkk....',
+    '...kaaaaaaaaaaaaaabbk...',
+    '..kkabbbbbbbbbbbbbbckk..',
+    '.kckabkkkkkkkkkkkkbckck.',
+    '.kckabkvvvvvvvvvvkbckck.',
+    '.kckabkvvvvvvvvvvkbckck.',
+    '.kdkabkvvvvvvvvvvkbckdk.',
+    '.kdkabkvvvvvvvvvvkbckdk.',
+    '.kckabkvvvvvvvvvvkbckck.',
+    '.kckabkvvvvvvvvvvkbckck.',
+    '..kkabkkkkkkkkkkkkbckk..',
+    '...kabbbbbbbbbbbbbbck...',
+    '...kabbkkkkkkkkkkbbck...',
+    '...kbbbkvvvvvvvvkbbck...',
+    '...kbbbkvvvvvvvvkbcck...',
+    '...kbcckkkkkkkkkkcccdk..',
+    '....kkkkkkkkkkkkkkkkk...',
+    '......kdddddddddddk.....',
+    '.....kccccccccccccck....',
+    '.....kkkkkkkkkkkkkkk....'],ROB));
+  const bulb=c=>PX.svg(24,24,g=>{px(g,11,1,c);px(g,10,1,'#ffffff')});
+  const art=(rows,col,y)=>PX.svg(24,24,g=>PX.map(g,rows,{m:col},9,y));   // the mouth
+  const eye=(x,c,rows)=>'<g class="ey">'+PX.svg(24,24,g=>PX.map(g,rows,{e:c,w:'#ffffff'},x,9))+'</g>';
+  const C='#5ff2ff', Y='#ffd45a', G='#7dff8a', R='#ff6a5a';
+  const FACES={
+    idle: bulb(C)+eye(8,C,['we','ee','ee'])+eye(14,C,['we','ee','ee'])+art(['mmmmmm'],C,17),
+    think:bulb(Y)+eye(8,Y,['ee','ee'])+eye(14,Y,['ee','ee'])+art(['m.m.m.'],Y,17),
+    happy:bulb(G)+eye(8,G,['.e.','e.e'])+eye(13,G,['.e.','e.e'])+art(['m....m','.mmmm.'],G,17),
+    sad:  bulb(R)+eye(8,R,['e..','.e.','..e'])+eye(13,R,['..e','.e.','e..'])+art(['.mmmm.','m....m'],R,17)
+  };
+  return {board,wall,head,FACES};
 })();
 </script>
 <script>
@@ -214,7 +346,27 @@ function mk(r,c,v){
 
 function pop(e){ if(!e)return; e.classList.add('gone'); setTimeout(()=>e.remove(),350); }
 
+/* Size the board to a whole number of screen pixels per art pixel (one square = 12 art pixels, the frame adds 6 each side) */
+let wallK=0;
+function fit(){
+  const side=matchMedia('(orientation:landscape) and (max-height:520px)').matches, F=$('.frame');
+  const room=side?Math.min(innerHeight-24,innerWidth-248-96):Math.min(innerWidth-32,innerHeight-($('main').offsetHeight-F.offsetHeight));
+  const k=Math.max(1,Math.min(7,Math.floor(room/108)));
+  document.documentElement.style.setProperty('--s',k*12+'px');
+  document.documentElement.style.setProperty('--k',k);
+  ART.wall(wallK=Math.max(3,k));
+}
+
+/* RX-9's face: idle, think, happy, sad. A passing mood goes back to idle after a moment. */
+let moodTimer=null;
+function face(n,stay){
+  clearTimeout(moodTimer);
+  $('#rob').innerHTML=ART.head+ART.FACES[n];
+  if(!stay)moodTimer=setTimeout(()=>{ if(!over)face($('#rob').classList.contains('think')?'think':'idle',1); },1400);
+}
+
 function layout(){
+  fit();
   const w=B.getBoundingClientRect().width;
   if(!w)return;
   S=w/8;
@@ -274,6 +426,7 @@ function clearSel(){
 function newGame(){
   gid++;
   PL.innerHTML='';HL.innerHTML='';ps.clear();
+  layout();   // size the board first, so no piece is ever placed off the edge of a phone screen
   b=Array(64).fill(0);
   for(let r=0;r<8;r++)for(let c=0;c<8;c++)if((r+c)%2){
     if(r<3){b[r*8+c]=-1;mk(r,c,-1)}
@@ -283,6 +436,7 @@ function newGame(){
   cand=null;kk=1;cur=-1;
   $('#ov').hidden=true;
   $('#rob').classList.remove('think');
+  face('idle',1);
   layout();
   requestAnimationFrame(layout);
   counts();
@@ -320,6 +474,7 @@ function end(t){
   over=true;busy=false;
   clearSel();mark();
   status(t);
+  face(t==='You win!'?'sad':t==='RX-9 wins!'?'happy':'idle',1);
   const g=gid;
   setTimeout(()=>{ if(g===gid)KIT.end(t==='You win!'); },700);   // shows the result and sends the score to the app
 }
@@ -377,6 +532,7 @@ function hop(nx){
     const ck=(((from>>3)+(to>>3))/2)*8+(((from&7)+(to&7))/2);
     pop(ps.get(ck));
     ps.delete(ck);
+    face('sad');
   }
 
   kk++;
@@ -397,6 +553,7 @@ async function aiTurn(){
   turn=-1;busy=true;
   clearSel();mark();
   $('#rob').classList.add('think');
+  face('think',1);
   status('RX-9 is thinking…');
   const g=gid;
   await wait(650);
@@ -414,6 +571,7 @@ async function aiTurn(){
 
   busy=false;
   $('#rob').classList.remove('think');
+  face(m.caps.length?'happy':'idle',!m.caps.length);
   finishTurn(m,-1);
 }
 
@@ -445,6 +603,7 @@ async function robot(m,g){
 }
 
 $('#nw').onclick=$('#ob').onclick=newGame;
+ART.board();
 addEventListener('resize',()=>{ layout(); drawHL(); });   // also during the robot's turn, or pieces stay at the old size
 
 newGame();

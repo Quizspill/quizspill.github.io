@@ -3,106 +3,125 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#031018">
+<meta name="theme-color" content="#c69a96">
 <title>Battleship - Top-Down Naval Command</title>
 <style>
+/* The collection's bright look: pastel sea, a pink brick harbour wall, peach ribbons with cream fills, soft-red buttons,
+   plum outlines. Every edge is a hard pixel step: no rounded corners, gradients, blur or soft shadows (the quiz pop-up keeps its own look). */
+:root{
+  --ink:#3f3851;--plum:#6e5967;--cream:#ffeab7;--creamd:#f5d39a;
+  --peach:#f3b27a;--peachd:#e8925a;--peachl:#ffd7a8;--terra:#c4664e;
+  --red:#cd7363;--redd:#ae444e;--redl:#e27f6d;
+  --brick:#c69a96;--brickd:#b98a87;--brickl:#d9b2aa;
+  --green:#6fae2c;--greend:#4d7f1c;--sea:#7fc6d8;--seal:#a6dde6;
+  --px-line:var(--ink);
+  --edge:0 -3px 0 var(--ink),0 3px 0 var(--ink),-3px 0 0 var(--ink),3px 0 0 var(--ink);
+  --frame:0 -3px 0 var(--peach),0 3px 0 var(--peach),-3px 0 0 var(--peach),3px 0 0 var(--peach),
+    0 -6px 0 var(--ink),0 6px 0 var(--ink),-6px 0 0 var(--ink),6px 0 0 var(--ink),
+    -3px -3px 0 var(--ink),3px -3px 0 var(--ink),-3px 3px 0 var(--ink),3px 3px 0 var(--ink);
+  --outline:2px 0 0 var(--ink),-2px 0 0 var(--ink),0 2px 0 var(--ink),0 -2px 0 var(--ink),2px 2px 0 var(--ink),-2px 2px 0 var(--ink),2px -2px 0 var(--ink),-2px -2px 0 var(--ink);
+  --outline3:3px 0 0 var(--ink),-3px 0 0 var(--ink),0 3px 0 var(--ink),0 -3px 0 var(--ink),3px 3px 0 var(--ink),-3px 3px 0 var(--ink),3px -3px 0 var(--ink),-3px -3px 0 var(--ink),0 6px 0 var(--ink),3px 6px 0 var(--ink),-3px 6px 0 var(--ink);
+}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{min-height:100%}
-body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#031018;color:#e8f6fb;-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+body{background:var(--brick) var(--tile,none) 0 0/96px 48px;color:var(--ink);font-size:10px;-webkit-tap-highlight-color:transparent;overflow-x:hidden;image-rendering:pixelated}
 [hidden]{display:none!important}
-button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;border-radius:0}
 button:disabled{cursor:not-allowed}
-button:focus-visible{outline:2px solid #f0c14b;outline-offset:2px}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
 ul{list-style:none}
-.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.i{width:18px;height:18px;flex:none;display:block}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* ---------- menu ---------- */
-#menu{position:relative;min-height:100dvh;overflow:hidden}
-#backdrop{position:fixed;inset:0;width:100%;height:100%}
-.menu-main{position:relative;z-index:1;margin:0 auto;display:flex;min-height:100dvh;max-width:32rem;flex-direction:column;align-items:center;justify-content:center;gap:2rem;padding:2.5rem 1.25rem;text-align:center}
-.logo{width:56px;height:56px;margin:0 auto 1rem;display:grid;place-items:center;border-radius:1rem;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);backdrop-filter:blur(8px);color:#f0c14b}
-.logo .i{width:28px;height:28px}
-.menu-main h1{font-size:clamp(3rem,10vw,3.75rem);font-weight:800;letter-spacing:-.03em;text-wrap:balance}
-.menu-main .sub{margin-top:.75rem;font-size:1.1rem;color:rgba(255,255,255,.75);text-wrap:pretty}
-.levels{display:grid;width:100%;gap:.75rem}
-.level{display:flex;min-height:64px;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:.875rem 1.25rem;border-radius:1rem;border:1px solid;backdrop-filter:blur(8px);transition:transform .15s,border-color .15s}
-.level:hover{transform:translateY(-2px)}
-.level b{font-size:1.1rem}
-.level span{font-size:.875rem;color:rgba(255,255,255,.7)}
-.level.easy{background:linear-gradient(#34d3991f,#34d3990d);border-color:rgba(110,231,183,.4)}.level.easy:hover{border-color:#6ee7b7}
-.level.medium{background:linear-gradient(#fcd34d1f,#fcd34d0d);border-color:rgba(253,230,138,.4)}.level.medium:hover{border-color:#fde68a}
-.level.hard{background:linear-gradient(#f871711f,#f871710d);border-color:rgba(252,165,165,.4)}.level.hard:hover{border-color:#fca5a5}
-.tips{display:grid;width:100%;gap:.5rem;padding:1rem;text-align:left;font-size:.875rem;color:rgba(255,255,255,.8);border-radius:1rem;border:1px solid rgba(255,255,255,.1);background:rgba(4,19,29,.7);backdrop-filter:blur(8px)}
-.tips li{display:flex;gap:.75rem}
-.tips .i{margin-top:2px;color:#f0c14b}
+#menu{position:relative;min-height:100dvh;overflow:hidden;display:flex;padding:24px 16px}
+#backdrop{position:fixed;left:0;top:0}
+.menu-main{position:relative;z-index:1;margin:auto;display:flex;width:100%;max-width:34rem;flex-direction:column;align-items:center;gap:20px;padding:24px 16px;text-align:center;background:var(--cream);box-shadow:var(--frame)}
+.logo{width:64px;height:64px;margin:0 auto 12px}
+.logo img{width:64px;height:64px;display:block}
+.menu-main h1{font-size:clamp(20px,6vw,32px);font-weight:400;color:var(--peach);text-shadow:var(--outline3)}
+.menu-main .sub{margin-top:18px;font-size:10px;line-height:1.8;color:var(--ink)}
+.levels{display:grid;width:100%;gap:14px;padding:0 6px}
+.level{display:flex;min-height:56px;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px 16px;color:var(--cream);background:var(--red);
+  box-shadow:inset 0 -3px 0 var(--redd),inset 0 3px 0 var(--redl),var(--edge)}
+.level b{font-size:13px;display:flex;align-items:center;gap:10px}
+.level b::before{content:"";width:12px;height:12px;background:var(--flag);box-shadow:inset -3px -3px 0 rgba(63,56,81,.3),0 0 0 3px var(--ink)}
+.level span{font-size:8px;line-height:1.6;color:var(--peachl)}
+.level.easy{--flag:var(--green)}.level.medium{--flag:#ffd36e}.level.hard{--flag:var(--peach)}
+.level:hover{background:var(--redl)}
+.level:active{transform:translateY(3px);box-shadow:inset 0 3px 0 var(--redd),var(--edge)}
+.tips{display:grid;width:100%;gap:10px;padding:12px;text-align:left;font-size:8px;line-height:1.8;color:var(--ink);background:var(--peachl);box-shadow:inset 0 -3px 0 var(--peach),0 0 0 3px var(--ink)}
+.tips li{display:flex;gap:10px}
+.tips .i{color:var(--terra)}
 
 /* ---------- game ---------- */
-#game{position:relative;min-height:100dvh;padding-bottom:2.5rem;background:radial-gradient(ellipse at 20% 0%,rgba(20,112,143,.35),transparent 55%),linear-gradient(170deg,#031018,#05202f 45%,#08364a)}
-.wrap{max-width:72rem;margin:0 auto;padding:0 1rem}
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;padding-top:1rem}
-.top h1{font-size:1.5rem;font-weight:800;letter-spacing:-.02em}
-.badge{padding:.25rem .75rem;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
-.ammo{display:flex;align-items:center;gap:.5rem;padding:.25rem .875rem .25rem .75rem;border-radius:999px;border:1px solid rgba(240,193,75,.3);background:rgba(240,193,75,.1);color:#f0c14b}
-.pips{display:flex;align-items:flex-end;gap:4px}
-.pip{width:8px;height:16px;border-radius:999px 999px 2px 2px;background:rgba(255,255,255,.15);transition:background .2s}
-.pip.on{background:#f0c14b;box-shadow:0 0 8px rgba(240,193,75,.7)}
-.ammo b{font-size:.875rem;font-variant-numeric:tabular-nums}
-.spacer{margin-left:auto}
-.top .right{display:flex;align-items:center;gap:.5rem;margin-left:auto}
-.icon-btn{width:44px;height:44px;display:grid;place-items:center;border-radius:.75rem;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);transition:background .15s}
-.icon-btn:hover{background:rgba(255,255,255,.2)}
-.icon-btn .i{width:20px;height:20px}
-.btn{display:inline-flex;min-height:44px;align-items:center;gap:.5rem;padding:0 .875rem;border-radius:.75rem;border:1px solid rgba(255,255,255,.2);font-size:.875rem;font-weight:600;transition:background .15s}
-.btn:hover{background:rgba(255,255,255,.1)}
-.btn.solid{background:rgba(255,255,255,.15);border-color:transparent}.btn.solid:hover{background:rgba(255,255,255,.25)}
-.btn:disabled{opacity:.4}
-.btn .kbd{padding:2px 6px;border-radius:4px;background:rgba(0,0,0,.3);font-size:10px;font-weight:700;color:rgba(255,255,255,.7)}
-.gold{display:inline-flex;min-height:44px;align-items:center;justify-content:center;gap:.5rem;padding:0 1.5rem;border-radius:.75rem;background:#f0c14b;color:#1a1405;font-size:.875rem;font-weight:800;box-shadow:0 6px 24px -6px rgba(240,193,75,.7);transition:filter .15s}
-.gold:hover:not(:disabled){filter:brightness(1.1)}
-.gold:disabled{background:rgba(255,255,255,.15);color:rgba(255,255,255,.4);box-shadow:none}
-.hudrow{display:flex;align-items:center;gap:.75rem;margin-top:.75rem}
-#hud{flex:1;min-height:44px;padding:.625rem 1rem;border-radius:.75rem;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);font-size:.875rem;font-weight:600;line-height:1.35;color:rgba(255,255,255,.85)}
-#hud.mine{border-color:rgba(240,193,75,.5);background:rgba(240,193,75,.1);color:#ffe6a3}
-#hud.theirs{border-color:rgba(248,113,113,.4);background:rgba(248,113,113,.1);color:#fee2e2}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:.75rem;padding:4px;border-radius:.75rem;border:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.25)}
-.tabs button{min-height:40px;border-radius:.5rem;font-size:.875rem;font-weight:700;color:rgba(255,255,255,.6);transition:background .15s}
-.tabs button[aria-selected=true]{background:rgba(255,255,255,.2);color:#fff}
-.boards{display:grid;gap:1.5rem;margin-top:1rem}
-.panel{display:flex;width:100%;flex-direction:column;gap:.625rem;min-width:0}
-.panel-head{display:flex;align-items:baseline;justify-content:space-between;gap:.75rem;padding:0 4px}
-.panel-head h2{display:flex;align-items:center;gap:.5rem;font-size:1rem;font-weight:700;letter-spacing:.02em}
-.dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.25)}
-.dot.on{background:#f0c14b;box-shadow:0 0 10px #f0c14b}
-.cap{font-size:.75rem;color:rgba(255,255,255,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.board-wrap{position:relative;aspect-ratio:1;width:100%;overflow:hidden;border-radius:1rem;background:#062235;box-shadow:0 0 0 1px rgba(160,230,255,.18),0 20px 60px -20px rgba(0,0,0,.8)}
-.board-wrap canvas{display:block;width:100%;height:100%;user-select:none;-webkit-user-select:none}
+#game{position:relative;min-height:100dvh;padding-bottom:32px}
+.wrap{max-width:72rem;margin:0 auto;padding:0 16px}
+/* the app's round close button sits over the top-right 64px: keep the header out of it */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;padding-top:14px;padding-right:72px}
+.top h1{font-size:16px;font-weight:400;color:var(--cream);text-shadow:var(--outline),0 4px 0 var(--ink),2px 4px 0 var(--ink),-2px 4px 0 var(--ink)}
+.badge{padding:6px 8px;font-size:8px;color:var(--ink);background:var(--peach);box-shadow:inset 0 -3px 0 var(--peachd),inset 0 3px 0 var(--peachl),var(--edge);text-transform:uppercase}
+.ammo{display:flex;align-items:center;gap:8px;padding:5px 10px 5px 8px;color:var(--terra);background:var(--cream);box-shadow:inset 0 -3px 0 var(--creamd),var(--edge)}
+.pips{display:flex;align-items:flex-end;gap:2px}
+.pip{width:8px;height:18px;background:var(--pipoff) 0 0/100% 100%}
+.pip.on{background-image:var(--pipon)}
+.ammo b{font-size:10px;font-weight:400;color:var(--ink)}
+.top .right{display:flex;align-items:center;gap:12px;margin-left:auto}
+#game .icon-btn,#game .btn{display:inline-flex;min-height:40px;align-items:center;justify-content:center;gap:8px;padding:0 12px;font-size:8px;color:var(--ink);
+  background:var(--peach);box-shadow:inset 0 3px 0 var(--peachl),inset 0 -3px 0 var(--peachd),var(--edge)}
+#game .icon-btn{width:40px;padding:0}
+#game .icon-btn:hover,#game .btn:hover:not(:disabled){background:#f8c090}
+#game .icon-btn:active,#game .btn:active:not(:disabled){transform:translateY(3px);box-shadow:inset 0 3px 0 var(--peachd),var(--edge)}
+#game .btn.solid{color:var(--cream);background:var(--red);box-shadow:inset 0 3px 0 var(--redl),inset 0 -3px 0 var(--redd),var(--edge)}
+#game .btn.solid:hover{background:var(--redl)}
+#game .btn:disabled{opacity:.5}
+#game .btn .kbd{padding:3px 4px;font-size:8px;color:var(--ink);background:var(--cream)}
+.gold{display:inline-flex;min-height:40px;align-items:center;justify-content:center;gap:8px;padding:0 16px;font-size:10px;color:var(--cream);
+  background:var(--red);box-shadow:inset 0 3px 0 var(--redl),inset 0 -3px 0 var(--redd),var(--edge)}
+.gold:hover:not(:disabled){background:var(--redl)}
+.gold:active:not(:disabled){transform:translateY(3px);box-shadow:inset 0 3px 0 var(--redd),var(--edge)}
+.gold:disabled{background:var(--brickl);color:var(--plum);box-shadow:inset 0 -3px 0 var(--brickd),var(--edge)}
+.hudrow{display:flex;align-items:center;gap:14px;margin-top:14px;padding-left:19px;padding-right:19px}
+#hud{flex:1;min-height:40px;padding:10px 12px;font-size:9px;line-height:1.7;color:var(--ink);background:var(--cream);box-shadow:inset 0 -3px 0 var(--creamd),0 -3px 0 var(--peach),0 3px 0 var(--peach),-3px 0 0 var(--peach),3px 0 0 var(--peach),0 0 0 6px var(--ink)}
+#hud.mine{background:#fff4d0}
+#hud.theirs{background:#ffd9cc}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:20px;padding:6px;background:var(--peachl);box-shadow:var(--edge)}
+.tabs button{min-height:36px;font-size:8px;color:var(--ink);background:var(--cream);box-shadow:inset 0 -3px 0 var(--creamd)}
+.tabs button[aria-selected=true]{color:var(--cream);background:var(--red);box-shadow:inset 0 3px 0 var(--redl),inset 0 -3px 0 var(--redd)}
+.boards{display:grid;gap:20px;margin-top:16px}
+.panel{display:flex;width:100%;flex-direction:column;gap:10px;min-width:0}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 4px}
+.panel-head h2{display:flex;align-items:center;gap:10px;font-size:10px;font-weight:400;color:var(--cream);text-shadow:var(--outline)}
+.dot{width:9px;height:9px;background:var(--brickl);box-shadow:0 0 0 3px var(--ink)}
+.dot.on{background:var(--green);box-shadow:inset -3px -3px 0 var(--greend),0 0 0 3px var(--ink)}
+.cap{font-size:8px;color:var(--cream);text-shadow:var(--outline);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px}
+.board-wrap{position:relative;width:100%;display:flex;justify-content:center}
+.board-wrap canvas{display:block;user-select:none;-webkit-user-select:none}
 .banner-layer{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
-.banner{font-size:clamp(2.25rem,6vw,3rem);font-weight:900;text-transform:uppercase;letter-spacing:.12em;animation:bs-banner 1.4s ease-out both}
-.banner.hit{color:#ffb347;text-shadow:0 2px 12px rgba(255,120,30,.8)}
-.banner.miss{color:#d7f3ff;text-shadow:0 2px 12px rgba(120,200,255,.7)}
-.banner.sunk{color:#ff6b5e;text-shadow:0 2px 16px rgba(255,60,40,.9)}
-.fleetlist{display:flex;flex-wrap:wrap;align-items:center;gap:6px 1rem;padding:0 4px}
+.banner{font-size:clamp(16px,5vw,28px);text-transform:uppercase;animation:bs-banner 1.4s steps(10) both;text-shadow:var(--outline3)}
+.banner.hit{color:var(--peach)}
+.banner.miss{color:var(--cream)}
+.banner.sunk{color:var(--redl)}
+.fleetlist{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:4px}
 .fleetlist li{display:flex;align-items:center;gap:6px}
-.fleetlist span{font-size:11px;font-weight:600;color:rgba(255,255,255,.6)}
-.fleetlist li.sunk span{color:#fca5a5;text-decoration:line-through}
-.fleetlist li canvas{opacity:.9}.fleetlist li.sunk canvas{opacity:.4}
-.placebar{display:flex;flex-direction:column;gap:.75rem;padding:.75rem;border-radius:1rem;border:1px solid rgba(255,255,255,.1);background:rgba(4,19,29,.8);backdrop-filter:blur(8px)}
-.tray{display:flex;flex-wrap:wrap;gap:.5rem}
-.ship-btn{display:flex;min-height:56px;align-items:center;gap:.625rem;padding:.5rem .75rem;border-radius:.75rem;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);text-align:left;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;transition:border-color .15s,background .15s}
-.ship-btn:hover:not(:disabled){border-color:rgba(255,255,255,.4)}
-.ship-btn.sel{border-color:#f0c14b;background:rgba(240,193,75,.15)}
-.ship-btn:disabled{cursor:not-allowed;border-color:rgba(52,211,153,.3);background:rgba(52,211,153,.1);color:rgba(255,255,255,.6)}
-.ship-btn:disabled canvas{opacity:.5}
-.ship-btn .txt{display:flex;flex-direction:column;line-height:1.2}
-.ship-btn .txt b{font-size:.875rem}
-.ship-btn .txt small{font-size:11px;color:rgba(255,255,255,.55)}
-.ship-btn .ok{color:#6ee7b7;display:none}.ship-btn:disabled .ok{display:block}
-.actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
-.actions .btn{background:rgba(255,255,255,.1)}.actions .btn:hover:not(:disabled){background:rgba(255,255,255,.2)}
-.actions .btn.ghostb{background:transparent}.actions .btn.ghostb:hover:not(:disabled){background:rgba(255,255,255,.1)}
+.fleetlist span{font-size:8px;color:var(--cream);text-shadow:var(--outline)}
+.fleetlist li.sunk span{color:var(--peachl);text-decoration:line-through}
+.fleetlist li.sunk canvas{opacity:.7}
+.placebar{display:flex;flex-direction:column;gap:14px;padding:16px 12px;margin:6px;background:var(--cream);box-shadow:var(--frame)}
+.tray{display:flex;flex-wrap:wrap;gap:10px}
+.ship-btn{display:flex;min-height:52px;align-items:center;gap:10px;padding:8px 10px;color:var(--ink);background:var(--seal);text-align:left;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;
+  box-shadow:inset 0 -3px 0 var(--sea),var(--edge)}
+.ship-btn:hover:not(:disabled){background:#bde8ee}
+.ship-btn.sel{background:var(--peachl);box-shadow:inset 0 -3px 0 var(--peach),0 -3px 0 var(--peachd),0 3px 0 var(--peachd),-3px 0 0 var(--peachd),3px 0 0 var(--peachd),0 0 0 6px var(--ink)}
+.ship-btn:disabled{cursor:not-allowed;background:#cfe6a8;color:#3c5a1c;box-shadow:inset 0 -3px 0 #a9cf72,var(--edge)}
+.ship-btn:disabled canvas{opacity:.6}
+.ship-btn .txt{display:flex;flex-direction:column;gap:6px;line-height:1.2}
+.ship-btn .txt b{font-size:8px;font-weight:400}
+.ship-btn .txt small{font-size:8px;color:var(--plum)}
+.ship-btn .ok{color:var(--greend);display:none}.ship-btn:disabled .ok{display:block}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
 .actions .gold{margin-left:auto}
-.help{font-size:.75rem;line-height:1.6;color:rgba(255,255,255,.55)}
+.help{font-size:8px;line-height:1.8;color:var(--plum)}
 #game[data-phase=placement] .tabs{display:none}
 #game[data-phase=placement] .panel.enemy{display:none}
 #game:not([data-phase=placement]) .placebar{display:none}
@@ -112,37 +131,34 @@ ul{list-style:none}
 }
 @media(min-width:1024px){
  .tabs{display:none}
- .boards{grid-template-columns:1fr 1fr;gap:2rem}
+ .boards{grid-template-columns:1fr 1fr;gap:28px}
  #game[data-phase=placement] .boards{grid-template-columns:minmax(0,620px) minmax(0,1fr);align-items:start}
- .placebar{padding:1rem}
 }
 @media(max-width:639px){.hide-sm{display:none}}
 
-/* ---------- modals ---------- */
-.overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(2,11,18,.8);backdrop-filter:blur(4px)}
-.modal{width:100%;border-radius:1.5rem;border:1px solid rgba(255,255,255,.1);background:linear-gradient(#0b3347,#071e2c);box-shadow:0 25px 50px -12px rgba(0,0,0,.6);animation:bs-pop .28s ease-out both}
-.modal.result{max-width:24rem;padding:1.75rem;text-align:center}
-.eyebrow{font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.2em;color:#f0c14b}
-.modal h2{margin-top:.5rem;font-size:1.25rem;font-weight:700;line-height:1.35;text-wrap:balance}
-.result .eyebrow{letter-spacing:.25em}
-.result .eyebrow.win{color:#6ee7b7}.result .eyebrow.lose{color:#fca5a5}
-.result h2{font-size:2.25rem;font-weight:900}
-.result p.m{margin-top:.5rem;color:rgba(255,255,255,.7)}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-top:1.25rem}
-.stats div{padding:.75rem .5rem;border-radius:.75rem;background:rgba(255,255,255,.05)}
-.stats dt{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:rgba(255,255,255,.55)}
-.stats dd{margin-top:2px;font-size:1.25rem;font-weight:800;font-variant-numeric:tabular-nums}
-.rbtns{display:grid;gap:.625rem;margin-top:1.5rem}
-.rbtns .gold{min-height:48px;box-shadow:none;font-size:1rem}
-.rbtns .out{min-height:48px;border-radius:.75rem;border:1px solid rgba(255,255,255,.2);font-weight:600;transition:background .15s}
-.rbtns .out:hover{background:rgba(255,255,255,.1)}
+/* ---------- result ---------- */
+.overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(63,56,81,.55)}
+.modal{width:100%;background:var(--cream);box-shadow:var(--frame);animation:bs-pop .3s steps(4) both}
+.modal.result{max-width:22rem;padding:28px 18px;text-align:center}
+.eyebrow{font-size:8px;text-transform:uppercase;color:var(--terra)}
+.result .eyebrow.win{color:var(--greend)}.result .eyebrow.lose{color:var(--redd)}
+.result h2{margin-top:16px;font-size:24px;font-weight:400;color:var(--peach);text-shadow:var(--outline3)}
+.result p.m{margin-top:20px;font-size:8px;line-height:1.8;color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px;padding:0 4px}
+.stats div{padding:10px 4px;color:var(--ink);background:var(--peachl);box-shadow:inset 0 -3px 0 var(--peach),var(--edge)}
+.stats dt{font-size:7px;text-transform:uppercase;color:var(--plum)}
+.stats dd{margin-top:8px;font-size:14px}
+.rbtns{display:grid;gap:16px;margin-top:24px;padding:0 4px}
+.rbtns .gold{min-height:44px;font-size:10px}
+.rbtns .out{min-height:44px;font-size:10px;color:var(--ink);background:var(--peach);box-shadow:inset 0 3px 0 var(--peachl),inset 0 -3px 0 var(--peachd),var(--edge)}
+.rbtns .out:hover{background:#f8c090}
 
-@keyframes bs-pop{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
-@keyframes bs-banner{0%{opacity:0;transform:scale(.6)}18%{opacity:1;transform:scale(1.12)}30%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-14px) scale(1)}}
+@keyframes bs-pop{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes bs-banner{0%{opacity:0;transform:scale(.6)}18%{opacity:1;transform:scale(1.15)}30%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-12px)}}
 @media(prefers-reduced-motion:reduce){.modal,.banner{animation-duration:.01s}}
 </style>
 </head>
-<body>
+<body class="px">
 
 <div id="menu">
   <canvas id="backdrop" aria-hidden="true"></canvas>
@@ -195,31 +211,30 @@ ul{list-style:none}
 </div>
 <div id="modalRoot"></div>
 
+<script src="pixel.js"></script>
 <script src="quiz-modal.js"></script>
 <script>
 (() => {
 'use strict'
-
 /* =========================================================================
-   Icons
+   Icons: 9 x 9 pixel pictures that take the text colour
    ========================================================================= */
 const ICONS = {
-  zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
-  home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
-  reset: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
-  rotate: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
-  vol: '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>',
-  mute: '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>',
-  shuffle: '<path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22"/><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2"/><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45"/>',
-  trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
-  check: '<path d="M20 6 9 17l-5-5"/>',
-  anchor: '<path d="M12 6v16"/><path d="m19 13 2-1a9 9 0 0 1-18 0l2 1"/><path d="M9 11h6"/><circle cx="12" cy="4" r="2"/>',
-  cross: '<circle cx="12" cy="12" r="10"/><line x1="22" x2="18" y1="12" y2="12"/><line x1="6" x2="2" y1="12" y2="12"/><line x1="12" x2="12" y1="6" y2="2"/><line x1="12" x2="12" y1="22" y2="18"/>',
-  move: '<path d="m5 9-3 3 3 3"/><path d="m9 5 3-3 3 3"/><path d="m15 19-3 3-3-3"/><path d="m19 9 3 3-3 3"/><path d="M2 12h20"/><path d="M12 2v20"/>',
-  ok: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
-  bad: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
+  zap: ['.....##..', '....##...', '...##....', '..######.', '....##...', '...##....', '..##.....', '.##......', '.#.......'],
+  home: ['....#....', '...###...', '..##.##..', '.##...##.', '##.....##', '.#.....#.', '.#.###.#.', '.#.#.#.#.', '.###.###.'],
+  rotate: ['...###..#', '..#...#.#', '.#.....##', '.#...####', '.#.......', '.#.......', '..#...#..', '...###...', '.........'],
+  reset: ['#..###...', '#.#...#..', '##.....#.', '####...#.', '.......#.', '.......#.', '..#...#..', '...###...', '.........'],
+  vol: ['....#....', '...##..#.', '.####...#', '.####.#.#', '.####.#.#', '.####...#', '...##..#.', '....#....', '.........'],
+  mute: ['....#....', '...##....', '.####.#.#', '.####..#.', '.####.#.#', '...##....', '....#....', '.........', '.........'],
+  shuffle: ['.......#.', '##....###', '..#..#.#.', '...##....', '...##....', '..#..#.#.', '##....###', '.......#.', '.........'],
+  trash: ['...###...', '#########', '.#######.', '.#.#.#.#.', '.#.#.#.#.', '.#.#.#.#.', '.#.#.#.#.', '.#######.', '.........'],
+  check: ['.........', '........#', '.......##', '#.....##.', '##...##..', '.##.##...', '..###....', '...#.....', '.........'],
+  cross: ['....#....', '..#####..', '.#..#..#.', '.#.....#.', '####.####', '.#.....#.', '.#..#..#.', '..#####..', '....#....'],
+  move: ['....#....', '...###...', '....#....', '.#..#..#.', '#########', '.#..#..#.', '....#....', '...###...', '....#....'],
 }
-const icon = (n) => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'
+const iconCache = {}
+const icon = (n) => iconCache[n] || (iconCache[n] = '<svg class="i" viewBox="0 0 9 9" aria-hidden="true">' +
+  PX.svg(9, 9, (g) => PX.map(g, ICONS[n], { '#': '#000000' })).replace(/#000000/g, 'currentColor') + '</svg>')
 const $ = (id) => document.getElementById(id)
 
 /* =========================================================================
@@ -471,356 +486,286 @@ const Sound = (() => {
 const sfx = Sound
 
 /* =========================================================================
-   Animated top-down ocean — flat cartoon bands, foam crests, sparkles
+   Pixel art: everything below is drawn in code on small canvases at 1 art pixel per pixel,
+   then scaled up by a whole number so every art pixel stays a crisp square.
    ========================================================================= */
+const C = {
+  ink: '#3f3851', shadow: '#4f97ad', foam: '#fff6e0', foamHi: '#ffffff', sea3: '#5aa8bf',
+  wood0: '#c4664e', wood1: '#e8925a', wood2: '#f3b27a', wood3: '#ffc896', woodHi: '#ffd7a8',
+  brass: '#f0c05a', brassD: '#c4884a', brassHi: '#fff0b0', parch: '#ffeab7',
+  white: '#fff6d8', yellow: '#fbd65a', orange: '#f08a30', red: '#d8503a', redD: '#9c2b2b', ember: '#5c1a1e',
+  smoke0: '#6e5967', smoke1: '#9a8590', smoke2: '#c9b8c0', radar: '124,240,168',
+}
+const SEA_RGB = [[109, 184, 204], [127, 198, 216], [147, 210, 224], [166, 221, 230]]
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+const hash2 = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }
+const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c }
+function fillCircle(g, cx, cy, r, col) {
+  g.fillStyle = col
+  const R = Math.round(r)
+  for (let dy = -R; dy <= R; dy++) {
+    const w = Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy)))
+    if (w >= 0) g.fillRect(cx - w, cy + dy, w * 2 + 1, 1)
+  }
+}
+function ringPx(g, cx, cy, r, col, dash, rot) {   // a 1-pixel circle; with dash, only some arcs (a turning dashed ring)
+  g.fillStyle = col
+  const n = Math.max(8, Math.round(r * 7))
+  let px = null, py = null
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2
+    if (dash && Math.floor(((a + rot) / (Math.PI * 2)) * dash * 2 + 100) % 2) continue
+    const x = Math.round(cx + Math.cos(a) * r), y = Math.round(cy + Math.sin(a) * r)
+    if (x === px && y === py) continue
+    g.fillRect(x, y, 1, 1); px = x; py = y
+  }
+}
+function linePx(g, x0, y0, x1, y1, col, every) {   // a 1-pixel line; every=2 makes it dotted
+  g.fillStyle = col
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) | 0
+  for (let k = 0; k <= n; k += every || 1) g.fillRect(Math.round(x0 + ((x1 - x0) * k) / (n || 1)), Math.round(y0 + ((y1 - y0) * k) / (n || 1)), 1, 1)
+}
+
+/* ---- a 3x5 pixel font for the chart letters and numbers ---- */
+const GLYPH = {
+  A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111',
+  F: '111100110100100', G: '011100101101011', H: '101101111101101', I: '111010010010111', J: '001001001101010',
+  0: '111101101101111', 1: '010110010010111', 2: '110001010100111', 3: '110001010001110', 4: '101101111001001',
+  5: '111100110001110', 6: '011100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001110',
+}
+const textW = (s) => s.length * 4 - 1
+function tinyText(g, s, x, y, col, shadowCol) {
+  for (const pass of shadowCol ? [1, 0] : [0]) {
+    g.fillStyle = pass ? shadowCol : col
+    for (let i = 0; i < s.length; i++) {
+      const bits = GLYPH[s[i]]
+      for (let k = 0; k < 15; k++) if (bits[k] === '1') g.fillRect(x + i * 4 + (k % 3) + pass, y + ((k / 3) | 0) + pass, 1, 1)
+    }
+  }
+}
+
+/* ---- animated ocean: 4 dithered blues plus little foam curls that come and go ---- */
 const WATER_LIFE = 3.2
-
-const SEA_BANDS = [
-  [8, 38, 60],
-  [12, 58, 86],
-  [18, 82, 114],
-  [28, 108, 140],
-  [44, 138, 168],
-]
-const SEA_EDGES = [0.28, 0.44, 0.58, 0.72]
-const SEA_FOAM = [176, 238, 250]
-const SEA_FOAM_W = [0.14, 0.22, 0.36, 0.56]
-const SEA_FOAM_WIDTH = 0.016
-
 class Water {
-  constructor(baseRes) {
-    this.baseRes = baseRes || 120
-    this.off = document.createElement('canvas')
-    this.octx = this.off.getContext('2d')
-    this.img = null
-    this.lw = 0
-    this.lh = 0
-    this.sparkles = null
-  }
-  ensure(aspect) {
-    const lw = this.baseRes
-    const lh = Math.max(8, Math.round(this.baseRes / aspect))
-    if (lw !== this.lw || lh !== this.lh || !this.img) {
-      this.lw = lw
-      this.lh = lh
-      this.off.width = lw
-      this.off.height = lh
-      this.img = this.octx.createImageData(lw, lh)
-    }
-  }
-  seedSparkles(worldW, worldH) {
-    if (this.sparkles && this.sparkles.w === worldW && this.sparkles.h === worldH) return
-    const list = []
-    const count = Math.round(worldW * worldH * 0.4)
-    for (let i = 0; i < count; i++) {
-      list.push({
-        x: Math.random() * worldW,
-        y: Math.random() * worldH,
-        ph: Math.random() * Math.PI * 2,
-        rate: 0.5 + Math.random() * 1.3,
-        sz: 0.03 + Math.random() * 0.06,
-      })
-    }
-    list.w = worldW
-    list.h = worldH
-    this.sparkles = list
-  }
-  draw(ctx, W, H, worldW, worldH, t, ripples) {
-    this.ensure(W / H)
-    this.seedSparkles(worldW, worldH)
-
-    const data = this.img.data
-    const lw = this.lw, lh = this.lh
-    const du = worldW / lw, dv = worldH / lh
+  constructor() { this.img = null; this.w = 0; this.h = 0; this.tick = -1; this.crests = [] }
+  fill(T) {
+    const { w, h } = this, d = this.img.data
+    const A = new Float32Array(w), B = new Float32Array(h), Cx = new Float32Array(w + h), D = new Float32Array(w + h)
+    for (let x = 0; x < w; x++) A[x] = Math.sin(x * 0.11 + T * 0.5)
+    for (let y = 0; y < h; y++) B[y] = Math.sin(y * 0.14 - T * 0.4)
+    for (let k = 0; k < w + h; k++) { Cx[k] = Math.sin(k * 0.065 + T * 0.3); D[k] = Math.sin(k * 0.085 - T * 0.35) }
     let p = 0
-    for (let y = 0; y < lh; y++) {
-      const v = (y + 0.5) * dv
-      for (let x = 0; x < lw; x++) {
-        const u = (x + 0.5) * du
-        const a1 = Math.sin(u * 0.84 + v * 0.21 + t * 0.33)
-        const a2 = Math.sin(v * 1.0 - u * 0.16 - t * 0.27)
-        const a3 = Math.sin((u + v) * 0.57 + t * 0.19)
-        const a4 = Math.sin((u - v) * 0.45 - t * 0.23)
-        const f = 0.5 + (a1 * 0.4 + a2 * 0.34 + a3 * 0.2 + a4 * 0.16) * 0.8
-
-        let band = 0
-        if (f >= SEA_EDGES[0]) band = 1
-        if (f >= SEA_EDGES[1]) band = 2
-        if (f >= SEA_EDGES[2]) band = 3
-        if (f >= SEA_EDGES[3]) band = 4
-
-        let foam = 0
-        let e
-        e = 1 - Math.abs(f - SEA_EDGES[0]) / SEA_FOAM_WIDTH
-        if (e > 0) foam = e * SEA_FOAM_W[0]
-        e = 1 - Math.abs(f - SEA_EDGES[1]) / SEA_FOAM_WIDTH
-        if (e > 0) { e *= SEA_FOAM_W[1]; if (e > foam) foam = e }
-        e = 1 - Math.abs(f - SEA_EDGES[2]) / SEA_FOAM_WIDTH
-        if (e > 0) { e *= SEA_FOAM_W[2]; if (e > foam) foam = e }
-        e = 1 - Math.abs(f - SEA_EDGES[3]) / SEA_FOAM_WIDTH
-        if (e > 0) { e *= SEA_FOAM_W[3]; if (e > foam) foam = e }
-
-        const b = SEA_BANDS[band]
-        data[p++] = b[0] + (SEA_FOAM[0] - b[0]) * foam
-        data[p++] = b[1] + (SEA_FOAM[1] - b[1]) * foam
-        data[p++] = b[2] + (SEA_FOAM[2] - b[2]) * foam
-        data[p++] = 255
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const f = 0.5 + (A[x] * 0.3 + B[y] * 0.28 + Cx[x + y] * 0.26 + D[x - y + h - 1] * 0.2) * 0.55
+        let lv = Math.floor(f * 3.6 + (BAYER[((y & 3) << 2) | (x & 3)] / 16 - 0.5) * 0.35)
+        lv = lv < 0 ? 0 : lv > 3 ? 3 : lv
+        const c = SEA_RGB[lv]
+        d[p++] = c[0]; d[p++] = c[1]; d[p++] = c[2]; d[p++] = 255
       }
     }
-    this.octx.putImageData(this.img, 0, 0)
-    ctx.imageSmoothingEnabled = true
-    ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(this.off, 0, 0, W, H)
-
-    const sx = W / worldW, sy = H / worldH
-    this.drawSparkles(ctx, sx, sy, t)
-    this.drawRipples(ctx, sx, sy, t, ripples)
   }
-  drawSparkles(ctx, sx, sy, t) {
-    const list = this.sparkles
-    ctx.save()
-    ctx.lineCap = 'round'
-    ctx.lineWidth = Math.max(1, sx * 0.018)
-    for (let i = 0; i < list.length; i++) {
-      const s = list[i]
-      const tw = Math.sin(t * s.rate + s.ph)
-      if (tw < 0.55) continue
-      const a = (tw - 0.55) / 0.45
-      const x = s.x * sx, y = s.y * sy
-      const r = s.sz * sx * (0.5 + a * 0.9)
-      ctx.strokeStyle = 'rgba(226,250,255,' + a * 0.45 + ')'
-      ctx.beginPath()
-      ctx.moveTo(x - r, y); ctx.lineTo(x + r, y)
-      ctx.moveTo(x, y - r); ctx.lineTo(x, y + r)
-      ctx.stroke()
-    }
-    ctx.restore()
-  }
-  drawRipples(ctx, sx, sy, t, ripples) {
-    if (!ripples || !ripples.length) return
-    ctx.save()
-    for (let i = 0; i < ripples.length; i++) {
-      const r = ripples[i]
-      const age = t - r.t0
-      if (age < 0 || age > WATER_LIFE) continue
-      const k = 1 - age / WATER_LIFE
-      const str = r.strength == null ? 1 : r.strength
-      const x = r.x * sx, y = r.y * sy
-      const ring = Math.max(0.02, age * (r.speed || 3.6)) * sx
-      ctx.strokeStyle = 'rgba(200,245,255,' + Math.min(0.75, 0.6 * k * k * str) + ')'
-      ctx.lineWidth = Math.max(1.2, sx * 0.05 * (0.4 + k * 0.6))
-      ctx.beginPath(); ctx.arc(x, y, ring, 0, Math.PI * 2); ctx.stroke()
-      if (ring > sx * 0.4) {
-        ctx.strokeStyle = 'rgba(200,245,255,' + Math.min(0.4, 0.26 * k * k * str) + ')'
-        ctx.lineWidth = Math.max(1, sx * 0.028 * k)
-        ctx.beginPath(); ctx.arc(x, y, ring * 0.6, 0, Math.PI * 2); ctx.stroke()
+  draw(g, w, h, t, ripples, cell) {
+    if (!this.img || this.w !== w || this.h !== h) {
+      this.img = g.createImageData(w, h); this.w = w; this.h = h; this.tick = -1
+      this.crests = []
+      for (let y = 4, row = 0; y < h; y += 11, row++) {
+        for (let x = (row % 2) * 9 - 6; x < w; x += 19) {
+          this.crests.push({ x: x + Math.floor(hash2(x, y) * 7), y: y + Math.floor(hash2(y, x) * 4), len: 3 + Math.floor(hash2(x + 1, y) * 3), ph: hash2(x, y + 7) * 6.28, rate: 0.6 + hash2(x + 3, y) * 0.9 })
+        }
       }
     }
-    ctx.restore()
+    const tick = Math.floor(t * 6)   // the sea moves at a steady 6 frames a second, like hand-drawn tiles
+    if (tick !== this.tick) { this.tick = tick; this.fill(tick / 6) }
+    g.putImageData(this.img, 0, 0)
+    const T = tick / 6
+    for (const c of this.crests) {
+      const s = Math.sin(T * c.rate + c.ph)
+      if (s < 0.05) continue
+      const x = c.x + Math.round(Math.sin(T * 0.4 + c.ph) * 2), y = c.y
+      g.fillStyle = s > 0.7 ? C.foamHi : C.foam
+      g.fillRect(x + 1, y, c.len, 1)
+      if (s > 0.35) { g.fillStyle = C.foam; g.fillRect(x, y + 1, 1, 1); g.fillRect(x + c.len + 1, y + 1, 1, 1) }
+      g.fillStyle = C.sea3; g.fillRect(x + 1, y + 1, c.len, 1)
+    }
+    if (ripples) {
+      for (const r of ripples) {
+        const age = t - r.t0
+        if (age < 0 || age > WATER_LIFE) continue
+        const rad = age * cell * 1.4
+        if (rad > cell * 1.6 * Math.min(1, (r.strength == null ? 1 : r.strength) + 0.3)) continue
+        const k = 1 - age / WATER_LIFE
+        ringPx(g, Math.round(r.x * cell), Math.round(r.y * cell), Math.max(1, Math.round(rad)), k > 0.75 ? C.foamHi : k > 0.55 ? C.foam : C.sea3)
+      }
+    }
   }
 }
 
-/* =========================================================================
-   Top-down ship renderer
-   ========================================================================= */
+/* ---- ships: built pixel by pixel from a hull outline, shaded light from the top-left ---- */
 const SPECS = {
-  carrier: { hw: 0.43, bow: 0.95, edge: '#46545f', mid: '#8798a4', deck: '#3d4953', line: '#222c34' },
-  battleship: { hw: 0.37, bow: 0.9, edge: '#4a5964', mid: '#9aa9b3', deck: '#7c8d99', line: '#232d35' },
-  cruiser: { hw: 0.33, bow: 0.8, edge: '#4d5c68', mid: '#a3b2bb', deck: '#82929e', line: '#242e36' },
-  submarine: { hw: 0.25, bow: 0.55, edge: '#1d3440', mid: '#3f6070', deck: '#2f4b59', line: '#12232c' },
-  destroyer: { hw: 0.28, bow: 0.75, edge: '#505f6b', mid: '#a9b8c1', deck: '#889aa6', line: '#252f37' },
+  carrier: { hw: 0.43, bow: 0.95, hull: ['#cbd4da', '#8a98a5', '#5b6875'] },
+  battleship: { hw: 0.37, bow: 0.9, hull: ['#c3ccd3', '#8494a2', '#55636f'] },
+  cruiser: { hw: 0.33, bow: 0.8, hull: ['#c9d1d6', '#8b99a6', '#5a6773'] },
+  submarine: { hw: 0.25, bow: 0.55, hull: ['#8fc0cc', '#5f93a0', '#43737f'] },
+  destroyer: { hw: 0.29, bow: 0.75, hull: ['#ccd5da', '#909eaa', '#5f6c78'] },
 }
-function hullPath(ctx, x0, x1, hw, bow, round) {
-  const sh = x1 - bow
-  ctx.beginPath()
-  if (round) {
-    ctx.moveTo(x0 + 0.2, -hw); ctx.lineTo(sh, -hw)
-    ctx.quadraticCurveTo(x1, -hw, x1, 0); ctx.quadraticCurveTo(x1, hw, sh, hw)
-    ctx.lineTo(x0 + 0.2, hw); ctx.quadraticCurveTo(x0, hw, x0, 0); ctx.quadraticCurveTo(x0, -hw, x0 + 0.2, -hw)
-  } else {
-    ctx.moveTo(x0, -hw * 0.82); ctx.lineTo(sh, -hw)
-    ctx.quadraticCurveTo(x1 - bow * 0.22, -hw * 0.82, x1, 0)
-    ctx.quadraticCurveTo(x1 - bow * 0.22, hw * 0.82, sh, hw)
-    ctx.lineTo(x0, hw * 0.82); ctx.quadraticCurveTo(x0 - 0.05, 0, x0, -hw * 0.82)
+const PLANE = ['.#...', '.#.#.', '#####', '.#.#.', '.#...']
+function buildShip(id, L, cell) {
+  const sp = SPECS[id], W = L * cell, H = cell, cy = H / 2
+  const cv = mkCanvas(W, H), g = cv.getContext('2d')
+  const hw = Math.max(1.6, sp.hw * cell), u0 = 1, u1 = W - 1, bowL = Math.max(2, sp.bow * cell), round = id === 'submarine'
+  const half = (u) => {
+    if (u < u0 || u > u1) return 0
+    if (round) {
+      if (u < u0 + hw) { const k = (u0 + hw - u) / hw; return hw * Math.sqrt(Math.max(0, 1 - k * k)) }
+      if (u > u1 - hw * 1.4) { const k = (u - (u1 - hw * 1.4)) / (hw * 1.4); return hw * Math.sqrt(Math.max(0, 1 - k * k)) }
+      return hw
+    }
+    if (u < u0 + 1.5) return hw * 0.8
+    if (u > u1 - bowL) return hw * Math.sqrt(Math.max(0, (u1 - u) / bowL))
+    return hw
   }
-  ctx.closePath()
+  const inside = (x, y) => x >= 0 && x < W && y >= 0 && y < H && Math.abs(y + 0.5 - cy) <= half(x + 0.5)
+  const deckTop = id === 'carrier' ? 0.78 : 0.5
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (!inside(x, y)) continue
+      const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1)
+      const hh = half(x + 0.5), rel = (y + 0.5 - cy) / hh
+      let col
+      if (edge) col = C.ink
+      else if (Math.abs(rel) <= deckTop && x > u0 + 1 && x < u1 - bowL * 0.55 && cell >= 6) {
+        if (id === 'carrier') col = (y + x) % 9 === 0 ? '#9aa3b0' : '#8891a0'
+        else if (id === 'submarine') col = '#4f7f8c'
+        else col = (y % 2 ? '#b98a52' : '#c99a5e')   // teak deck planks
+        if (id !== 'carrier' && id !== 'submarine' && hash2(x, y) < 0.08) col = '#9e7244'
+      } else col = rel < -0.4 ? sp.hull[0] : rel > 0.4 ? sp.hull[2] : sp.hull[1]
+      g.fillStyle = col; g.fillRect(x, y, 1, 1)
+    }
+  }
+  const at = (f) => Math.round(u0 + 2 + f * (u1 - u0 - bowL * 0.6 - 2)), mid = Math.floor(cy)
+  const box = (x, y, w, h, fill) => { g.fillStyle = C.ink; g.fillRect(x, y, w, h); g.fillStyle = fill; g.fillRect(x + 1, y + 1, w - 2, h - 2) }
+  const turret = (x, n) => {
+    g.fillStyle = C.ink
+    const rows = n === 3 ? [-1, 0, 1] : n === 1 ? [0] : [-1, 1]
+    for (const r of rows) g.fillRect(x + 2, mid + r, 3, 1)
+    g.fillRect(x - 1, mid - 2, 3, 5); g.fillRect(x - 2, mid - 1, 5, 3)
+    g.fillStyle = '#9aa8b4'; g.fillRect(x - 1, mid - 1, 3, 3)
+    g.fillStyle = '#e1e8ec'; g.fillRect(x - 1, mid - 1, 1, 1)
+  }
+  const funnel = (x) => { box(x - 1, mid - 2, 4, 4, '#5b5468'); g.fillStyle = '#76869a'; g.fillRect(x, mid - 1, 2, 1) }
+  const bridge = (x, w) => { box(x, mid - 3, w, 6, '#e6ecef'); g.fillStyle = C.ink; g.fillRect(x + w - 2, mid - 2, 1, 4); g.fillStyle = '#ffffff'; g.fillRect(x + 1, mid - 2, 1, 1) }
+  if (cell >= 12) {
+    if (id === 'carrier') {
+      for (let x = at(0.04); x < at(1) + 4; x += 4) { g.fillStyle = C.foamHi; g.fillRect(x, mid + 1, 2, 1) }
+      g.fillStyle = C.yellow; for (let k = 0; k < 18; k++) g.fillRect(at(0.08) + k, mid - 1 - Math.floor(k / 6), 1, 1)
+      for (const f of [0.15, 0.4, 0.65]) PX.map(g, PLANE, { '#': '#d6dde2' }, at(f), mid - 6)
+      box(at(0.52), mid + 3, 9, 4, '#e6ecef'); g.fillStyle = C.ink; g.fillRect(at(0.52) + 5, mid + 4, 1, 2)
+    } else if (id === 'battleship') { turret(at(0.02), 3); funnel(at(0.3)); bridge(at(0.42), 6); turret(at(0.72), 3); turret(at(0.92), 2) }
+    else if (id === 'cruiser') { turret(at(0.02), 2); funnel(at(0.3)); bridge(at(0.5), 6); turret(at(0.95), 2) }
+    else if (id === 'destroyer') { turret(at(0.0), 1); funnel(at(0.25)); bridge(at(0.5), 5); turret(at(1.0), 2) }
+    else if (id === 'submarine') {
+      const x = Math.round(W * 0.42)
+      g.fillStyle = C.ink; g.fillRect(x - 1, mid - 2, 7, 4); g.fillRect(x, mid - 3, 5, 6)
+      g.fillStyle = '#5f93a0'; g.fillRect(x, mid - 2, 5, 4); g.fillStyle = '#8fc0cc'; g.fillRect(x, mid - 2, 2, 1)
+      g.fillStyle = C.ink; g.fillRect(x + 2, mid - 5, 1, 2)
+      g.fillStyle = '#43737f'; g.fillRect(u0 + 3, mid, W - 10, 1)
+    }
+  } else if (cell >= 6 && id !== 'carrier') {
+    g.fillStyle = '#e6ecef'; g.fillRect(Math.round(W * 0.45), mid - 1, 2, 2)
+  }
+  return cv
 }
-function turret(ctx, x, y, r, barrels, aim) {
-  barrels = barrels || 2; aim = aim || 0
-  ctx.save(); ctx.translate(x, y); ctx.rotate(aim)
-  ctx.strokeStyle = '#1d262d'; ctx.lineCap = 'round'; ctx.lineWidth = r * 0.34
-  const spread = barrels === 3 ? r * 0.55 : r * 0.38
-  const list = barrels === 3 ? [-spread, 0, spread] : barrels === 1 ? [0] : [-spread, spread]
-  for (const oy of list) { ctx.beginPath(); ctx.moveTo(r * 0.3, oy); ctx.lineTo(r * 2.5, oy); ctx.stroke() }
-  ctx.fillStyle = '#6d7e8a'; ctx.strokeStyle = '#1d262d'; ctx.lineWidth = 0.02
-  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
-  ctx.fillStyle = '#93a3ae'
-  ctx.beginPath(); ctx.arc(-r * 0.15, -r * 0.15, r * 0.5, 0, Math.PI * 2); ctx.fill()
-  ctx.restore()
+// recolour a sprite pixel by pixel: sunk (burnt), valid (green) or invalid (red)
+function recolor(src, mode) {
+  const cv = mkCanvas(src.width, src.height), g = cv.getContext('2d')
+  g.drawImage(src, 0, 0)
+  const im = g.getImageData(0, 0, cv.width, cv.height), d = im.data
+  const BURN = [[63, 56, 81], [94, 74, 84], [122, 92, 96], [150, 110, 104]]
+  const tint = mode === 'valid' ? [95, 208, 122] : mode === 'invalid' ? [216, 80, 58] : mode === 'shadow' ? [79, 151, 173] : null
+  for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+    if (d[i + 3] < 128) continue
+    const x = p % cv.width, y = (p / cv.width) | 0
+    if (mode === 'shadow') { d[i] = tint[0]; d[i + 1] = tint[1]; d[i + 2] = tint[2]; continue }
+    const isInk = d[i] === 63 && d[i + 1] === 56 && d[i + 2] === 81
+    if (mode === 'sunk') {
+      if (isInk) continue
+      const lum = (d[i] + d[i + 1] + d[i + 2]) / 765
+      const c = hash2(x, y) < 0.12 ? [174, 68, 78] : BURN[Math.min(3, Math.floor(lum * 4.2))]
+      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]
+    } else if (!isInk) {
+      d[i] = Math.round(d[i] * 0.5 + tint[0] * 0.5); d[i + 1] = Math.round(d[i + 1] * 0.5 + tint[1] * 0.5); d[i + 2] = Math.round(d[i + 2] * 0.5 + tint[2] * 0.5)
+    }
+  }
+  g.putImageData(im, 0, 0)
+  return cv
 }
-function funnel(ctx, x, y, rx, ry) {
-  ctx.fillStyle = '#28333b'; ctx.strokeStyle = '#11181d'; ctx.lineWidth = 0.02
-  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
-  ctx.fillStyle = '#0c1115'
-  ctx.beginPath(); ctx.ellipse(x, y, rx * 0.6, ry * 0.6, 0, 0, Math.PI * 2); ctx.fill()
-}
-function bridge(ctx, x, y, w, h) {
-  ctx.fillStyle = '#b6c3cb'; ctx.strokeStyle = '#2a353d'; ctx.lineWidth = 0.02
-  ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, 0.04); ctx.fill(); ctx.stroke()
-  ctx.fillStyle = '#5a6b77'
-  ctx.fillRect(x - w * 0.28, y - h * 0.3, w * 0.56, h * 0.3)
-}
-function plane(ctx, x, y, rot) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot)
-  ctx.fillStyle = '#cfd7dc'; ctx.strokeStyle = '#27323a'; ctx.lineWidth = 0.012
-  ctx.beginPath(); ctx.roundRect(-0.14, -0.022, 0.3, 0.044, 0.02); ctx.fill(); ctx.stroke()
-  ctx.beginPath()
-  ctx.moveTo(-0.01, -0.13); ctx.lineTo(0.05, 0); ctx.lineTo(-0.01, 0.13); ctx.lineTo(-0.045, 0.13)
-  ctx.lineTo(-0.02, 0); ctx.lineTo(-0.045, -0.13); ctx.closePath(); ctx.fill(); ctx.stroke()
-  ctx.beginPath()
-  ctx.moveTo(-0.13, -0.002); ctx.lineTo(-0.16, -0.06); ctx.lineTo(-0.12, -0.06); ctx.lineTo(-0.1, 0)
-  ctx.lineTo(-0.12, 0.06); ctx.lineTo(-0.16, 0.06); ctx.closePath(); ctx.fill()
-  ctx.restore()
+const shipCache = new Map()
+function shipSprite(id, cell, mode, orient) {   // orient: 'h' (bow right), 'v' (bow down), 'l' (bow left)
+  const key = id + '|' + cell + '|' + (mode || '') + '|' + orient
+  let cv = shipCache.get(key)
+  if (cv) return cv
+  if (orient !== 'h') {
+    const src = shipSprite(id, cell, mode, 'h')
+    cv = orient === 'v' ? mkCanvas(src.height, src.width) : mkCanvas(src.width, src.height)
+    const g = cv.getContext('2d')
+    if (orient === 'v') { g.translate(src.height, 0); g.rotate(Math.PI / 2) } else { g.translate(src.width, 0); g.scale(-1, 1) }
+    g.drawImage(src, 0, 0)
+  } else if (mode) cv = recolor(shipSprite(id, cell, null, 'h'), mode)
+  else cv = buildShip(id, FLEET.find((f) => f.id === id).length, cell)
+  shipCache.set(key, cv)
+  return cv
 }
 function hashPhase(id) {
   let h = 0
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0
   return (Math.abs(h) % 628) / 100
 }
-function shipDetails(ctx, id, L, spec, x0, x1) {
-  const hw = spec.hw
-  switch (id) {
-    case 'carrier':
-      ctx.save()
-      ctx.strokeStyle = 'rgba(240,245,248,.85)'; ctx.lineWidth = 0.022; ctx.setLineDash([0.13, 0.1])
-      ctx.beginPath(); ctx.moveTo(x0 + 0.25, 0.06); ctx.lineTo(x1 - 0.55, 0.06); ctx.stroke()
-      ctx.setLineDash([])
-      ctx.strokeStyle = 'rgba(255,200,70,.75)'; ctx.lineWidth = 0.02
-      ctx.beginPath(); ctx.moveTo(x0 + 0.3, -0.2); ctx.lineTo(x1 - 0.8, -0.06); ctx.stroke()
-      ctx.restore()
-      plane(ctx, x0 + 0.62, -0.19, 0.1); plane(ctx, x0 + 1.25, -0.19, -0.05)
-      plane(ctx, x0 + 1.9, -0.19, 0.08); plane(ctx, x0 + 0.9, 0.27, Math.PI + 0.1)
-      bridge(ctx, x0 + L * 0.5 + 0.1, hw * 0.62, 0.52, 0.17)
-      ctx.fillStyle = '#d5dde2'
-      ctx.beginPath(); ctx.arc(x0 + L * 0.5 + 0.05, hw * 0.62, 0.045, 0, Math.PI * 2); ctx.fill()
-      break
-    case 'battleship':
-      funnel(ctx, x0 + 0.78, 0, 0.12, 0.11); bridge(ctx, x0 + 1.45, 0, 0.42, 0.26)
-      turret(ctx, x0 + 0.24, 0, 0.13, 3); turret(ctx, x1 - 1.0, 0, 0.14, 3); turret(ctx, x1 - 0.5, 0, 0.12, 2)
-      break
-    case 'cruiser':
-      funnel(ctx, x0 + 0.55, 0, 0.1, 0.09); bridge(ctx, x0 + 1.15, 0, 0.34, 0.22)
-      turret(ctx, x0 + 0.2, 0, 0.11, 2); turret(ctx, x1 - 0.55, 0, 0.12, 2)
-      break
-    case 'submarine':
-      ctx.strokeStyle = 'rgba(160,210,225,.35)'; ctx.lineWidth = 0.02
-      ctx.beginPath(); ctx.moveTo(x0 + 0.35, 0); ctx.lineTo(x1 - 0.35, 0); ctx.stroke()
-      ctx.fillStyle = '#1b303a'; ctx.strokeStyle = '#0d1c23'; ctx.lineWidth = 0.02
-      ctx.beginPath(); ctx.ellipse(x0 + L * 0.5 + 0.05, 0, 0.26, 0.13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
-      ctx.lineWidth = 0.022
-      ctx.beginPath(); ctx.moveTo(x0 + L * 0.5 + 0.1, 0); ctx.lineTo(x0 + L * 0.5 + 0.1, -0.2); ctx.stroke()
-      ctx.fillStyle = '#304d5a'
-      ctx.beginPath()
-      ctx.moveTo(x0 + 0.1, 0); ctx.lineTo(x0 - 0.04, -0.3); ctx.lineTo(x0 + 0.16, -0.24)
-      ctx.lineTo(x0 + 0.24, 0); ctx.lineTo(x0 + 0.16, 0.24); ctx.lineTo(x0 - 0.04, 0.3)
-      ctx.closePath(); ctx.fill()
-      break
-    case 'destroyer':
-      funnel(ctx, x0 + 0.38, 0, 0.09, 0.08); bridge(ctx, x0 + 0.78, 0, 0.26, 0.17)
-      turret(ctx, x1 - 0.55, 0, 0.1, 2); turret(ctx, x0 + 0.1, 0, 0.085, 1)
-      break
-  }
-}
-function drawShip(ctx, o) {
-  const spec = SPECS[o.id]
-  const L = o.length
-  const x0 = -0.5 + 0.03
-  const x1 = L - 0.5 - 0.03
-  const round = o.id === 'submarine'
-  const phase = hashPhase(o.id)
-  const bobY = o.bob ? Math.sin(o.t * 1.25 + phase) * 0.014 : 0
-  const bobR = o.bob ? Math.sin(o.t * 0.9 + phase * 1.7) * 0.012 : 0
-  const lift = o.lifted ? 1.05 : 1
+// x, y: top-left of the ship's first cell in art pixels
+function drawShip(g, o) {
+  const orient = o.orient || (o.horizontal ? 'h' : 'v')
   const sunk = o.tint === 'sunk'
-
-  ctx.save()
-  ctx.globalAlpha = o.alpha == null ? 1 : o.alpha
-
-  ctx.save()
-  const sOff = o.lifted ? 0.2 : 0.08
-  ctx.translate(o.x + o.cell * sOff, o.y + o.cell * (sOff + 0.04))
-  ctx.rotate(o.angle); ctx.scale(o.cell * lift, o.cell * lift)
-  ctx.fillStyle = sunk ? 'rgba(0,10,14,.18)' : 'rgba(0,18,28,.34)'
-  hullPath(ctx, x0, x1, spec.hw, spec.bow, round); ctx.fill()
-  ctx.restore()
-
-  ctx.translate(o.x, o.y); ctx.rotate(o.angle + bobR)
-  ctx.scale(o.cell * lift, o.cell * lift); ctx.translate(0, bobY)
-
-  if (o.foam !== false) {
-    ctx.save(); ctx.lineJoin = 'round'
-    ctx.strokeStyle = 'rgba(230,250,255,' + (0.22 + 0.1 * Math.sin(o.t * 2 + phase)) + ')'
-    ctx.lineWidth = 0.1
-    hullPath(ctx, x0, x1, spec.hw + 0.02, spec.bow, round); ctx.stroke()
-    ctx.restore()
+  const img = shipSprite(o.id, o.cell, o.tint || null, orient)
+  const lift = o.lifted ? 2 : 0
+  const bob = o.bob && Math.sin(o.t * 1.6 + hashPhase(o.id)) > 0.4 ? 1 : 0
+  g.drawImage(shipSprite(o.id, o.cell, 'shadow', orient), o.x + 1 + lift, o.y + 2 + lift)
+  if (o.wake && !sunk) {   // foam churned up behind the stern, flickering
+    const f = Math.floor(o.t * 6) % 2, mid = Math.floor(o.cell / 2)
+    g.fillStyle = C.foam
+    for (let k = 1; k <= 4; k++) {
+      const spread = Math.floor(k / 2) + f
+      if (orient === 'h') { g.fillRect(o.x - k, o.y + mid - spread, 1, 1); g.fillRect(o.x - k, o.y + mid + spread - 1, 1, 1) }
+      else if (orient === 'l') { g.fillRect(o.x + img.width + k - 1, o.y + mid - spread, 1, 1); g.fillRect(o.x + img.width + k - 1, o.y + mid + spread - 1, 1, 1) }
+      else { g.fillRect(o.x + mid - spread, o.y - k, 1, 1); g.fillRect(o.x + mid + spread - 1, o.y - k, 1, 1) }
+    }
   }
-  if (!sunk && o.foam !== false) {
-    const g = ctx.createLinearGradient(x0, 0, x0 - 0.5, 0)
-    g.addColorStop(0, 'rgba(235,252,255,.32)'); g.addColorStop(1, 'rgba(235,252,255,0)')
-    ctx.fillStyle = g
-    ctx.beginPath()
-    ctx.moveTo(x0 + 0.05, -spec.hw * 0.6)
-    ctx.lineTo(x0 - 0.5, -spec.hw * 0.95 - 0.04 * Math.sin(o.t * 2 + phase))
-    ctx.lineTo(x0 - 0.5, spec.hw * 0.95 + 0.04 * Math.sin(o.t * 2.3 + phase))
-    ctx.lineTo(x0 + 0.05, spec.hw * 0.6)
-    ctx.closePath(); ctx.fill()
-  }
-
-  const grad = ctx.createLinearGradient(0, -spec.hw, 0, spec.hw)
-  grad.addColorStop(0, spec.edge); grad.addColorStop(0.5, spec.mid); grad.addColorStop(1, spec.edge)
-  ctx.fillStyle = grad; ctx.strokeStyle = spec.line; ctx.lineWidth = 0.03; ctx.lineJoin = 'round'
-  hullPath(ctx, x0, x1, spec.hw, spec.bow, round); ctx.fill(); ctx.stroke()
-
-  ctx.fillStyle = spec.deck; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 0.015
-  hullPath(ctx, x0 + 0.07, x1 - 0.1, spec.hw * (o.id === 'carrier' ? 0.9 : 0.72), spec.bow * 0.85, round)
-  ctx.fill(); ctx.stroke()
-
-  shipDetails(ctx, o.id, L, spec, x0, x1)
-
-  if (round) {
-    ctx.fillStyle = 'rgba(20,120,150,.22)'
-    hullPath(ctx, x0, x1, spec.hw, spec.bow, true); ctx.fill()
-  }
-  if (o.tint === 'valid') {
-    ctx.fillStyle = 'rgba(70,240,150,.32)'; hullPath(ctx, x0, x1, spec.hw, spec.bow, round); ctx.fill()
-  } else if (o.tint === 'invalid') {
-    ctx.fillStyle = 'rgba(255,70,70,.42)'; hullPath(ctx, x0, x1, spec.hw, spec.bow, round); ctx.fill()
-  } else if (sunk) {
-    ctx.fillStyle = 'rgba(14,8,4,.62)'; hullPath(ctx, x0, x1, spec.hw, spec.bow, round); ctx.fill()
-    ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 0.03
-    ctx.beginPath()
-    ctx.moveTo(x0 + L * 0.3, -spec.hw); ctx.lineTo(x0 + L * 0.34, 0.05); ctx.lineTo(x0 + L * 0.28, spec.hw)
-    ctx.moveTo(x0 + L * 0.68, -spec.hw); ctx.lineTo(x0 + L * 0.64, -0.04); ctx.lineTo(x0 + L * 0.7, spec.hw)
-    ctx.stroke()
-  }
-  ctx.restore()
+  g.drawImage(img, o.x, o.y - lift - bob)
 }
-
 function drawShipIcon(canvas, id, length, cell, sunk) {
-  const w = Math.round(cell * (length + 0.4))
-  const h = Math.round(cell * 1.05)
-  const dpr = Math.min(2, window.devicePixelRatio || 1)
-  canvas.width = w * dpr; canvas.height = h * dpr
-  canvas.style.width = w + 'px'; canvas.style.height = h + 'px'
-  const ctx = canvas.getContext('2d')
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  ctx.clearRect(0, 0, w, h)
-  drawShip(ctx, { id, length, x: cell * 0.7, y: h / 2, angle: 0, cell, t: 0, foam: false, tint: sunk ? 'sunk' : null })
+  const art = cell < 12 ? 6 : 8
+  const img = shipSprite(id, art, sunk ? 'sunk' : null, 'h')
+  canvas.width = img.width; canvas.height = img.height
+  canvas.style.width = img.width * 2 + 'px'; canvas.style.height = img.height * 2 + 'px'
+  const g = canvas.getContext('2d')
+  g.clearRect(0, 0, img.width, img.height)
+  g.drawImage(img, 0, 0)
 }
 
-/* =========================================================================
-   Particles
-   ========================================================================= */
+/* ---- little hand-made sprites ---- */
+const FLAME = [
+  ['..y..', '.yoy.', '.yoy.', 'yorry', 'orwro', '.rrr.'],
+  ['.y...', '..y..', '.yoy.', 'yoroy', 'orwro', '.rrr.'],
+  ['...y.', '..yy.', '.yoy.', 'yorry', 'orwro', '.rrr.'],
+]
+const FLAME_C = { y: C.yellow, o: C.orange, r: C.red, w: C.white }
+const ANCHOR = [
+  '......kkkk......', '.....khbbbk.....', '.....kbkkbk.....', '.....kbbbdk.....', '......kbdk......', '...kkkkbdkkkk...',
+  '...khbbbbbbdk...', '...kkkkbdkkkk...', '......kbdk......', '......kbdk......', '.k....kbdk....k.', 'khk...kbdk...kbk',
+  'kbbk..kbdk..kbdk', '.kbbkkkbdkkkbdk.', '..kbbbbbbbbddk..', '...kkkkkkkkkk...',
+]
+const SHELL = ['.kk.', 'khbk', 'kbbk', 'kbdk', 'kmmk', 'kbdk', 'kbdk', 'kbdk', 'kkkk']
+
+/* ---- particles: same motion as before, drawn as palette squares ---- */
 const rnd = (a, b) => a + Math.random() * (b - a)
 class Fx {
   constructor() { this.ps = [] }
@@ -843,6 +788,7 @@ class Fx {
   splash(x, y) {
     this.P('ring', x, y, { max: 0.9, size: 0.1, grow: 2.2 })
     this.P('ring', x, y, { life: -0.12, max: 0.9, size: 0.1, grow: 1.5 })
+    this.P('column', x, y, { max: 0.6, size: 0.3 })
     for (let i = 0; i < 22; i++) {
       const a = Math.random() * Math.PI * 2, s = rnd(0.2, 1.4)
       this.P('drop', x, y, { vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rnd(1.6, 3.6), max: 1.2, size: rnd(0.035, 0.075) })
@@ -875,96 +821,146 @@ class Fx {
     }
     this.ps = this.ps.filter((p) => p.life < p.max)
   }
-  draw(ctx, ox, oy, cell) {
-    for (const p of this.ps) {
-      if (p.life < 0) continue
-      const f = p.life / p.max
-      const X = (p.x + ox) * cell, Y = (p.y + oy) * cell
-      if (p.kind === 'smoke') {
-        const shade = Math.round(20 + (1 - (p.dark == null ? 0.4 : p.dark)) * 90)
-        ctx.fillStyle = 'rgba(' + shade + ',' + (shade + 4) + ',' + (shade + 8) + ',' + 0.32 * (1 - f) * Math.min(1, f * 6) + ')'
-        ctx.beginPath(); ctx.arc(X, Y, p.size * cell, 0, Math.PI * 2); ctx.fill()
-      } else if (p.kind === 'ring') {
-        ctx.strokeStyle = 'rgba(235,252,255,' + 0.7 * (1 - f) + ')'
-        ctx.lineWidth = Math.max(1, cell * 0.04 * (1 - f))
-        ctx.beginPath(); ctx.arc(X, Y, p.size * cell, 0, Math.PI * 2); ctx.stroke()
-      } else if (p.kind === 'drop') {
-        const s = p.size * cell * (1 + p.z * 0.25)
-        ctx.fillStyle = 'rgba(240,252,255,' + 0.85 * (1 - f * 0.5) + ')'
-        ctx.beginPath(); ctx.arc(X, Y - p.z * cell * 0.35, s, 0, Math.PI * 2); ctx.fill()
+  draw(g, ox, oy, cell) {
+    const FIRE = [C.white, C.yellow, C.orange, C.red, C.redD]
+    for (const pass of [0, 1]) {   // smoke, rings and water first; fire on top
+      for (const p of this.ps) {
+        if (p.life < 0) continue
+        const f = p.life / p.max
+        const X = Math.round((p.x + ox) * cell), Y = Math.round((p.y + oy) * cell)
+        const hot = p.kind === 'fire' || p.kind === 'spark' || p.kind === 'flash'
+        if (hot !== !!pass) continue
+        if (p.kind === 'smoke') {
+          if (f > 0.85) continue
+          const s = Math.max(1, Math.round(p.size * cell))
+          g.fillStyle = (p.dark >= 0.6 ? f < 0.5 : f < 0.2) ? C.smoke0 : f < 0.6 ? C.smoke1 : C.smoke2
+          g.fillRect(X - (s >> 1), Y - (s >> 1), s, s)
+        } else if (p.kind === 'ring') {
+          ringPx(g, X, Y, Math.max(1, Math.round(p.size * cell)), f < 0.45 ? C.foamHi : C.foam)
+        } else if (p.kind === 'column') {   // a white water spout for a miss, a few frames tall then gone
+          const hgt = Math.round(cell * 0.9 * Math.sin(Math.PI * Math.min(1, f * 1.2)))
+          g.fillStyle = C.foam; g.fillRect(X - 2, Y - hgt, 5, hgt)
+          g.fillStyle = C.foamHi; g.fillRect(X - 1, Y - hgt - 1, 3, hgt)
+        } else if (p.kind === 'drop') {
+          g.fillStyle = f < 0.5 ? C.foamHi : C.foam
+          g.fillRect(X, Math.round(Y - p.z * cell * 0.35), p.size * cell > 0.8 ? 2 : 1, p.size * cell > 0.8 ? 2 : 1)
+        } else if (p.kind === 'fire') {
+          const s = Math.max(1, Math.round(p.size * cell))
+          g.fillStyle = FIRE[Math.min(4, Math.floor(f * 5))]
+          g.fillRect(X - (s >> 1), Y - (s >> 1), s, s)
+        } else if (p.kind === 'spark') {
+          g.fillStyle = f < 0.5 ? C.yellow : C.orange
+          g.fillRect(X, Y, 1, 1)
+        } else if (p.kind === 'flash') {
+          if (f > 0.8) continue
+          const r = p.size * cell * (0.4 + f * 0.9)
+          fillCircle(g, X, Y, r, f < 0.4 ? C.orange : C.red)
+          fillCircle(g, X, Y, r * 0.66, C.yellow)
+          if (f < 0.5) fillCircle(g, X, Y, r * 0.33, C.white)
+        }
       }
     }
-    ctx.save()
-    ctx.globalCompositeOperation = 'lighter'
-    for (const p of this.ps) {
-      if (p.life < 0) continue
-      const f = p.life / p.max
-      const X = (p.x + ox) * cell, Y = (p.y + oy) * cell
-      if (p.kind === 'fire') {
-        const g = Math.round(210 * (1 - f) + 40)
-        ctx.fillStyle = 'rgba(255,' + g + ',' + Math.round(40 * (1 - f)) + ',' + 0.55 * (1 - f) + ')'
-        ctx.beginPath(); ctx.arc(X, Y, Math.max(0.5, p.size * cell), 0, Math.PI * 2); ctx.fill()
-      } else if (p.kind === 'spark') {
-        ctx.strokeStyle = 'rgba(255,' + Math.round(220 - 120 * f) + ',90,' + (1 - f) + ')'
-        ctx.lineWidth = Math.max(1, p.size * cell * 0.8); ctx.lineCap = 'round'
-        ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X - p.vx * cell * 0.05, Y - p.vy * cell * 0.05); ctx.stroke()
-      } else if (p.kind === 'flash') {
-        const r = p.size * cell * (0.4 + f * 0.9)
-        const g = ctx.createRadialGradient(X, Y, 0, X, Y, r)
-        g.addColorStop(0, 'rgba(255,250,210,' + 0.95 * (1 - f) + ')')
-        g.addColorStop(0.35, 'rgba(255,170,60,' + 0.6 * (1 - f) + ')')
-        g.addColorStop(1, 'rgba(255,80,20,0)')
-        ctx.fillStyle = g
-        ctx.beginPath(); ctx.arc(X, Y, r, 0, Math.PI * 2); ctx.fill()
-      }
-    }
-    ctx.restore()
   }
 }
 
 /* =========================================================================
-   Board canvas (water, ships, fire, ghost, reticle, shells, radar)
+   Board canvas (water, ships, fire, ghost, reticle, shells, radar): a 160 x 160 art-pixel chart,
+   14 pixels a cell inside a 10-pixel wooden dock frame
    ========================================================================= */
-const PAD = 0.8
+const CELL = 14, PADPX = 10, ART = SIZE * CELL + PADPX * 2
+const PAD = PADPX / CELL
 const WORLD = SIZE + PAD * 2
 const clamp01 = (v) => Math.max(0, Math.min(1, v))
 
-function drawFinger(ctx, fx, fy, tx, ty, cell, t) {
-  ctx.save()
-  ctx.setLineDash([cell * 0.1, cell * 0.12])
-  ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = Math.max(1.5, cell * 0.035)
-  ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(tx, ty); ctx.stroke()
-  ctx.setLineDash([])
-  const g = ctx.createRadialGradient(fx, fy, 0, fx, fy, cell * 0.9)
-  g.addColorStop(0, 'rgba(255,255,255,.28)'); g.addColorStop(1, 'rgba(255,255,255,0)')
-  ctx.fillStyle = g
-  ctx.beginPath(); ctx.arc(fx, fy, cell * 0.9, 0, Math.PI * 2); ctx.fill()
-  ctx.strokeStyle = 'rgba(255,255,255,.7)'
-  ctx.beginPath(); ctx.arc(fx, fy, cell * (0.55 + 0.04 * Math.sin(t * 6)), 0, Math.PI * 2); ctx.stroke()
-  ctx.restore()
+// the wooden frame with the chart letters and numbers, and the dotted grid: drawn once
+const FRAME = (() => {
+  const cv = mkCanvas(ART, ART), g = cv.getContext('2d')
+  const band = (x, y, w, h, vertical) => {
+    g.fillStyle = C.wood2; g.fillRect(x, y, w, h)
+    for (let j = 0; j < (vertical ? w : h); j++) for (let i = 0; i < (vertical ? h : w); i++) {
+      const px = vertical ? x + j : x + i, py = vertical ? y + i : y + j
+      const r = hash2(px, py)
+      if (j === 0) g.fillStyle = C.woodHi
+      else if (j === (vertical ? w : h) - 1) g.fillStyle = C.wood1
+      else if ((i + (j > 4 ? 11 : 0)) % 23 === 0) g.fillStyle = C.wood0
+      else if (r < 0.025) g.fillStyle = C.wood1
+      else continue
+      g.fillRect(px, py, 1, 1)
+    }
+  }
+  band(1, 1, ART - 2, PADPX - 2, false); band(1, ART - PADPX + 1, ART - 2, PADPX - 2, false)
+  band(1, PADPX - 1, PADPX - 2, ART - PADPX * 2 + 2, true); band(ART - PADPX + 1, PADPX - 1, PADPX - 2, ART - PADPX * 2 + 2, true)
+  g.fillStyle = C.ink
+  g.fillRect(0, 0, ART, 1); g.fillRect(0, ART - 1, ART, 1); g.fillRect(0, 0, 1, ART); g.fillRect(ART - 1, 0, 1, ART)
+  g.fillRect(PADPX - 1, PADPX - 1, ART - PADPX * 2 + 2, 1); g.fillRect(PADPX - 1, ART - PADPX, ART - PADPX * 2 + 2, 1)
+  g.fillRect(PADPX - 1, PADPX - 1, 1, ART - PADPX * 2 + 2); g.fillRect(ART - PADPX, PADPX - 1, 1, ART - PADPX * 2 + 2)
+  for (const [x, y] of [[2, 2], [ART - 5, 2], [2, ART - 5], [ART - 5, ART - 5]]) {   // brass bolts in the corners
+    g.fillStyle = C.ink; g.fillRect(x, y, 3, 3); g.fillStyle = C.brass; g.fillRect(x, y, 2, 2); g.fillStyle = C.brassHi; g.fillRect(x, y, 1, 1)
+  }
+  for (let i = 0; i < SIZE; i++) {
+    const cx = PADPX + i * CELL + (CELL >> 1)
+    tinyText(g, LETTERS[i], cx - 1, 3, C.ink, C.woodHi)
+    const s = String(i + 1)
+    tinyText(g, s, Math.round((PADPX - textW(s)) / 2), cx - 2, C.ink, C.woodHi)
+  }
+  return cv
+})()
+const GRID = (() => {
+  const cv = mkCanvas(ART, ART), g = cv.getContext('2d')
+  for (let i = 1; i < SIZE; i++) {
+    const p = PADPX + i * CELL
+    linePx(g, p, PADPX, p, ART - PADPX - 1, 'rgba(63,56,81,.22)', 2)
+    linePx(g, PADPX, p, ART - PADPX - 1, p, 'rgba(63,56,81,.22)', 2)
+  }
+  g.fillStyle = 'rgba(255,255,255,.7)'
+  for (let i = 1; i < SIZE; i++) for (let j = 1; j < SIZE; j++) g.fillRect(PADPX + i * CELL, PADPX + j * CELL, 1, 1)
+  return cv
+})()
+const slickCache = new Map()
+function slick(len, horizontal) {   // a dithered oil slick under a sunk ship
+  const key = len + (horizontal ? 'h' : 'v')
+  if (slickCache.has(key)) return slickCache.get(key)
+  const w = (horizontal ? len : 1) * CELL + 8, h = (horizontal ? 1 : len) * CELL + 8
+  const cv = mkCanvas(w, h), g = cv.getContext('2d')
+  g.fillStyle = '#4f8fa3'
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dx = (x + 0.5 - w / 2) / (w / 2), dy = (y + 0.5 - h / 2) / (h / 2)
+    const d = dx * dx + dy * dy
+    if (d < 0.55 || (d < 1 && (x + y) % 2 === 0)) g.fillRect(x, y, 1, 1)
+  }
+  slickCache.set(key, cv)
+  return cv
+}
+
+function drawFinger(g, fx, fy, tx, ty, cell, t) {
+  linePx(g, fx, fy, tx, ty, 'rgba(255,255,255,.6)', 3)
+  ringPx(g, fx, fy, Math.round(cell * 0.55) + (Math.floor(t * 4) % 2), 'rgba(255,255,255,.8)')
 }
 
 class BoardView {
   constructor(wrap, canvas, kind, getProps) {
     this.wrap = wrap; this.canvas = canvas; this.kind = kind; this.getProps = getProps
+    canvas.width = ART; canvas.height = ART
     this.ctx = canvas.getContext('2d')
-    this.water = new Water(150)
+    this.water = new Water()
     this.fx = new Fx()
     this.ripples = []; this.shells = []; this.shake_ = 0
     this.last = performance.now() / 1000
-    this.gh = { x: 0, y: 0, a: 0, active: false }
+    this.gh = { x: 0, y: 0, active: false }
     this.onPointer = null
     new ResizeObserver(() => this.resize()).observe(wrap)
+    window.addEventListener('resize', () => this.resize())
     this.resize()
     this.bindPointer()
     requestAnimationFrame((ms) => this.frame(ms))
   }
-  resize() {
-    const w = this.wrap.clientWidth
-    if (w < 2) return
-    const dpr = Math.min(2, window.devicePixelRatio || 1)
-    const px = Math.round(w * dpr)
-    if (this.canvas.width !== px) { this.canvas.width = px; this.canvas.height = px }
+  resize() {   // whole-number scale only: as big as the column allows, kept short enough for the screen
+    const avail = this.wrap.clientWidth
+    if (avail < 2) return
+    let s = Math.floor(Math.min(avail, window.innerHeight - 110) / ART)
+    if (s < 2 && avail >= ART * 2) s = 2
+    const px = s >= 1 ? ART * s : avail   // shortcut: under 160px wide the board scales by a fraction; no real screen is that narrow
+    this.canvas.style.width = px + 'px'; this.canvas.style.height = px + 'px'
   }
   now() { return performance.now() / 1000 }
   toCell(clientX, clientY) {
@@ -1034,68 +1030,30 @@ class BoardView {
     const t = nowMs / 1000
     const dt = Math.min(0.05, Math.max(0.001, t - this.last))
     this.last = t
-    const canvas = this.canvas, ctx = this.ctx, kind = this.kind
-    const W = canvas.width
-    if (W < 2) return
-    const cell = W / WORLD
+    const canvas = this.canvas, g = this.ctx, kind = this.kind
+    const cell = CELL
     const p = this.getProps()
-    const toPx = (v) => (v + PAD) * cell
+    const toPx = (v) => Math.round((v + PAD) * cell)
     canvas.style.touchAction = p.interactive ? 'none' : 'auto'
     canvas.style.cursor = p.interactive ? p.cursor : 'default'
 
-    ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.clearRect(0, 0, W, W)
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.imageSmoothingEnabled = false
     this.ripples = this.ripples.filter((r) => t - r.t0 < 3.3)
-    this.water.draw(ctx, W, W, WORLD, WORLD, t, this.ripples)
-
-    // frame
-    ctx.fillStyle = 'rgba(2,16,26,.42)'
-    const pp = PAD * cell
-    ctx.fillRect(0, 0, W, pp); ctx.fillRect(0, W - pp, W, pp)
-    ctx.fillRect(0, pp, pp, W - pp * 2); ctx.fillRect(W - pp, pp, pp, W - pp * 2)
-
-    // grid
-    ctx.strokeStyle = 'rgba(205,240,255,.14)'
-    ctx.lineWidth = Math.max(1, cell * 0.015)
-    ctx.beginPath()
-    for (let i = 0; i <= SIZE; i++) {
-      ctx.moveTo(toPx(i), toPx(0)); ctx.lineTo(toPx(i), toPx(SIZE))
-      ctx.moveTo(toPx(0), toPx(i)); ctx.lineTo(toPx(SIZE), toPx(i))
-    }
-    ctx.stroke()
-    ctx.strokeStyle = 'rgba(225,250,255,.45)'
-    ctx.lineWidth = Math.max(1.5, cell * 0.03)
-    ctx.strokeRect(toPx(0), toPx(0), SIZE * cell, SIZE * cell)
-    ctx.fillStyle = 'rgba(225,246,255,.78)'
-    ctx.font = '600 ' + Math.round(cell * 0.36) + 'px ui-monospace, SFMono-Regular, Menlo, monospace'
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-    for (let i = 0; i < SIZE; i++) {
-      ctx.fillText(LETTERS[i], toPx(i + 0.5), toPx(0) - pp * 0.5)
-      ctx.fillText(String(i + 1), toPx(0) - pp * 0.5, toPx(i + 0.5))
-    }
+    this.water.draw(g, ART, ART, t, this.ripples, cell)
+    g.drawImage(GRID, 0, 0)
 
     const board = p.board
     const ships = board.ships
     const visible = kind === 'own' ? ships : ships.filter((s) => s.sunk)
 
-    // oil slicks
     for (const s of ships) {
       if (!s.sunk) continue
-      const cx = toPx(s.c + (s.horizontal ? s.length / 2 : 0.5))
-      const cy = toPx(s.r + (s.horizontal ? 0.5 : s.length / 2))
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate(s.horizontal ? 0 : Math.PI / 2)
-      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, s.length * cell * 0.7)
-      g.addColorStop(0, 'rgba(4,8,10,.55)'); g.addColorStop(1, 'rgba(4,8,10,0)')
-      ctx.fillStyle = g; ctx.scale(1, 0.55)
-      ctx.beginPath(); ctx.arc(0, 0, s.length * cell * 0.7, 0, Math.PI * 2); ctx.fill()
-      ctx.restore()
+      const sl = slick(s.length, s.horizontal)
+      g.drawImage(sl, toPx(s.c) - 4, toPx(s.r) - 4)
     }
     for (const s of visible) {
-      drawShip(ctx, {
-        id: s.id, length: s.length, x: toPx(s.c + 0.5), y: toPx(s.r + 0.5),
-        angle: s.horizontal ? 0 : Math.PI / 2, cell, t,
-        tint: s.sunk ? 'sunk' : null, bob: !s.sunk, foam: !s.sunk,
-      })
+      drawShip(g, { id: s.id, x: toPx(s.c), y: toPx(s.r), horizontal: s.horizontal, cell, t, tint: s.sunk ? 'sunk' : null, bob: !s.sunk, wake: !s.sunk })
     }
 
     // shot markers + persistent fires
@@ -1105,25 +1063,16 @@ class BoardView {
         if (!st) continue
         const cx = toPx(c + 0.5), cy = toPx(r + 0.5)
         if (st === 'miss') {
-          const pulse = 0.5 + 0.5 * Math.sin(t * 2.2 + r * 1.3 + c)
-          ctx.strokeStyle = 'rgba(235,252,255,' + (0.4 + pulse * 0.2) + ')'
-          ctx.lineWidth = Math.max(1.5, cell * 0.04)
-          ctx.beginPath(); ctx.arc(cx, cy, cell * (0.2 + pulse * 0.04), 0, Math.PI * 2); ctx.stroke()
-          ctx.fillStyle = 'rgba(235,252,255,.6)'
-          ctx.beginPath(); ctx.arc(cx, cy, cell * 0.05, 0, Math.PI * 2); ctx.fill()
+          const pulse = Math.floor(t * 2.2 + r * 1.3 + c) % 2
+          ringPx(g, cx, cy, 3 + pulse, pulse ? C.sea3 : C.foam)
+          g.fillStyle = C.ink; g.fillRect(cx - 1, cy - 1, 3, 3)
+          g.fillStyle = C.foamHi; g.fillRect(cx - 1, cy - 1, 2, 2)
         } else {
-          const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, cell * 0.5)
-          g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)')
-          ctx.fillStyle = g
-          ctx.beginPath(); ctx.arc(cx, cy, cell * 0.5, 0, Math.PI * 2); ctx.fill()
+          fillCircle(g, cx, cy + 1, 3, '#6e5967')
+          g.fillStyle = C.ember; g.fillRect(cx - 1, cy, 3, 2)
           if (st === 'hit') {
-            const k = cell * 0.13
-            ctx.strokeStyle = 'rgba(255,90,70,.95)'; ctx.lineWidth = Math.max(2, cell * 0.06); ctx.lineCap = 'round'
-            ctx.beginPath()
-            ctx.moveTo(cx - k, cy - k); ctx.lineTo(cx + k, cy + k)
-            ctx.moveTo(cx + k, cy - k); ctx.lineTo(cx - k, cy + k)
-            ctx.stroke()
-            if (Math.random() < dt * 16) this.fx.flame(c + 0.5, r + 0.5)
+            PX.map(g, FLAME[(Math.floor(t * 8) + r * 3 + c) % 3], FLAME_C, cx - 2, cy - 5)
+            if (Math.random() < dt * 10) this.fx.flame(c + 0.5, r + 0.5)
             if (Math.random() < dt * 2.5) this.fx.smoke(c + 0.5, r + 0.5, 0.35)
           } else {
             if (Math.random() < dt * 4) this.fx.flame(c + 0.5, r + 0.5)
@@ -1136,36 +1085,32 @@ class BoardView {
     // placement ghost
     const gh = p.ghost, G = this.gh
     if (gh) {
-      const tx = gh.c + 0.5, ty = gh.r + 0.5, ta = gh.horizontal ? 0 : Math.PI / 2
-      if (!G.active) { G.x = tx; G.y = ty; G.a = ta; G.active = true }
+      const tx = gh.c, ty = gh.r
+      if (!G.active) { G.x = tx; G.y = ty; G.active = true }
       else {
         const k = 1 - Math.exp(-dt * 24)
         G.x += (tx - G.x) * k; G.y += (ty - G.y) * k
-        G.a += (ta - G.a) * (1 - Math.exp(-dt * 20))
       }
-      const col = gh.valid ? '90,240,160' : '255,90,90'
+      const col = gh.valid ? '95,208,122' : '216,80,58'
       for (let i = 0; i < gh.length; i++) {
         const cr = gh.horizontal ? gh.r : gh.r + i
         const cc = gh.horizontal ? gh.c + i : gh.c
-        ctx.fillStyle = 'rgba(' + col + ',.2)'
-        ctx.fillRect(toPx(cc) + 1, toPx(cr) + 1, cell - 2, cell - 2)
-        ctx.strokeStyle = 'rgba(' + col + ',.85)'; ctx.lineWidth = Math.max(1.5, cell * 0.03)
-        ctx.strokeRect(toPx(cc) + 2, toPx(cr) + 2, cell - 4, cell - 4)
+        g.fillStyle = 'rgba(' + col + ',.25)'
+        g.fillRect(toPx(cc) + 1, toPx(cr) + 1, cell - 1, cell - 1)
+        g.strokeStyle = 'rgb(' + col + ')'; g.lineWidth = 1
+        g.strokeRect(toPx(cc) + 1.5, toPx(cr) + 1.5, cell - 2, cell - 2)
       }
-      drawShip(ctx, {
-        id: gh.id, length: gh.length, x: toPx(G.x), y: toPx(G.y), angle: G.a, cell, t,
-        alpha: 0.95, tint: gh.valid ? 'valid' : 'invalid', lifted: gh.lifted, bob: true,
-      })
+      drawShip(g, { id: gh.id, x: toPx(G.x), y: toPx(G.y), horizontal: gh.horizontal, cell, t, tint: gh.valid ? 'valid' : 'invalid', lifted: gh.lifted, bob: true })
       if (gh.finger) {
         const hx = toPx(gh.c + (gh.horizontal ? gh.length / 2 : 0.5))
         const hy = toPx(gh.r + (gh.horizontal ? 0.5 : gh.length / 2))
-        drawFinger(ctx, toPx(gh.finger.fc), toPx(gh.finger.fr), hx, hy, cell, t)
+        drawFinger(g, toPx(gh.finger.fc), toPx(gh.finger.fr), hx, hy, cell, t)
       }
     } else G.active = false
 
     // particles
     this.fx.update(dt)
-    this.fx.draw(ctx, PAD, PAD, cell)
+    this.fx.draw(g, PAD, PAD, cell)
 
     // shells in flight
     for (const s of this.shells) {
@@ -1176,18 +1121,11 @@ class BoardView {
       const gx = sx + (tx - sx) * prog, gy = sy + (ty - sy) * prog
       const alt = Math.sin(Math.PI * prog)
       const hx = gx, hy = gy - alt * 2.6
-      ctx.strokeStyle = 'rgba(255,110,80,' + (0.35 + 0.5 * prog) + ')'
-      ctx.lineWidth = Math.max(1.5, cell * 0.04)
-      ctx.beginPath(); ctx.arc(toPx(tx), toPx(ty), cell * (0.75 - 0.4 * prog), 0, Math.PI * 2); ctx.stroke()
-      ctx.fillStyle = 'rgba(0,10,16,.35)'
-      ctx.beginPath(); ctx.ellipse(toPx(gx), toPx(gy), cell * 0.13, cell * 0.09, 0, 0, Math.PI * 2); ctx.fill()
-      const sc = 0.65 + alt * 0.7
-      const gg = ctx.createRadialGradient(toPx(hx), toPx(hy), 0, toPx(hx), toPx(hy), cell * 0.32 * sc)
-      gg.addColorStop(0, 'rgba(255,240,190,.95)'); gg.addColorStop(0.4, 'rgba(255,170,70,.45)'); gg.addColorStop(1, 'rgba(255,120,40,0)')
-      ctx.fillStyle = gg
-      ctx.beginPath(); ctx.arc(toPx(hx), toPx(hy), cell * 0.32 * sc, 0, Math.PI * 2); ctx.fill()
-      ctx.fillStyle = '#fff6d6'
-      ctx.beginPath(); ctx.arc(toPx(hx), toPx(hy), cell * 0.07 * sc, 0, Math.PI * 2); ctx.fill()
+      ringPx(g, toPx(tx), toPx(ty), Math.max(2, Math.round(cell * (0.75 - 0.4 * prog))), Math.floor(t * 10) % 2 ? C.red : C.yellow)
+      g.fillStyle = C.shadow; g.fillRect(toPx(gx) - 1, toPx(gy), 3, 2)
+      const big = alt > 0.5 ? 2 : 1
+      fillCircle(g, toPx(hx), toPx(hy), big, C.orange)
+      g.fillStyle = C.white; g.fillRect(toPx(hx), toPx(hy), 1, 1)
       if (t - s.lastTrail > 0.016) { this.fx.trail(hx, hy); s.lastTrail = t }
     }
     const landed = this.shells.filter((s) => t - s.t0 >= s.dur)
@@ -1200,59 +1138,37 @@ class BoardView {
     const rt = p.reticle
     if (rt) {
       const cx = toPx(rt.c + 0.5), cy = toPx(rt.r + 0.5)
-      const base = rt.valid ? '255,214,102' : '150,170,180'
-      ctx.fillStyle = rt.valid ? 'rgba(255,80,60,.16)' : 'rgba(150,170,180,.18)'
-      ctx.fillRect(toPx(rt.c), toPx(rt.r), cell, cell)
-      ctx.strokeStyle = 'rgba(' + base + ',.22)'; ctx.lineWidth = Math.max(1, cell * 0.02)
-      ctx.beginPath()
-      ctx.moveTo(toPx(0), cy); ctx.lineTo(toPx(SIZE), cy)
-      ctx.moveTo(cx, toPx(0)); ctx.lineTo(cx, toPx(SIZE))
-      ctx.stroke()
-      const bl = cell * 0.26
-      const x0 = toPx(rt.c) + 2, y0 = toPx(rt.r) + 2, x1 = toPx(rt.c + 1) - 2, y1 = toPx(rt.r + 1) - 2
-      ctx.strokeStyle = 'rgba(' + base + ',.95)'; ctx.lineWidth = Math.max(2, cell * 0.05); ctx.lineCap = 'round'
-      ctx.beginPath()
-      ctx.moveTo(x0, y0 + bl); ctx.lineTo(x0, y0); ctx.lineTo(x0 + bl, y0)
-      ctx.moveTo(x1 - bl, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + bl)
-      ctx.moveTo(x1, y1 - bl); ctx.lineTo(x1, y1); ctx.lineTo(x1 - bl, y1)
-      ctx.moveTo(x0 + bl, y1); ctx.lineTo(x0, y1); ctx.lineTo(x0, y1 - bl)
-      ctx.stroke()
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate(t * 1.4)
-      ctx.setLineDash([cell * 0.12, cell * 0.09]); ctx.lineWidth = Math.max(1.5, cell * 0.035)
-      ctx.beginPath(); ctx.arc(0, 0, cell * 0.36, 0, Math.PI * 2); ctx.stroke()
-      ctx.restore()
-      ctx.beginPath()
-      for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        ctx.moveTo(cx + d[0] * cell * 0.12, cy + d[1] * cell * 0.12)
-        ctx.lineTo(cx + d[0] * cell * 0.3, cy + d[1] * cell * 0.3)
+      const col = rt.valid ? C.brass : '#8a9aa6'
+      g.fillStyle = rt.valid ? 'rgba(216,80,58,.3)' : 'rgba(140,150,160,.3)'
+      g.fillRect(toPx(rt.c) + 1, toPx(rt.r) + 1, cell - 1, cell - 1)
+      linePx(g, toPx(0), cy, toPx(SIZE) - 1, cy, rt.valid ? 'rgba(240,192,90,.35)' : 'rgba(140,150,160,.3)', 3)
+      linePx(g, cx, toPx(0), cx, toPx(SIZE) - 1, rt.valid ? 'rgba(240,192,90,.35)' : 'rgba(140,150,160,.3)', 3)
+      const x0 = toPx(rt.c) + 1, y0 = toPx(rt.r) + 1, x1 = toPx(rt.c + 1) - 1, y1 = toPx(rt.r + 1) - 1, bl = 4
+      g.fillStyle = col
+      for (const [x, y, dx, dy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) {
+        g.fillRect(dx > 0 ? x : x - bl + 1, y, bl, 1)
+        g.fillRect(x, dy > 0 ? y : y - bl + 1, 1, bl)
       }
-      ctx.stroke()
-      ctx.fillStyle = 'rgba(' + base + ',1)'
-      ctx.beginPath(); ctx.arc(cx, cy, cell * 0.035, 0, Math.PI * 2); ctx.fill()
-      if (rt.finger) drawFinger(ctx, toPx(rt.finger.fc), toPx(rt.finger.fr), cx, cy, cell, t)
+      ringPx(g, cx, cy, 5, col, 4, t * 1.4)
+      if (Math.floor(t * 4) % 4) { g.fillStyle = col; g.fillRect(cx, cy, 1, 1) }
+      if (rt.finger) drawFinger(g, toPx(rt.finger.fc), toPx(rt.finger.fr), cx, cy, cell, t)
     }
 
-    // radar sweep
-    if (p.radar && typeof ctx.createConicGradient === 'function') {
-      const cxr = toPx(SIZE / 2)
-      const g = ctx.createConicGradient(t * 0.9, cxr, cxr)
-      g.addColorStop(0, 'rgba(110,255,190,.2)'); g.addColorStop(0.14, 'rgba(110,255,190,0)'); g.addColorStop(1, 'rgba(110,255,190,0)')
-      ctx.save()
-      ctx.beginPath(); ctx.rect(toPx(0), toPx(0), SIZE * cell, SIZE * cell); ctx.clip()
-      ctx.fillStyle = g; ctx.fillRect(toPx(0), toPx(0), SIZE * cell, SIZE * cell)
-      ctx.restore()
+    // radar sweep: a green arm turning round the chart, with two fading echoes behind it
+    if (p.radar) {
+      g.save()
+      g.beginPath(); g.rect(toPx(0), toPx(0), SIZE * cell, SIZE * cell); g.clip()
+      const c0 = toPx(SIZE / 2), a = (Math.floor(t * 12) / 12) * 0.9, len = SIZE * cell * 0.72
+      ;[[0.24, 0.3], [0.12, 0.15], [0, 0.07]].forEach(([back, al]) => linePx(g, c0, c0, c0 + Math.cos(a - back) * len, c0 + Math.sin(a - back) * len, 'rgba(' + C.radar + ',' + al + ')'))
+      g.restore()
     }
 
-    // vignette
-    const vg = ctx.createRadialGradient(W / 2, W / 2, W * 0.35, W / 2, W / 2, W * 0.75)
-    vg.addColorStop(0, 'rgba(0,10,18,0)'); vg.addColorStop(1, 'rgba(0,10,18,.5)')
-    ctx.fillStyle = vg
-    ctx.fillRect(0, 0, W, W)
+    g.drawImage(FRAME, 0, 0)
 
-    // screen shake
+    // screen shake (whole CSS pixels, so the art never smears)
     if (this.shake_ > 0.1) {
       const m = this.shake_
-      canvas.style.transform = 'translate(' + ((Math.random() - 0.5) * m).toFixed(1) + 'px,' + ((Math.random() - 0.5) * m).toFixed(1) + 'px)'
+      canvas.style.transform = 'translate(' + Math.round((Math.random() - 0.5) * m) + 'px,' + Math.round((Math.random() - 0.5) * m) + 'px)'
       this.shake_ *= Math.exp(-dt * 8)
     } else if (this.shake_ !== 0) {
       this.shake_ = 0
@@ -1262,22 +1178,25 @@ class BoardView {
 }
 
 /* =========================================================================
-   Menu backdrop: ships cruising over live water
+   Menu backdrop: ships cruising over the pixel sea
    ========================================================================= */
 function startBackdrop() {
   const canvas = $('backdrop')
   const ctx = canvas.getContext('2d')
-  const water = new Water(140)
+  const water = new Water()
   const lanes = FLEET.map((f, i) => ({
     id: f.id, length: f.length,
-    y: 0.12 + (i / FLEET.length) * 0.82 + (i % 2) * 0.03,
+    y: 0.08 + (i / FLEET.length) * 0.84 + (i % 2) * 0.03,
     speed: (i % 2 ? -1 : 1) * (0.35 + i * 0.07),
     offset: i * 7.3,
   }))
+  let S = 3
   const resize = () => {
-    const dpr = Math.min(1.5, window.devicePixelRatio || 1)
-    canvas.width = Math.round(window.innerWidth * dpr)
-    canvas.height = Math.round(window.innerHeight * dpr)
+    S = window.innerWidth < 700 ? 2 : 3
+    canvas.width = Math.ceil(window.innerWidth / S)
+    canvas.height = Math.ceil(window.innerHeight / S)
+    canvas.style.width = canvas.width * S + 'px'
+    canvas.style.height = canvas.height * S + 'px'
   }
   resize()
   window.addEventListener('resize', resize)
@@ -1286,23 +1205,15 @@ function startBackdrop() {
     if ($('menu').hidden) return
     const t = ms / 1000
     const W = canvas.width, H = canvas.height
-    const cell = (44 * W) / window.innerWidth
-    const worldW = W / cell, worldH = H / cell
-    ctx.setTransform(1, 0, 0, 1, 0, 0)
-    water.draw(ctx, W, H, worldW, worldH, t, [])
-    const span = worldW + 14
+    ctx.imageSmoothingEnabled = false
+    water.draw(ctx, W, H, t, null, CELL)
+    const worldW = W / CELL, span = worldW + 14
     for (const s of lanes) {
       const dir = s.speed > 0 ? 1 : -1
       const travel = (t * Math.abs(s.speed) + s.offset) % span
-      const x = dir > 0 ? travel - 7 : worldW + 7 - travel
-      ctx.globalAlpha = 0.9
-      drawShip(ctx, { id: s.id, length: s.length, x: x * cell, y: s.y * H, angle: dir > 0 ? 0 : Math.PI, cell, t, bob: true })
-      ctx.globalAlpha = 1
+      const x = dir > 0 ? travel - 7 : worldW + 7 - travel - s.length
+      drawShip(ctx, { id: s.id, x: Math.round(x * CELL), y: Math.round(s.y * H), orient: dir > 0 ? 'h' : 'l', cell: CELL, t, bob: true, wake: true })
     }
-    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.2, W / 2, H / 2, Math.max(W, H) * 0.75)
-    g.addColorStop(0, 'rgba(2,12,20,.35)'); g.addColorStop(1, 'rgba(2,12,20,.9)')
-    ctx.fillStyle = g
-    ctx.fillRect(0, 0, W, H)
   }
   requestAnimationFrame(frame)
 }
@@ -1403,7 +1314,19 @@ const enemyView = new BoardView(enemyP.wrap, enemyP.canvas, 'enemy', () => ({
 }))
 
 // icons
-$('logoIcon').innerHTML = icon('anchor')
+$('logoIcon').innerHTML = '<img class="pxi" alt="" src="' + PX.sprite(16, 16, (g) => PX.map(g, ANCHOR, { k: C.ink, b: C.brass, h: C.brassHi, d: C.brassD })) + '">'
+// textures: a brick wall behind the game, brass shells for the ammo rack
+const tile = (w, h, draw) => 'url("' + PX.sprite(w, h, draw) + '")'
+const rootStyle = document.documentElement.style
+rootStyle.setProperty('--tile', tile(32, 16, (g) => {   // a light pink harbour-wall brick
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 32; x++) {
+    const row = y >> 3, yy = y & 7, xx = (x + (row ? 16 : 0)) & 31
+    g.fillStyle = yy === 7 || xx === 31 ? '#b98a87' : yy === 0 ? '#d9b2aa' : yy === 4 && xx > 8 && xx < 12 ? '#b98a87' : '#c69a96'
+    g.fillRect(x, y, 1, 1)
+  }
+}))
+rootStyle.setProperty('--pipon', tile(4, 9, (g) => PX.map(g, SHELL, { k: C.ink, h: C.brassHi, b: C.brass, d: C.brassD, m: '#c06030' })))
+rootStyle.setProperty('--pipoff', tile(4, 9, (g) => PX.map(g, SHELL, { k: '#b98a87', h: '#e8cfc4', b: '#e8cfc4', d: '#e8cfc4', m: '#e8cfc4' })))
 $('zapIcon').innerHTML = icon('zap')
 $('homeIcon').innerHTML = icon('home')
 $('resetIcon').innerHTML = icon('reset')
@@ -1854,6 +1777,7 @@ window.addEventListener('keydown', (e) => {
   if ((e.key === 'r' || e.key === 'R') && G.phase === 'placement') { e.preventDefault(); rotate() }
 })
 
+window.__bs = { G, end: endGame }   // test hook: read the game state, jump to the result screen
 startBackdrop()
 render()
 })()
