@@ -994,7 +994,9 @@ canvas.addEventListener("pointerdown",function(e){
   mouseDown=true;firing=true;fireBullet();
   e.preventDefault();
 });
-window.addEventListener("mouseup",function(){mouseDown=false;syncFiring();});
+/* pointerup, not mouseup: preventDefault on pointerdown cancels the mouse events, so mouseup never came and the gun never stopped */
+function mouseRelease(){mouseDown=false;syncFiring();}
+window.addEventListener("pointerup",mouseRelease);window.addEventListener("pointercancel",mouseRelease);window.addEventListener("blur",function(){mouseDown=false;spaceHeld=false;btnHeld=false;syncFiring();});
 canvas.addEventListener("contextmenu",function(e){e.preventDefault();});
 document.addEventListener("visibilitychange",function(){if(document.hidden)setPaused(true);else resumeAudio();});
 
@@ -1632,7 +1634,7 @@ document.addEventListener("pointerdown",function(){initAudio();resumeAudio();},{
 updateMuteIcon();
 
 /* test hook: lets the automatic tests fill the XP bar and read the level state */
-window.__galaxy={xp:function(n){gainXp(n);},info:function(){return{level:level,xp:xp,upg:upg,open:levelOpen,aliens:state.aliens.length,shots:state.ebullets.length,score:score,lives:lives};},
+window.__galaxy={xp:function(n){gainXp(n);},info:function(){return{level:level,xp:xp,upg:upg,open:levelOpen,aliens:state.aliens.length,shots:state.ebullets.length,score:score,lives:lives,firing:firing};},
   alien:function(x,y,vx){spawnAlien(x,y,vx);},
   toStage:function(n){stage=n-1;nextStage();},boss:function(){var bo=state.boss;return bo?{hp:bo.hp,maxHp:bo.maxHp,arrived:bo.arrived,x:bo.x,y:bo.y}:null;},stage:function(){return stage;},
   hitBoss:function(dmg){var bo=state.boss;if(bo)hitBoss({x:bo.x,y:bo.y,dmg:dmg,pierce:1,hits:[]},-1);},player:function(){return{x:player.x,y:player.y};}};

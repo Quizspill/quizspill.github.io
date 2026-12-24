@@ -32,7 +32,7 @@ test('assigning a quiz with a due date shows the due badge and progress', async 
   await page.click('#modal [data-ag=""]');
   const post = page.locator('#classView .post').first();
   await expect(post).toContainText('Overdue');
-  await expect(post).toContainText('0/2 done');
+  await expect(post).toContainText('0 of 2 done');
   expect(errors).toEqual([]);
 });
 
@@ -108,10 +108,10 @@ test('Platformer replaced Tetris in the games list; old Tetris results keep thei
   expect(errors).toEqual([]);
 });
 
-test('Block Blast, Bubble Shooter and Hangman are gone; old results keep their names', async ({ page }) => {
+test('Block Blast, Bubble Shooter, Hangman and Kings and Pigs are gone; old results keep their names', async ({ page }) => {
   const errors = await openApp(page);
-  expect(await page.evaluate(() => GAMES.map(g => g.id))).toEqual(['battleship', 'asteroids', 'platformer', 'match3', 'checkers', 'towerdefense', 'kingspigs']);
-  expect(await page.evaluate(() => ['blockblast', 'bubble', 'hangman'].map(gameName))).toEqual(['Block Blast', 'Bubble Shooter', 'Hangman']);
+  expect(await page.evaluate(() => GAMES.map(g => g.id))).toEqual(['battleship', 'asteroids', 'platformer', 'match3', 'checkers', 'towerdefense']);
+  expect(await page.evaluate(() => ['blockblast', 'bubble', 'hangman', 'kingspigs'].map(gameName))).toEqual(['Block Blast', 'Bubble Shooter', 'Hangman', 'Kings and Pigs']);
   await page.evaluate(() => openGame('hangman', qsets.find(x => x.id === 'qs_preset')));    // an old link opens the first game
   await expect(page.locator('#battleFrame')).toHaveAttribute('src', /games\/battleship\.html/);
   expect(errors).toEqual([]);
@@ -121,7 +121,7 @@ test('a crash shows the friendly message, not a red debug bar', async ({ page })
   await openApp(page);
   await page.route('**/boom.js', r => r.fulfill({ contentType: 'text/javascript', body: "setTimeout(function(){ throw new Error('boom') }, 0)" }));
   await page.addScriptTag({ url: '/boom.js' });
-  await expect(page.locator('#__errbar')).toContainText('Something went wrong');
+  await expect(page.locator('#__errbar')).toContainText('stopped working');
 });
 
 test('student reviews mistakes and a right answer in a review game clears one', async ({ page }) => {
@@ -197,7 +197,7 @@ test('teacher exports grades as a spreadsheet', async ({ page }) => {
     const c = classes[0];
     cloudScores[c.id] = [{ sid: 's1', name: 'Ava', game: 'tetris', quizId: 'qs_preset', won: true, quit: false, score: 9, time: Date.now() + 1000, answers: [{ qIdx: 0, correct: true }, { qIdx: 1, correct: true }, { qIdx: 2, correct: false }] }];
   });
-  await page.click('#classView [data-tab="dashboard"]');
+  await page.evaluate(() => render());                // Export grades sits on the Assignments tab (and on Analytics)
   const [download] = await Promise.all([page.waitForEvent('download'), page.click('#exportGrades')]);
   expect(download.suggestedFilename()).toMatch(/^Period-3-grades-.*\.csv$/);
   const text = require('fs').readFileSync(await download.path(), 'utf8').replace(/^﻿/, '');
@@ -244,7 +244,7 @@ test('teacher sees which students ticked off a written assignment', async ({ pag
   const id = await page.evaluate(() => classes[0].assignments[0].id);
   // as it arrives from the cloud roster: Ava ticked it off, Ben didn't
   await addStudents(page, [{ id: 's1', uid: 'u1', name: 'Ava', done: [id] }, { id: 's2', uid: 'u2', name: 'Ben', done: [] }]);
-  await expect(page.locator('#classView .post').first()).toContainText('1/2 done');
+  await expect(page.locator('#classView .post').first()).toContainText('1 of 2 done');
   expect(errors).toEqual([]);
 });
 
@@ -722,5 +722,129 @@ test('student menu: tapping Join class and a class switches pages (side menu on 
   const id = await page.evaluate(() => joinedIds[0]);
   await item(id).click();
   await expect(page.locator('[data-student-tab="assignments"]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('class page: the Post button posts what was typed; Activity, Assignments and Analytics tabs; Students button opens the list', async ({ page }) => {
+  const errors = await openApp(page);
+  await createClass(page, 'Period 3');
+  await expect(page.locator('#classView .tabs button')).toHaveText(['Activity', 'Assignments', 'Analytics']);
+  await page.fill('#postBox', 'Test on Friday');
+  await page.click('#classView .actions [data-act="post"]');
+  await expect(page.locator('#classView')).toContainText('Test on Friday');
+  await addStudents(page, [{ id: 's1', name: 'Ava' }]);
+  await page.click('#classView [data-show-roster]');
+  await expect(page.locator('#modal')).toContainText('Ava');
+  await expect(page.locator('#modal')).toContainText('Not played yet');
+  expect(errors).toEqual([]);
+});
+
+test('assignments: edit changes title and due date; delete asks first', async ({ page }) => {
+  const errors = await openApp(page);
+  page.removeAllListeners('dialog');
+  let answer = false; page.on('dialog', d => answer ? d.accept() : d.dismiss());
+  await createClass(page, 'Period 3');
+  await page.evaluate(() => { classes[0].assignments.unshift({ id: 5, text: 'Read chapter 4', time: Date.now() }); save(); tab = 'assignments'; render(); });
+  await page.click('[data-edit-asg="5"]');
+  await page.fill('#ask', 'Read chapter 5');
+  await page.fill('#dueIn', '2030-01-02');
+  await page.click('#modal [data-ok]');
+  await expect(page.locator('#classView .asg-title')).toHaveText('Read chapter 5');
+  expect(await page.evaluate(() => new Date(classes[0].assignments[0].due).getDate())).toBe(2);
+  await page.click('[data-del="assignments:5"]');                 // dismissed: still there
+  await expect(page.locator('#classView .asg-title')).toHaveCount(1);
+  answer = true;
+  await page.click('[data-del="assignments:5"]');
+  await expect(page.locator('#classView .asg-title')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('question editor: closing with unsaved changes asks first', async ({ page }) => {
+  const errors = await openApp(page);
+  page.removeAllListeners('dialog');
+  let asked = 0; page.on('dialog', d => { asked++; d.dismiss(); });
+  await page.evaluate(() => { goNav('questions'); editQuiz('qs_preset'); });
+  await page.keyboard.press('Escape');                                // nothing changed: closes without asking
+  await expect(page.locator('#qeScrim')).not.toHaveClass(/show/);
+  expect(asked).toBe(0);
+  await page.evaluate(() => editQuiz('qs_preset'));
+  await page.fill('#qeTitle', 'Changed');
+  await page.keyboard.press('Escape');                                // dismissed: stays open
+  expect(asked).toBe(1);
+  await expect(page.locator('#qeScrim')).toHaveClass(/show/);
+  expect(errors).toEqual([]);
+});
+
+test('analytics: a tab on the class page with the 24-hour numbers and a Done column per quiz, no Analytics page in the menu', async ({ page }) => {
+  const errors = await openApp(page);
+  await createClass(page, 'Period 3');
+  await addStudents(page, [{ id: 's1', name: 'Ava' }, { id: 's2', name: 'Ben' }]);
+  await page.evaluate(() => {
+    const c = classes[0];
+    c.assignments.unshift({ id: 9, kind: 'quiz', quizId: 'qs_preset', text: 'Quiz: Preset', time: Date.now() - 1000 });
+    cloudScores[c.id] = [{ sid: 's1', name: 'Ava', game: 'battleship', quizId: 'qs_preset', won: true, quit: false, score: 3, time: Date.now(), answers: [{ qIdx: 0, correct: true }, { qIdx: 1, correct: false }] }];
+    save(); goNav('analytics');
+  });
+  await expect(page.locator('#classView [data-tab="analytics"]')).toHaveClass(/on/);
+  await expect(page.locator('#sidebar li[data-view="analytics"]')).toHaveCount(0);
+  await expect(page.locator('#classView .an-strip')).toContainText('1active today');
+  const rows = page.locator('#classView .an-table tbody tr');
+  await expect(rows.filter({ hasText: 'Ava' })).toContainText('Done');
+  await expect(rows.filter({ hasText: 'Ben' })).toContainText('Not played');
+  await page.click('[data-an-sort="name"]');
+  await expect(rows.first()).toContainText('Ava');
+  expect(errors).toEqual([]);
+});
+
+test('student: Next up comes first with a Play button, and closing a finished game shows a results card', async ({ page }) => {
+  const errors = await openApp(page);
+  await createClass(page, 'Period 3');
+  await page.evaluate(() => { classes[0].assignments.unshift({ id: 7, kind: 'quiz', quizId: 'qs_preset', text: 'Planets quiz', time: Date.now() - 1000 }); save(); });
+  await becomeStudentAndJoin(page);
+  await page.click('[data-student-tab="home"]');
+  await expect(page.locator('.sh-next h2')).toHaveText('Planets quiz');
+  await expect(page.locator('.sh-next .playbtn')).toHaveText(/Play/);
+  await page.evaluate(() => openGame('battleship', null));
+  await page.evaluate(() => { const f = document.getElementById('battleFrame'); window.dispatchEvent(new MessageEvent('message', { data: { type: 'gameEnd', game: 'battleship', quizId: 'qs_preset', won: true, score: 3, answers: [{ qIdx: 0, correct: true }, { qIdx: 1, correct: false }] }, source: f.contentWindow })); });
+  await page.click('#battleClose');
+  await expect(page.locator('#modal h3')).toHaveText('1 of 2 right');
+  await expect(page.locator('#modal')).toContainText('Planets quiz');
+  await expect(page.locator('#modal [data-rv]')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Quiz Maker and Questions: review the new AI quiz, duplicate a set, and pick the correct answer with a real radio button', async ({ page }) => {
+  const reply = JSON.stringify({ title: 'Volcanoes', questions: [{ question: 'What is magma?', options: ['Molten rock', 'Ice', 'Sand', 'Water'], answer: 'Molten rock' }] });
+  const errors = await openApp(page, { aiReply: reply });
+  await page.evaluate(() => goNav('ai'));
+  await page.click('[data-maker="ai"]');
+  await page.fill('#aiInput', 'a volcano quiz');
+  await page.click('#aiSend');
+  await page.click('[data-review-qs]');
+  await expect(page.locator('#qeScrim')).toHaveClass(/show/);
+  await expect(page.locator('#qeTabPreview')).toHaveClass(/on/);
+  await page.click('#qeTabEdit');
+  const radios = page.locator('.qe-qcard').first().locator('input[type=radio]');
+  await expect(radios).toHaveCount(4);
+  await radios.nth(2).check();
+  await expect(page.locator('.qe-qcard').first().locator('.qe-opt').nth(2)).toHaveClass(/is-correct/);
+  await page.click('#qeSaveBtn');
+  await page.evaluate(() => goNav('questions'));
+  const before = await page.evaluate(() => qsets.length);
+  await page.locator('[data-dupqs]').first().click();
+  expect(await page.evaluate(() => qsets.length)).toBe(before + 1);
+  await expect(page.locator('#qsList')).toContainText('(copy)');
+  expect(errors).toEqual([]);
+});
+
+test('sign-in sheet: labelled boxes, and the hidden form cannot be reached', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.evaluate(() => Gate.show('in'));
+  await expect(page.locator('label[for="agInEmail"]')).toHaveText('Email');
+  expect(await page.evaluate(() => document.querySelector('.ag-up').inert && !document.querySelector('.ag-in').inert && document.getElementById('content').inert)).toBe(true);
+  await page.locator('[data-go="up"]:visible').click();   // the green side panel on computers, the text link on phones
+  expect(await page.evaluate(() => !document.querySelector('.ag-up').inert && document.querySelector('.ag-in').inert)).toBe(true);
+  await page.evaluate(() => Gate.hide());
+  expect(await page.evaluate(() => document.getElementById('content').inert)).toBe(false);
   expect(errors).toEqual([]);
 });

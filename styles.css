@@ -85,6 +85,7 @@ main{padding:28px 24px;color:var(--dark)}
 .avatar{width:44px;height:44px;border-radius:50%;background:#7a45b0;color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}
 .composer textarea{flex:1;border:1px solid #ccc;border-radius:6px;padding:12px 16px;font:inherit;font-size:17px;background:transparent;color:var(--dark);resize:none;height:52px;outline:none}
 .composer textarea:focus{border-color:var(--blue)}
+@media(max-width:576px){.composer textarea{font-size:14px;padding:12px}}
 .actions{background:var(--grey);display:flex;justify-content:center;gap:36px;padding:14px;flex-wrap:wrap}
 .actions button{background:none;border:none;color:var(--dark);font-size:16px;display:flex;align-items:center;gap:8px}
 .actions .bx{color:var(--blue);font-size:24px}
@@ -332,7 +333,7 @@ main{padding:28px 24px;color:var(--dark)}
 .ag-box.right-panel-active .ag-overlay{transform:translateX(50%)}
 .ag-panel{position:absolute;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:0 40px;text-align:center;top:0;height:100%;width:50%;transition:transform .6s ease-in-out}
 .ag-pl{transform:translateX(-20%)}
-.ag-box.right-panel_active .ag-pl{transform:translateX(0)}
+.ag-box.right-panel-active .ag-pl{transform:translateX(0)}
 .ag-pr{right:0}
 .ag-box.right-panel-active .ag-pr{transform:translateX(20%)}
 .ag-social{margin:14px 0}
@@ -348,6 +349,8 @@ main{padding:28px 24px;color:var(--dark)}
   .ag-box.right-panel-active .ag-up{opacity:1;z-index:5;pointer-events:auto}
   #authGate a.ag-switch{display:block}
 }
+#authGate label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}   /* names for screen readers; the placeholder is what shows */
+#authGate input:focus{outline:2px solid #2F65C8;outline-offset:0}
 .ag-setup{background:#fff;border-radius:14px;box-shadow:0 14px 28px rgba(0,0,0,.2);padding:30px 28px;width:100%;max-width:400px;text-align:center}
 .ag-setup p{margin:8px 0 18px}
 .ag-av{width:88px;height:88px;border-radius:50%;background:linear-gradient(135deg,#2F65C8,#1fa971) center/cover;color:#fff;font-size:38px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 10px}
@@ -416,8 +419,11 @@ main{padding:28px 24px;color:var(--dark)}
 .qe-opt.shape-b.is-correct{border-color:#FD7238}
 .qe-opt.shape-c.is-correct{border-color:#26890c}
 .qe-opt.shape-d.is-correct{border-color:#db2777}
-.qe-opt .qe-mark{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.6);display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--dark-grey);flex:none;flex-shrink:0}
-.qe-opt.is-correct .qe-mark{background:#fff;color:#26890c}
+.qe-opt .qe-mark{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:#1d6b0a;flex:none;cursor:pointer}
+.qe-opt .qe-mark input{width:18px;height:18px;margin:0;accent-color:#26890c;cursor:pointer}
+.qe-opt .qe-mark span{display:none}
+.qe-opt.is-correct .qe-mark span{display:inline}
+.qe-opt.is-correct{border-color:#26890c!important;border-width:2px}
 .qe-opt input{flex:1;min-width:0;border:none;background:transparent;font:inherit;font-size:14px;color:var(--dark);outline:none;padding:4px 0}
 .qe-opt input::placeholder{color:#9aa}
 .qe-qextra{display:flex;gap:12px;margin-top:12px;flex-wrap:wrap}
@@ -469,7 +475,8 @@ main{padding:28px 24px;color:var(--dark)}
 #content nav .dd li small{display:block;color:var(--dark-grey);font-size:12px;margin-top:2px}
 #content nav .dd li.none{color:var(--dark-grey)}
 .codechip{display:flex;align-items:center;gap:8px;background:var(--light-blue);color:var(--blue);border:none;border-radius:10px;padding:7px 12px;font-size:14px}
-.codechip small{color:var(--dark-grey);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+.codechip small{color:var(--dark-grey);font-size:11px;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+.studentsbtn{white-space:nowrap}
 .codechip b{font-family:ui-monospace,Menlo,monospace;font-size:16px;letter-spacing:.08em}
 .codechip .bx{font-size:18px}
 .classpick{display:none;margin-bottom:14px}
@@ -519,7 +526,8 @@ main{padding:28px 24px;color:var(--dark)}
 .role-pick button.on{border-color:var(--blue);background:var(--light-blue);color:var(--blue)}
 .pf-note{display:block;color:var(--dark-grey);font-size:12px;margin-bottom:14px;min-height:16px}
 .student-class-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-.leave-link{background:none;border:none;color:var(--red);font-size:14px;font-weight:600;display:flex;align-items:center;gap:4px;white-space:nowrap;padding:6px 0}
+.leave-link{background:none;border:none;color:var(--dark-grey);font:inherit;font-size:14px;text-decoration:underline;padding:0 0 0 6px;cursor:pointer;display:none}
+@media(max-width:576px){.leave-link{display:inline}}
 .bottombar{display:none}
 @media(max-width:900px){.an-grid{grid-template-columns:1fr}.today{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:700px){
@@ -533,8 +541,8 @@ main{padding:28px 24px;color:var(--dark)}
   #content nav{padding:0 16px}
   .classpick{display:block}
   .ctop{flex-wrap:wrap}
+  .ctop .tools{flex-wrap:wrap;gap:8px 10px}
   .ctop h1{font-size:26px}
-  #cloudBadge{bottom:74px!important}
   .bottombar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:1500;background:var(--light);border-top:1px solid #ddd;box-shadow:0 -2px 10px rgba(0,0,0,.06);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
   .bottombar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:none;color:var(--dark-grey);font-size:11px;font-weight:600;padding:4px 0}
   .bottombar button .bx{font-size:23px}
@@ -572,7 +580,7 @@ main{padding:28px 24px;color:var(--dark)}
 .tr-foot .btn{padding:8px 18px;font-size:14px}
 .tr-skip{background:none;border:none;color:var(--dark-grey);font-size:13px;font-weight:600;padding:6px 0}
 .tr-wait{display:flex;align-items:center;gap:6px;color:var(--blue);font-size:13px;font-weight:600}
-body.touring #cloudBadge{display:none}
+
 
 /* ===== student list, due dates, to-do / done ===== */
 .roster-row{padding:12px 0;border-bottom:1px solid var(--grey);display:flex;align-items:center;gap:10px}
@@ -727,3 +735,70 @@ body:not(.dev-on) .seesaw.rock .ss-plank{animation-name:ss-tip-left}
 .ip-i{aspect-ratio:1/1;border:1px solid #e3e6ee;border-radius:12px;background:var(--light);color:var(--dark);font-size:24px;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .ip-i:hover,.ip-i:focus-visible{border-color:var(--blue);color:var(--blue);outline:none}
 .ip-i.on{background:var(--blue);border-color:var(--blue);color:#fff}
+
+/* Keyboard focus: one visible ring everywhere */
+:where(a,button,input,select,textarea,[tabindex]):focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+
+/* Connection note: a small ruled tag in the top bar */
+#cloudBadge{font-size:12px;font-weight:600;padding:4px 10px;border:none;border-radius:20px;white-space:nowrap;cursor:help;color:var(--dark-grey);background:var(--grey)}
+#cloudBadge.err{color:var(--red);background:#fde8e6}
+#cloudBadge[hidden]{display:none}
+
+/* Class page: setup checklist, assignment rows, header buttons */
+.checklist{list-style:none;margin:0;padding:0 8px 8px}
+.checklist button{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:none;border:none;border-top:1px solid var(--grey);padding:12px;font:inherit;color:var(--dark);cursor:pointer}
+.checklist li:first-child button{border-top:none}
+.checklist button:hover{background:var(--light-blue)}
+.checklist .bx{font-size:24px;color:var(--blue)}
+.checklist b{display:block;font-size:16px}
+.checklist small{color:var(--dark-grey);font-size:14px}
+.checklist li.done b{text-decoration:line-through;color:var(--dark-grey)}
+.asg-top{display:flex;gap:12px;align-items:flex-start}
+.asg-main{flex:1;min-width:0}
+.asg-title{display:block;font-size:17px;word-break:break-word}
+.asg-main small{display:block;color:var(--dark-grey);margin-top:2px}
+.asg-warn{display:block;color:var(--red);font-size:14px;margin-top:6px}
+.asg-btns{display:flex;gap:6px;flex-shrink:0}
+.asg-play{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.ctop .tools .toolbtn{background:none;border:none;color:var(--dark);font-size:26px;padding:4px;border-radius:8px;cursor:pointer;display:flex}
+.ctop .tools .toolbtn:hover{color:var(--blue);background:var(--light-blue)}
+.ctop .tools .studentsbtn{font-size:15px;padding:8px 12px}
+/* Assignment results pop-up: ruled rows */
+.st-rows{border-top:1px solid var(--grey)}
+.st-row{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--grey);font-size:14px}
+.st-row>span{color:var(--dark-grey)}
+.st-row b{display:block;font-size:16px;color:var(--dark)}
+.st-row small{display:block;color:var(--dark-grey);margin-top:2px}
+.st-row.warn>span{color:#8a6b00}.st-row.bad>span{color:var(--red)}.st-row.ok>span{color:#26890c}
+.st-row .an-bar{display:block}
+@media(max-width:500px){.st-row{grid-template-columns:1fr;gap:2px}}
+/* Analytics page */
+.an-strip{grid-template-columns:repeat(5,1fr)}
+.an-sort{background:none;border:none;font:inherit;text-transform:inherit;letter-spacing:inherit;color:inherit;cursor:pointer;padding:0}
+.an-sort.on{color:var(--blue)}
+.an-table th.an-asg{max-width:120px}
+.an-done{color:#26890c;font-weight:700}
+@media(max-width:700px){.an-strip{grid-template-columns:repeat(2,1fr)}}
+.rep.an-table{margin-bottom:16px}
+@media(max-width:700px){.an-strip .tstat:last-child:nth-child(odd){grid-column:1/-1}}
+.res-foot .btn{padding-left:14px;padding-right:14px;font-size:14px}
+@media(max-width:576px){.res-foot{flex-direction:column-reverse;align-items:stretch}.res-foot .btn{width:100%;margin:0}}
+
+/* Student class page: one-line header, Next up first, a thin strip of numbers */
+.student-class-hd{display:block}
+.student-class-hd .cls-meta{font-size:15px;margin-top:4px}
+mark.hi{background:var(--light-blue);color:var(--blue);font-weight:600;padding:2px 10px;border-radius:20px;letter-spacing:.04em}
+.sh-hi{color:var(--dark-grey);font-size:16px;margin:0 0 8px}
+.sh-next{background:var(--light);border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:20px 22px;margin-bottom:16px}
+.sh-next small{color:var(--blue);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+.sh-next h2{font-size:24px;margin:4px 0;word-break:break-word}
+.sh-next p{color:var(--dark-grey);margin:0 0 14px}
+.sh-next.done p{margin:0}
+.sh-next-btns{display:flex;gap:8px;flex-wrap:wrap}
+.sh-next .playbtn{font-size:18px;padding:12px 22px}
+.sh-strip{grid-template-columns:repeat(4,1fr);margin-bottom:20px}
+.sh-strip .tstat b{font-size:22px}
+@media(max-width:576px){.sh-strip .tstat{padding:10px 12px}.sh-strip .tstat b{font-size:20px}.sh-strip .tstat small{font-size:12px}.student-class-hd h1{font-size:26px}}
+
+/* AI chat: buttons under the "Saved" message */
+.msg-acts{align-self:flex-start;display:flex;gap:8px;flex-wrap:wrap;margin:-2px 0 6px}
