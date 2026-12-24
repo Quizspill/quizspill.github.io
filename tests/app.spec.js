@@ -850,7 +850,7 @@ test('sign-in sheet: labelled boxes, and the hidden form cannot be reached', asy
   await page.evaluate(() => Gate.show('in'));
   await expect(page.locator('label[for="agInEmail"]')).toHaveText('Email');
   expect(await page.evaluate(() => document.querySelector('.ag-up').inert && !document.querySelector('.ag-in').inert && document.getElementById('content').inert)).toBe(true);
-  await page.click('[data-go="up"]');
+  await page.locator('[data-go="up"]:visible').click();   // the green side panel on computers, the text link on phones
   expect(await page.evaluate(() => !document.querySelector('.ag-up').inert && document.querySelector('.ag-in').inert)).toBe(true);
   await page.evaluate(() => Gate.hide());
   expect(await page.evaluate(() => document.getElementById('content').inert)).toBe(false);

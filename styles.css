@@ -311,33 +311,46 @@ main{padding:28px 24px;color:var(--dark)}
 #authGate{position:fixed;inset:0;z-index:100000;background:linear-gradient(135deg,#e8f1fb,#e6f7ef);display:flex;align-items:center;justify-content:center;flex-direction:column;font-family:'Poppins',sans-serif;overflow:auto;padding:16px;color:#342E37}
 #authGate[hidden],#authGate [hidden]{display:none!important}
 #authGate *{box-sizing:border-box}
-#authGate h1{font-weight:700;margin:0 0 4px;font-size:26px;text-align:center}
-#authGate p{font-size:14px;line-height:20px;margin:12px 0 18px;text-align:center}
+#authGate h1{font-weight:700;margin:0;font-size:26px}
+#authGate p{font-size:14px;line-height:20px;margin:16px 0 22px}
 #authGate span{font-size:12px}
 #authGate a{color:#333;font-size:13px;text-decoration:none;margin:10px 0}
-#authGate a:hover{color:#2F65C8}
-#authGate button{border-radius:20px;border:1px solid #2F65C8;background:#2F65C8;color:#fff;font-size:12px;font-weight:700;padding:12px 40px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;font-family:inherit;transition:transform 80ms ease-in;width:100%;margin-top:8px}
+#authGate button{border-radius:20px;border:1px solid #2F65C8;background:#2F65C8;color:#fff;font-size:12px;font-weight:700;padding:12px 40px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;font-family:inherit;transition:transform 80ms ease-in}
 #authGate button:active{transform:scale(.95)}
-#authGate form{background:#fff;display:flex;align-items:stretch;justify-content:center;flex-direction:column;padding:0 44px;height:100%;text-align:left}
-#authGate form>span{text-align:center;margin:4px 0}
-#authGate input[type=text],#authGate input[type=email],#authGate input[type=password]{background:#eee;border:none;padding:12px 15px;margin:6px 0;width:100%;font-family:inherit;font-size:15px;border-radius:6px;color:#342E37}
-#authGate input:focus{outline:2px solid #2F65C8;outline-offset:0}
-#authGate label{font-size:13px;font-weight:600;color:#342E37;margin-top:8px}
-#authGate label small{font-weight:400;color:var(--dark-grey)}
-.ag-box{background:#fff;border-radius:12px;box-shadow:0 14px 28px rgba(0,0,0,.2),0 10px 10px rgba(0,0,0,.18);position:relative;overflow:hidden;width:440px;max-width:100%;min-height:560px}
-.ag-form{position:absolute;top:0;left:0;height:100%;width:100%;transition:opacity .3s ease-in-out}
-.ag-oc{display:none}
-.ag-in{opacity:1;z-index:2}
-.ag-up{opacity:0;z-index:1;pointer-events:none}
-.ag-box.right-panel-active .ag-in{opacity:0;z-index:1;pointer-events:none}
-.ag-box.right-panel-active .ag-up{opacity:1;z-index:5;pointer-events:auto}
-#authGate a.ag-switch{display:block;text-align:center;color:#2F65C8;font-weight:600}
-#authGate a#agForgot{text-align:right;margin:4px 0}
-.ag-social{margin:14px 0 6px;display:flex;justify-content:center}
-#authGate button.ag-g{background:#fff;color:#342E37;border:1px solid #ddd;border-radius:24px;padding:10px 20px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-transform:none;letter-spacing:0;font-size:14px;margin:0}
-#authGate button.ag-g:hover{border-color:#2F65C8}
+#authGate button.ghost{background:transparent;border-color:#fff}
+#authGate form{background:#fff;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:0 44px;height:100%;text-align:center}
+#authGate input[type=text],#authGate input[type=email],#authGate input[type=password]{background:#eee;border:none;padding:12px 15px;margin:8px 0;width:100%;font-family:inherit;font-size:15px;border-radius:6px;color:#342E37}
+.ag-box{background:#fff;border-radius:12px;box-shadow:0 14px 28px rgba(0,0,0,.2),0 10px 10px rgba(0,0,0,.18);position:relative;overflow:hidden;width:768px;max-width:100%;min-height:500px}
+.ag-form{position:absolute;top:0;height:100%;transition:transform .6s ease-in-out,opacity .6s ease-in-out;left:0;width:50%}
+.ag-in{z-index:2}
+.ag-box.right-panel-active .ag-in{transform:translateX(100%)}
+.ag-up{opacity:0;z-index:1}
+.ag-box.right-panel-active .ag-up{transform:translateX(100%);opacity:1;z-index:5;animation:agshow .6s}
+@keyframes agshow{0%,49.99%{opacity:0;z-index:1}50%,100%{opacity:1;z-index:5}}
+.ag-oc{position:absolute;top:0;left:50%;width:50%;height:100%;overflow:hidden;transition:transform .6s ease-in-out;z-index:100}
+.ag-box.right-panel-active .ag-oc{transform:translateX(-100%)}
+.ag-overlay{background:linear-gradient(to right,#2F65C8,#1fa971);color:#fff;position:relative;left:-100%;height:100%;width:200%;transition:transform .6s ease-in-out}
+.ag-box.right-panel-active .ag-overlay{transform:translateX(50%)}
+.ag-panel{position:absolute;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:0 40px;text-align:center;top:0;height:100%;width:50%;transition:transform .6s ease-in-out}
+.ag-pl{transform:translateX(-20%)}
+.ag-box.right-panel-active .ag-pl{transform:translateX(0)}
+.ag-pr{right:0}
+.ag-box.right-panel-active .ag-pr{transform:translateX(20%)}
+.ag-social{margin:14px 0}
+#authGate button.ag-g{background:#fff;color:#342E37;border:1px solid #ddd;border-radius:24px;padding:10px 20px;display:inline-flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-size:14px}
 #authGate button.ag-g i{font-size:20px;color:#db4437}
 .ag-err{min-height:18px;font-size:12px;color:#DB504A;margin:4px 0}
+#authGate a.ag-switch{display:none}
+@media(max-width:640px){
+  .ag-box{max-width:420px}.ag-oc{display:none}
+  .ag-form{width:100%!important;transform:none!important;animation:none!important}
+  .ag-in{opacity:1;z-index:2}.ag-up{opacity:0;z-index:1;pointer-events:none}
+  .ag-box.right-panel-active .ag-in{opacity:0;z-index:1;pointer-events:none}
+  .ag-box.right-panel-active .ag-up{opacity:1;z-index:5;pointer-events:auto}
+  #authGate a.ag-switch{display:block}
+}
+#authGate label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}   /* names for screen readers; the placeholder is what shows */
+#authGate input:focus{outline:2px solid #2F65C8;outline-offset:0}
 .ag-setup{background:#fff;border-radius:14px;box-shadow:0 14px 28px rgba(0,0,0,.2);padding:30px 28px;width:100%;max-width:400px;text-align:center}
 .ag-setup p{margin:8px 0 18px}
 .ag-av{width:88px;height:88px;border-radius:50%;background:linear-gradient(135deg,#2F65C8,#1fa971) center/cover;color:#fff;font-size:38px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 10px}

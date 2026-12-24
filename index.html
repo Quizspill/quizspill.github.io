@@ -50,7 +50,7 @@ window.addEventListener('load', function () {
   }
 });
 </script>
-<link rel="stylesheet" href="styles.css?v=37">
+<link rel="stylesheet" href="styles.css?v=38">
 </head>
 <body>
 <!-- Loading screen: "QUIZSPILL" writes itself out like a worm (NASA-worm style lettering) while the account, the app and
@@ -98,9 +98,9 @@ window.Splash = (function () {
       <h1>Create account</h1>
       <div class="ag-social"><button type="button" class="ag-g" data-google><i class='bx bxl-google'></i> Continue with Google</button></div>
       <span>or use your email</span>
-      <label for="agName">Name</label><input type="text" id="agName" autocomplete="name" maxlength="30">
-      <label for="agUpEmail">Email</label><input type="email" id="agUpEmail" autocomplete="email">
-      <label for="agUpPw">Password <small>(6 or more characters)</small></label><input type="password" id="agUpPw" autocomplete="new-password">
+      <label for="agName">Name</label><input type="text" id="agName" placeholder="Name" autocomplete="name" maxlength="30">
+      <label for="agUpEmail">Email</label><input type="email" id="agUpEmail" placeholder="Email" autocomplete="email">
+      <label for="agUpPw">Password (6 or more characters)</label><input type="password" id="agUpPw" placeholder="Password (6+ characters)" autocomplete="new-password">
       <div class="ag-err" id="agUpErr" role="alert"></div>
       <button type="submit">Create account</button>
       <a href="#" class="ag-switch" data-go="in">Already have an account? Sign in</a>
@@ -109,13 +109,17 @@ window.Splash = (function () {
       <h1>Sign in</h1>
       <div class="ag-social"><button type="button" class="ag-g" data-google><i class='bx bxl-google'></i> Continue with Google</button></div>
       <span>or use your account</span>
-      <label for="agInEmail">Email</label><input type="email" id="agInEmail" autocomplete="email">
-      <label for="agInPw">Password</label><input type="password" id="agInPw" autocomplete="current-password">
+      <label for="agInEmail">Email</label><input type="email" id="agInEmail" placeholder="Email" autocomplete="email">
+      <label for="agInPw">Password</label><input type="password" id="agInPw" placeholder="Password" autocomplete="current-password">
       <a href="#" id="agForgot">Forgot your password?</a>
       <div class="ag-err" id="agInErr" role="alert"></div>
       <button type="submit">Sign in</button>
       <a href="#" class="ag-switch" data-go="up">New here? Create an account</a>
     </form></div>
+    <div class="ag-oc"><div class="ag-overlay">
+      <div class="ag-panel ag-pl"><h1>Welcome Back!</h1><p>Sign in to get back to your classes</p><button class="ghost" data-go="in">Sign in</button></div>
+      <div class="ag-panel ag-pr"><h1>Hello, Friend!</h1><p>Create an account to join or run a class</p><button class="ghost" data-go="up">Sign up</button></div>
+    </div></div>
   </div>
   <div class="ag-setup" id="agRetry" hidden>
     <h1>Can’t load your account</h1>
