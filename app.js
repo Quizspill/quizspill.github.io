@@ -118,7 +118,7 @@ function classActivity(c) {
   }));
   return out.sort((a, b) => b.time - a.time);
 }
-const OLD_GAMES = { connect4: 'Connect 4', tetris: 'Tetris', bubble: 'Bubble Shooter', blockblast: 'Block Blast', hangman: 'Hangman', farm: 'Farm' };   // removed games: their saved results still show a proper name
+const OLD_GAMES = { connect4: 'Connect 4', tetris: 'Tetris', bubble: 'Bubble Shooter', blockblast: 'Block Blast', hangman: 'Hangman', farm: 'Farm', kingspigs: 'Kings and Pigs' };   // removed games: their saved results still show a proper name
 const gameName = id => (GAMES.find(g => g.id === id) || { name: OLD_GAMES[id] || id || 'a game' }).name;
 const activityLine = a => `<div class="li"><span><b>${esc(a.name)}</b> played ${esc(gameName(a.game))}${a.total ? `, ${a.correct}/${a.total} correct` : ''}</span><span>${fmt(a.time)}</span></div>`;
 // Class leaderboard, best first: [{sid, name, correct, answered}]. The teacher's device works it out from the
@@ -1889,7 +1889,7 @@ function closeQuestionEditor(force) {      // force = saved, so nothing to lose
 /* ===================== Game launcher ===================== */
 /* ---- THE GAMES LIST: to add a game, copy games/_template.html and add ONE line here ---- */
 // bump GAMES_V after changing anything in games/, so phones load the new game instead of an old saved copy
-const GAMES_V = 26;
+const GAMES_V = 27;
 const GAMES = [
   { id: 'battleship', name: 'Battleship',     icon: 'bxs-ship',   color: '#2F65C8', file: 'games/battleship.html' },
   { id: 'asteroids',  name: 'Asteroids',      icon: 'bxs-planet', color: '#0d9488', file: 'games/asteroids.html' },
@@ -1897,9 +1897,8 @@ const GAMES = [
   { id: 'match3',     name: 'Match 3',        icon: 'bxs-diamond', color: '#db2777', file: 'games/match3.html' },
   { id: 'checkers',   name: 'Checkers',       icon: 'bxs-crown',  color: '#b45309', file: 'games/checkers.html' },
   { id: 'towerdefense', name: 'Tower Defence', icon: 'bxs-castle', color: '#4b3fd0', file: 'games/towerdefense.html' },
-  { id: 'kingspigs', name: 'Kings and Pigs', icon: 'bxs-shield', color: '#ae444e', file: 'games/kingspigs.html' },
 ];
-const GAME_DESC = { battleship: 'Sink the enemy fleet', asteroids: 'Blast the space rocks', platformer: 'Run, jump, reach the trophy', match3: 'Swap tiles to match 3', checkers: 'Jump and capture the robot', towerdefense: 'Stop the UFOs', kingspigs: 'Storm the pig castle' };
+const GAME_DESC = { battleship: 'Sink the enemy fleet', asteroids: 'Blast the space rocks', platformer: 'Run, jump, reach the trophy', match3: 'Swap tiles to match 3', checkers: 'Jump and capture the robot', towerdefense: 'Stop the UFOs' };
 const gameBtns = (attr, id) => `<button class="playbtn browse" data-browse="${id}"><i class='bx bxs-joystick'></i> Play</button>`;
 function openGamePicker(quizId, set) {
   openModal(`<h3>Pick a game</h3><p class="sub">Every game uses the same questions.</p>
