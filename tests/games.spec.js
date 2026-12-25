@@ -262,7 +262,7 @@ test('asteroids: on a touch screen, dragging anywhere flies the ship and FIRE sh
 
 test('asteroids: the rocket wears a visible part for Extra Gun, Engines and Armor', async ({ page }) => {
   const errors = await openGame(page, 'asteroids');
-  await page.waitForTimeout(800);
+  await page.waitForFunction(() => performance.now() > 3500);   // past the start-of-game blinking, when the ship is drawn every frame
   // count the non-background pixels in a box around the ship, on the art-pixel canvas
   const inked = () => page.evaluate(() => {
     const c = document.getElementById('game'), p = window.__galaxy.player(), S = innerWidth / c.width;
@@ -322,11 +322,25 @@ test('asteroids: alien ships shoot at you and can be shot down for points and XP
   expect(errors).toEqual([]);
 });
 
-test('asteroids: every 5th stage is a Mothership boss with a health bar, and beating it moves on', async ({ page }) => {
+test('asteroids: the battle stage starts with rocks; when they are cleared the planet fires, then the Mothership comes', async ({ page }) => {
   const errors = await openGame(page, 'asteroids');
   await page.evaluate(() => window.__galaxy.toStage(5));
+  await expect(page.locator('#goalVal')).toHaveText('0/16');                 // rocks first
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.__galaxy.boss())).toBeNull();
+  await page.evaluate(() => window.__galaxy.clearRocks());
+  await expect(page.locator('#goalVal')).toHaveText('BOSS');                 // the planet is firing
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => window.__galaxy.boss())).toBeNull();      // not yet: the shot and its shockwave come first
+  await expect.poll(() => page.evaluate(() => !!window.__galaxy.boss()), { timeout: 6000 }).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('asteroids: every 5th stage is a Mothership boss with a health bar, and beating it moves on', async ({ page }) => {
+  const errors = await openGame(page, 'asteroids');
+  await page.evaluate(() => { window.__galaxy.toStage(5); window.__galaxy.bossNow(); });
   await expect(page.locator('#goalVal')).toHaveText('BOSS');
-  await expect.poll(() => page.evaluate(() => (window.__galaxy.boss() || {}).arrived), { timeout: 5000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window.__galaxy.boss() || {}).arrived), { timeout: 6000 }).toBe(true);
   await expect.poll(() => page.evaluate(() => window.__galaxy.info().shots), { timeout: 5000 }).toBeGreaterThan(2);   // fires a fan of shots
   expect((await page.evaluate(() => window.__galaxy.boss())).maxHp).toBe(40);
   await page.evaluate(() => window.__galaxy.hitBoss(1000));
@@ -334,14 +348,16 @@ test('asteroids: every 5th stage is a Mothership boss with a health bar, and bea
   expect((await page.evaluate(() => window.__galaxy.info())).score).toBeGreaterThanOrEqual(2000);
   for (let i = 0; i < 5 && await page.locator('.lvl-card').count(); i++) await page.locator('.lvl-card').first().click();  // the boss XP can level you up
   await expect.poll(() => page.evaluate(() => window.__galaxy.stage()), { timeout: 6000 }).toBe(6);    // endless: the game keeps going
-  await page.evaluate(() => window.__galaxy.toStage(10));
-  expect((await page.evaluate(() => window.__galaxy.boss())).maxHp).toBe(70);                     // tougher the second time
+  await page.evaluate(() => { window.__galaxy.toStage(10); window.__galaxy.bossNow(); });
+  await expect.poll(() => page.evaluate(() => (window.__galaxy.boss() || {}).maxHp), { timeout: 3000 }).toBe(70);                     // tougher the second time
   expect(errors).toEqual([]);
 });
 
 test('asteroids: New Game right after a stage clear starts at stage 1 (the old clear does not carry over)', async ({ page }) => {
   const errors = await openGame(page, 'asteroids');
-  await page.evaluate(() => { window.__galaxy.toStage(5); window.__galaxy.hitBoss(1000); });
+  await page.evaluate(() => { window.__galaxy.toStage(5); window.__galaxy.bossNow(); });
+  await expect.poll(() => page.evaluate(() => !!window.__galaxy.boss()), { timeout: 3000 }).toBe(true);
+  await page.evaluate(() => window.__galaxy.hitBoss(1000));
   for (let i = 0; i < 5 && await page.locator('.lvl-card').count(); i++) await page.locator('.lvl-card').first().click();
   await page.waitForTimeout(200);
   await page.click('#pauseBtn');   // New Game lives on the pause screen

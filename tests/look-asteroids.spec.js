@@ -67,7 +67,7 @@ test('asteroids look: still plays: rocks spawn and are drawn, shooting uses ammo
 
 test('asteroids look: boss, aliens and explosions draw without errors', async ({ page }) => {
   const errors = await open(page);
-  await page.evaluate(() => { const p = window.__galaxy.player(); window.__galaxy.alien(p.x, innerHeight * 0.3, 0); window.__galaxy.toStage(5); });
+  await page.evaluate(() => { const p = window.__galaxy.player(); window.__galaxy.alien(p.x, innerHeight * 0.3, 0); window.__galaxy.toStage(5); window.__galaxy.bossNow(); });
   await expect.poll(() => page.evaluate(() => (window.__galaxy.boss() || {}).arrived), { timeout: 6000 }).toBe(true);
   await page.evaluate(() => window.__galaxy.hitBoss(1000));
   await page.waitForTimeout(600);
@@ -90,7 +90,7 @@ test('asteroids look: five different stage backgrounds, and the hyperspace jump 
   const seen = new Set();
   for (let n = 1; n <= 5; n++) seen.add(await look(n));
   expect(seen.size).toBe(5);
-  await page.evaluate(() => window.__galaxy.toStage(5));
+  await page.evaluate(() => { window.__galaxy.toStage(5); window.__galaxy.bossNow(); });
   await expect.poll(() => page.evaluate(() => (window.__galaxy.boss() || {}).arrived), { timeout: 6000 }).toBe(true);   // no harm until it has flown in
   await page.evaluate(() => window.__galaxy.hitBoss(1000));
   await page.keyboard.press('1');              // the win levels you up; the game waits for the choice
@@ -127,7 +127,7 @@ test('asteroids look: the galaxy, black hole, ice rings, Earth and graveyard mov
 
 test('asteroids look: beating the graveyard stage plays the planet blowing up, then the next stage starts', async ({ page }) => {
   const errors = await open(page);
-  await page.evaluate(() => window.__galaxy.toStage(5));   // the graveyard is every Mothership stage now
+  await page.evaluate(() => { window.__galaxy.toStage(5); window.__galaxy.bossNow(); });   // the graveyard is every Mothership stage now
   await expect.poll(() => page.evaluate(() => (window.__galaxy.boss() || {}).arrived), { timeout: 6000 }).toBe(true);
   await page.evaluate(() => window.__galaxy.hitBoss(5000));
   await page.keyboard.press('1');
