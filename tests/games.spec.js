@@ -260,6 +260,23 @@ test('asteroids: on a touch screen, dragging anywhere flies the ship and FIRE sh
   expect(errors).toEqual([]);
 });
 
+test('asteroids: the rocket wears a visible part for Extra Gun, Engines and Armor', async ({ page }) => {
+  const errors = await openGame(page, 'asteroids');
+  await page.waitForTimeout(800);
+  // count the non-background pixels in a box around the ship, on the art-pixel canvas
+  const inked = () => page.evaluate(() => {
+    const c = document.getElementById('game'), p = window.__galaxy.player(), S = innerWidth / c.width;
+    const x = Math.round(p.x / S) - 16, y = Math.round(p.y / S) - 20, d = c.getContext('2d').getImageData(x, y, 32, 40).data;
+    let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] === 0x17 && d[i + 1] === 0x11 && d[i + 2] === 0x2b) n++;   // the ink outline colour
+    return n;
+  });
+  const plain = await inked();
+  await page.evaluate(() => { const u = window.__galaxy.info().upg; u.guns = 2; u.move = 1; u.armor = 1; });
+  await page.waitForTimeout(300);
+  expect(await inked()).toBeGreaterThan(plain + 20);
+  expect(errors).toEqual([]);
+});
+
 test('asteroids: a full XP bar pauses for a level-up and lets you pick 1 of 3 upgrades', async ({ page }) => {
   const errors = await openGame(page, 'asteroids');
   await page.evaluate(() => window.__galaxy.xp(10));       // no questions loaded on its own, so it goes straight to the picker
