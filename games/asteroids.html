@@ -1748,7 +1748,7 @@ function shipyard(w,h,u,cx,cy){
     box(-0.2,0.2,1.05,0.35,0.35,-0.02,0.03,1),box(-0.2,0.2,-1.05,0.35,0.35,-0.02,0.03,1),box(-0.05,0.05,0,0.75,0.75,-0.03,0.03,1),tube(0,-0.3,[[-0.15,0.12],[0.15,0.12]]),box(-0.06,0.06,-0.1,0.02,0.02,0.4,0.8,1));
   var plate=[].concat(box(-1,0.7,0,0.7,0.35,-0.05,0.07,0.9),box(-0.6,0.1,0.2,0.16,0.1,0.05,0.24,0.7)),strut=[].concat(tube(0,0,[[-1.4,0.1],[1.2,0.07]]),box(-0.4,-0.2,0.2,0.4,0.4,-0.06,0.06,1),box(0.3,0.45,-0.15,0.3,0.3,-0.06,0.06,1));
   function haze(ramp,f){return packAll(ramp.map(function(c){var a=hexRGB(c),b=hexRGB("#1f1c29");return "#"+a.map(function(v,k){return ("0"+Math.round(v+(b[k]-v)*f).toString(16)).slice(-2);}).join("");}));}
-  var STEEL=["#1c232f","#2b3543","#3d4957","#55626d","#727e85","#959c98"],RUST=["#221f29","#382e35","#524140","#6e564b","#8b7059","#a78e70"],IN=["#12131a","#1c1a22","#2c2228","#43302e"];
+  var STEEL=["#121620","#222b38","#384450","#56636d","#7a868b","#a6aca4"],RUST=["#17141d","#2f262d","#4c3b3a","#6e564b","#92765c","#b89c78"],IN=["#12131a","#1c1a22","#2c2228","#43302e"];
   var m=Math.sqrt(w*h)*0.64,tall=h>w;
   /* mesh, x, y, size, turn [yaw, pitch, roll], rock or whole turns per lap, haze, colours, cut: which side of the break is kept */
   var fleet=[
@@ -1760,8 +1760,9 @@ function shipyard(w,h,u,cx,cy){
     [fighter,0.36,0.17,0.034,[0.6,0.5,0.4],1,0.15,RUST,0],[fighter,0.08,0.5,0.052,[2.2,0.2,0.8],-1,0.05,STEEL,0],[fighter,0.68,0.84,0.068,[-0.7,0.6,-0.5],1,0,RUST,0],[fighter,0.92,0.2,0.03,[1.7,0.4,0.2],-1,0.2,STEEL,0]
   ].map(function(s,i){return {f:s[0],x:s[1]*w,y:s[2]*h,s:Math.max(s[3]*m,3),a:s[4],go:s[5],hull:haze(s[7],s[6]),inn:haze(IN,s[6]),ember:haze(["#c8743c","#e0a860"],s[6]),glow:haze(["#3a2029","#5c2f2c"],s[6]*0.8),cut:s[8],id:i,small:s[5]===1||s[5]===-1||s[8]===3,px:new Uint32Array(w*h),y0:0,y1:-1};});
   /* the planet: rusty desert with craters, dark plains, a long canyon and an ice cap. A thick shell of gun-metal is bolted over one side; one full turn takes two minutes */
-  var P=Math.min(m*0.29,w*0.37),PW=1024,PH=256,skin=new Uint8Array(PW*PH),ball=[],rock=packAll(["#0f0d13","#17131a","#211a20","#2e2427","#3e302f","#503f3a"]),fire=packAll(["#401a1a","#742a20","#a8462a","#cf6e36","#e2a052"]),air=thin(packAll(["#5c3f42","#6e4a44","#94664e"]),[0.17,0.32,0.55]);
+  var P=Math.min(m*0.29,w*0.37),PW=1024,PH=256,skin=new Uint8Array(PW*PH),ball=[],fire=packAll(["#401a1a","#742a20","#a8462a","#cf6e36","#e2a052"]),air=thin(packAll(["#5c3f42","#6e4a44","#94664e"]),[0.17,0.32,0.55]);
   var armour=packAll(["#12131a","#1d2029","#2b303b","#3e4550","#566069","#737c82"]);
+  var hot=packAll(["#35131a","#74191f","#b92a26","#ea5038","#ff9c78","#fff0e2"]),SHOT=10;
   var mars=packAll(["#1b1117","#38201f","#5a3028","#7c4431","#9a5c3d","#b47a52"]),snow=packAll(["#2b2830","#4a444a","#6f676a","#948b89","#b3aaa2","#c6beb2"]),pits=[];
   for(var k=0;k<46;k++)pits.push([(hash(k,81)-0.5)*TAU,(hash(k,83)-0.5)*2.1,0.035+Math.pow(hash(k,85),3)*0.15]);
   function covered(lo,la){                                            /* the shell ends in a stepped edge, one plate at a time, with a few plates missing */
@@ -1770,7 +1771,7 @@ function shipyard(w,h,u,cx,cy){
   }
   for(var j=0;j<PH;j++)for(var c=0;c<PW;c++){
     var lo=(c/PW-0.5)*TAU,la=(0.5-j/PH)*Math.PI,X=Math.cos(la)*Math.sin(lo),Y=Math.sin(la),Z=Math.cos(la)*Math.cos(lo);
-    var A=X+0.1,D=Y-0.16,e=Z<0?9:Math.sqrt(A*A+D*D),ang=Math.atan2(D,A)/TAU+0.5,n1=mixCells(X*2.6+Z*1.8+40,Y*2.6-Z*1.2+40),n2=mixCells(X*7+Z*4+40,Y*7-Z*3+40),n3=mixCells(X*17+Z*9+60,Y*17-Z*8+60);
+    var A=X,D=Y*0.94-Z*0.34,e=Y*0.34+Z*0.94<0.3?9:Math.sqrt(A*A+D*D),ang=Math.atan2(D,A)/TAU+0.5,n1=mixCells(X*2.6+Z*1.8+40,Y*2.6-Z*1.2+40),n2=mixCells(X*7+Z*4+40,Y*7-Z*3+40),n3=mixCells(X*17+Z*9+60,Y*17-Z*8+60);
     var k,gx=lo/TAU*56,gy=la/Math.PI*30,cell=hash(Math.floor(gx)+90,Math.floor(gy)+90),spoke=Math.abs((ang*6+0.25)%1-0.5)*e;
     if(!covered(lo,la)){
       var land=n1*0.6+n2*0.4,rift=Math.abs(la+0.16+(n1-0.5)*0.34+Math.sin(lo*3)*0.05),cos=Math.cos(la);
@@ -1783,54 +1784,81 @@ function shipyard(w,h,u,cx,cy){
       });
       if(la>1.13+(n2-0.5)*0.3||la<-1.3+(n2-0.5)*0.2)k=74;             /* ice caps */
       if(covered(lo-0.035,la)||covered(lo+0.035,la)||covered(lo,la+0.05))k=60;   /* the shell's shadow */
+      if(covered(lo-0.02,la)||covered(lo+0.02,la)||covered(lo,la+0.02)||covered(lo,la-0.02))k=hash(c>>2,j>>1)>0.72?13:hash(c>>2,j>>1)>0.4?12:50;   /* the weld, still glowing in places */
+
       skin[j*PW+c]=k;continue;
     }
     var big=hash(Math.floor(gx/4)+31,Math.floor(gy/3)+31),fx=gx-Math.floor(gx),fy=gy-Math.floor(gy),bx=(gx/4)%1,by=(gy/3)%1;if(bx<0)bx+=1;if(by<0)by+=1;
     k=bx<0.05||by<0.07?50:big>0.4&&(fx<0.14||fy<0.16)?51:51+Math.floor(big*2.2+cell*1.3);     /* great plates, some split into blocks, with dark seams and rows of lit windows */
     if(k>51&&cell>0.8&&fy>0.42&&fy<0.62&&n3>0.4)k=13;
     if(Math.abs(la+0.32)<0.05)k=Math.abs(la+0.32)<0.012?(hash(c>>3,5)>0.62?13:50):Math.abs(la+0.32)>0.04?54:50;     /* the great trench */
-    [[-0.62,0.5,0.11],[0.52,0.42,0.09],[0.62,-0.1,0.1],[-0.55,-0.3,0.08],[0.1,-0.62,0.1],[0.12,0.68,0.07]].forEach(function(g){   /* smaller batteries */
-      var t=Z<0?9:Math.sqrt((X-g[0])*(X-g[0])+(Y-g[1])*(Y-g[1]))/g[2];if(t<1)k=t<0.28?10:t<0.42?13:t<0.72?54:t<0.82?50:52;
+    [[-0.62,0.5,0.1],[0.52,0.42,0.08],[0.62,-0.1,0.09],[-0.55,-0.3,0.075],[0.1,-0.62,0.09]].forEach(function(g){   /* smaller batteries: a crystal in a square mount */
+      var a=Math.abs(X-g[0])/g[2],b=Math.abs(Y-g[1])/g[2],t=Z<0?9:Math.max(a,b);if(t<1)k=a+b<0.55?(X<g[0]?92:93):t<0.72?54:t<0.86?50:52;
     });
-    /* the gun: a black bore, a hot throat, and rings of armour with braces running out over the shell */
-    if(e<0.1)k=10;
-    else if(e<0.135)k=e<0.115?15:14;
-    else if(e<0.195)k=(ang*16)%1<0.22?50:e<0.15?52:54;
-    else if(e<0.215)k=12;
-    else if(e<0.29)k=(ang*24)%1<0.14||e>0.28?50:52+Math.floor(hash(Math.floor(ang*24),e>0.25?3:1)*2.4);
-    else if(e<0.62&&spoke<0.03)k=spoke<0.006?12:spoke<0.021?54:50;
-    else if(e<0.31)k=50;
-    if(!covered(lo-0.03,la)||!covered(lo+0.03,la)||!covered(lo,la-0.03)||!covered(lo,la+0.03))k=55;     /* a heavy bright rim */
+    /* the great gun: a six-sided mount, six crystals round a lit core, and conduits feeding it across the shell */
+    var hex=e>1?9:Math.max(Math.abs(A),Math.abs(A)*0.5+Math.abs(D)*0.866),turn=ang*TAU,near=(Math.floor(turn/TAU*6)+0.5)*TAU/6,along=e*Math.cos(turn-near),across=e*Math.sin(turn-near);
+    if(e<0.62&&spoke<0.034)k=spoke<0.016?94+Math.max(0,Math.min(5,Math.floor((e-0.3)*19))):54;
+    if(hex<0.33)k=hex>0.31?50:hex>0.275?55:hex>0.26?50:hex<0.075?90:hex<0.105?91:hex<0.125?55:Math.abs(along-0.195)/0.075+Math.abs(across)/0.05<1?(across<0?92:93):52;
+    if(Z<0.66&&hash(Math.floor(gx/2)+9,Math.floor(gy/1.5)+5)>0.83){var cx2=(gx/2)%1,cy2=(gy/1.5)%1;if(cx2<0)cx2+=1;if(cy2<0)cy2+=1;k=cx2+cy2<0.92?55:cx2+cy2<1.06?50:51;}     /* plates buckled along a crease */
+    if(!covered(lo-0.03,la)||!covered(lo+0.03,la)||!covered(lo,la-0.03)||!covered(lo,la+0.03))k=(c>>2)%4===0&&(j>>1)%4===0?50:55;     /* a heavy bright rim, riveted */
     skin[j*PW+c]=k;
+  }
+  /* what holds the shell on: small hydraulic rams everywhere, like the legs of a crane: a fat cylinder, a bright rod, and a foot pressed into the ground */
+  function spot(out,way){return [Math.sin(out)*Math.cos(way),Math.sin(out)*Math.sin(way),Math.cos(out)];}
+  function ram(a,b,foot){
+    var d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],len=Math.hypot(d[0],d[1],d[2]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2],la=Math.asin(m[1]),lo=Math.atan2(m[0],m[2]),r=len/2+0.1;
+    d=d.map(function(v){return v/len;});var n=[a[1]*d[2]-a[2]*d[1],a[2]*d[0]-a[0]*d[2],a[0]*d[1]-a[1]*d[0]];
+    var j0=Math.max(0,Math.floor((0.5-(la+r)/Math.PI)*PH)),j1=Math.min(PH-1,Math.ceil((0.5-(la-r)/Math.PI)*PH)),wide=Math.min(PW/2,Math.ceil(r/Math.max(0.1,Math.cos(Math.min(1.5,Math.abs(la)+r)))/TAU*PW)),mid=Math.round((lo/TAU+0.5)*PW);
+    for(var j=j0;j<=j1;j++)for(var c=mid-wide;c<mid+wide;c++){
+      var A=(c/PW-0.5)*TAU,D=(0.5-j/PH)*Math.PI,X=Math.cos(D)*Math.sin(A)-a[0],Y=Math.sin(D)-a[1],Z=Math.cos(D)*Math.cos(A)-a[2];
+      var t=X*d[0]+Y*d[1]+Z*d[2],e=X*n[0]+Y*n[1]+Z*n[2],f=Math.abs(e),end=Math.hypot(t-len,e),i=j*PW+(c&(PW-1)),k=0;
+      if(Math.hypot(X,Y,Z)>len+0.2)continue;
+      if(foot&&end<0.05)k=end>0.037?50:e>0?55:53;                /* the foot */
+      else if(t>-0.02&&t<len*0.56&&f<0.04)k=f>0.027?50:t>len*0.47?12:e>0.006?55:e>-0.012?54:52;     /* the cylinder, with a red collar */
+      else if(t>=len*0.56&&t<len&&f<0.02)k=f>0.012?50:57;             /* the rod */
+      else if(foot&&end<0.072)k=60;                                   /* the dent it has pressed */
+      else if(foot&&end<0.092&&skin[i]>=60)k=68;
+      if(k)skin[i]=k;
+    }
+  }
+  function edge(way){for(var o=1.4;o>0.7;o-=0.02){var v=spot(o,way);if(covered(Math.atan2(v[0],v[2]),Math.asin(v[1])))return o;}return o;}
+  for(k=0;k<34;k++){                                                  /* round the rim, straight out and slanting by turns */
+    var way=(k+hash(k,111)*0.4)/34*TAU,o=edge(way),lean=k%3===1?0.13:k%3===2?-0.13:0;
+    ram(spot(o-0.09,way),spot(o+0.2+hash(k,113)*0.12,way+lean),1);
+  }
+  for(k=0;k<17;k++){                                                  /* and across the plates themselves, clear of the gun */
+    var way=hash(k,117)*TAU,o=0.35+hash(k,119)*0.6,a=spot(o,way),turn=Math.floor(hash(k,121)*4)*Math.PI/4,b=[a[0]+Math.cos(turn)*0.21,a[1]+Math.sin(turn)*0.21,0];
+    if(Math.hypot(a[0],a[1]-0.34)<0.44||Math.hypot(b[0],b[1]-0.34)<0.44||b[0]*b[0]+b[1]*b[1]>0.75)continue;
+    b[2]=Math.sqrt(1-b[0]*b[0]-b[1]*b[1]);ram(a,b,0);
   }
   var px=Math.round(w*0.5),py=Math.round(h*(tall?0.42:0.47));
   for(var y=Math.max(0,Math.floor(py-P*1.2));y<Math.min(h,py+P*1.2);y++)for(var x=Math.max(0,Math.floor(px-P*1.2));x<Math.min(w,px+P*1.2);x++){
     var X=(x+0.5-px)/P,Y=(y+0.5-py)/P,d=Math.sqrt(X*X+Y*Y);
-    if(d>1){if(d<1.17)ball.push([y*w+x,-1,d<1.03?2:d<1.08?1:0,d<1.05?Math.floor((0.5+Math.asin(Y/d)/Math.PI)*(PH-1))*PW+(X<0?PW/4:PW*3/4):-1,(X*LIGHT[0]+Y*LIGHT[1])*2.6+1.6]);continue;}
+    if(d>1){if(d<1.17)ball.push([y*w+x,d<1.05?Math.floor((0.5+Math.asin(Y/d)/Math.PI)*(PH-1))*PW:-1,(Math.atan2(X,0)/TAU+0.5)*PW,d<1.03?2:d<1.08?1:0,(X*LIGHT[0]+Y*LIGHT[1])*2.6+1.6]);continue;}
     var z=Math.sqrt(1-d*d);
-    ball.push([y*w+x,Math.min(PH-1,Math.floor((0.5+Math.asin(Y)/Math.PI)*PH))*PW+(Math.floor((Math.atan2(X,z)/TAU+0.5)*PW)&(PW-1)),(X*LIGHT[0]+Y*LIGHT[1])*2.6+z*1.5+0.4,z]);
+    ball.push([y*w+x,Math.min(PH-1,Math.floor((0.5+Math.asin(Y)/Math.PI)*PH))*PW,(Math.atan2(X,z)/TAU+0.5)*PW,-1,(X*LIGHT[0]+Y*LIGHT[1])*2.6+z*1.5+0.4,z]);
   }
   /* wreckage caught in orbit */
   var ring=[];for(var k=0;k<P*2.4;k++)ring.push([1.5+Math.pow(hash(k,51),1.5)*0.5,hash(k,53)*TAU,1+(hash(k,57)>0.6?1:0),hash(k,59),hash(k,55)>0.5?2:1]);
-  var n=w*h,zb=new Float32Array(n),back=farStars(w,h,9),dust=thin(packAll(["#2f2833","#3a2d36","#463338"]),[0.35,0.5,0.6]),scrap=[],bit=haze(STEEL,0.2);
+  var n=w*h,zb=new Float32Array(n),lv=new Uint8Array(n),back=farStars(w,h,9),dust=thin(packAll(["#2f2833","#3a2d36","#463338"]),[0.35,0.5,0.6]),scrap=[],bit=haze(STEEL,0.2);
   for(y=0;y<h;y++)for(x=0;x<w;x++){                                   /* a drift of fine dust joins the wrecks together */
     var X=x/u,Y=y/u,o=Y-0.52+X*0.12+(mixCells(X*2.2+7,Y*2.2+3)-0.5)*0.35,g=Math.floor((Math.exp(-o*o/0.05)*(mixCells(X*3+50,Y*8+50)*1.1+mixCells(X*7+9,Y*18+9)*0.4)-0.38)*4.5);
     if(g>=0&&!(back[y*w+x]&&g<2))back[y*w+x]=dust[g>2?2:g];
   }
   for(k=0;k<u*0.5;k++)scrap.push([w*(k%3?hash(k,31):0.56+(hash(k,31)-0.5)*0.22),h*(k%3?0.5+(hash(k,33)-0.5)*(0.35+hash(k,35)*0.7):0.45+(hash(k,33)-0.5)*0.16),1+Math.floor(hash(k,37)*2),hash(k,39)>0.75?3:hash(k,39)>0.4?2:1,hash(k,41)*TAU,hash(k,43)>0.86]);
   function rough(x,y,z,s){return mixCells(x*3.3+z*1.2+s*7+30,z*3.4+y*2.6-x*0.8+30)*0.68+mixCells(x*8+y*5+s*3+60,z*8-y*4+60)*0.32;}
-  /* one ship is redrawn at a time: they turn so slowly that nobody can tell, and it is a tenth of the work */
+  /* the big wrecks only rock a little, so they are redrawn one at a time; the small ones tumble, so they are redrawn every time */
   function draw(S,time){
     var lap=time/120*TAU,B=S.px;                                      /* everything comes round again in two minutes */
-    B.fill(0,S.y0*w,(S.y1+1)*w);S.y0=h;S.y1=-1;zb.fill(-1e9);
+    B.fill(0,S.y0*w,(S.y1+1)*w);S.y0=h;S.y1=-1;zb.fill(-1e9);lv.fill(0);
     var whole=S.go===1||S.go===-1,ya=S.a[0]+(whole?lap*S.go:Math.sin(lap+S.id)*S.go),pi=S.a[1]+Math.sin(lap+S.id*2)*0.06,ro=S.a[2]+(whole?lap*S.go*2:Math.sin(lap+S.id*1.7)*S.go*0.6);
     var c1=Math.cos(ya),s1=Math.sin(ya),c2=Math.cos(pi),s2=Math.sin(pi),c3=Math.cos(ro),s3=Math.sin(ro),bob=Math.sin(lap+S.id*1.3)*S.s*0.05;
     function turn(p){
       var x=p[0]*c3-p[1]*s3,y=p[0]*s3+p[1]*c3,z=p[2],X=x*c1+z*s1,Z=-x*s1+z*c1;return [X,y*c2-Z*s2,y*s2+Z*c2];
     }
     S.f.forEach(function(f){
-      var N=turn(f.n),out=N[2]>0,L=N[0]*LIGHT[0]-N[1]*LIGHT[1]+N[2]*0.38,red=(N[0]*(px-S.x)-N[1]*(py-S.y))/Math.hypot(px-S.x,py-S.y)-N[2]*0.2;
-      var P=f.p.map(function(p){var q=turn(p),z=1/(1-q[2]*0.12);return [S.x+q[0]*S.s*z,S.y+bob-q[1]*S.s*z,q[2]];}),a=P[0],b=P[1],c=P[2];
+      var N=turn(f.n),out=N[2]>0,L=N[0]*LIGHT[0]-N[1]*LIGHT[1]+N[2]*0.3,red=(N[0]*(px-S.x)-N[1]*(py-S.y))/Math.hypot(px-S.x,py-S.y)-N[2]*0.2;
+      var P=f.p.map(function(p){var q=turn(p),z=1/(1-q[2]*0.27);return [S.x+q[0]*S.s*z,S.y+bob-q[1]*S.s*z,q[2]];}),a=P[0],b=P[1],c=P[2];
       var det=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);if(Math.abs(det)<1e-6)return;
       var x0=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),x1=Math.min(w-1,Math.ceil(Math.max(a[0],b[0],c[0]))),y0=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1]))),y1=Math.min(h-1,Math.ceil(Math.max(a[1],b[1],c[1])));
       S.y0=Math.min(S.y0,y0);S.y1=Math.max(S.y1,y1);
@@ -1844,7 +1872,7 @@ function shipyard(w,h,u,cx,cy){
           if(S.cut){var e=(oz-(S.cut===2?0.5:0.22)-(mixCells(ox*6+20,oy*8+20)-0.5)*0.5-(mixCells(ox*19+20,oy*19+20)-0.5)*0.16)*(S.cut===1?1:-1);torn=Math.min(torn,e*0.7);}
           if(torn<0)continue;
         }
-        zb[i]=depth;
+        zb[i]=depth;lv[i]=0;
         if(!out){                                                   /* inside: decks and ribs in the dark, a few embers still glowing */
           var deck=Math.floor(oy*22+40),rib=Math.floor(oz*11+40),hot=hash(deck*3+Math.floor(ox*9+30),rib+S.id);
           B[i]=torn<0.02?S.inn[3]:hot>0.955&&Math.sin(time*(1+hot)+rib)>-0.3?S.ember[hot>0.985?1:0]:S.inn[(deck&1)+(rib%3===0?1:0)];continue;
@@ -1855,24 +1883,58 @@ function shipyard(w,h,u,cx,cy){
           if(S.s>40&&(U-Math.floor(U)<0.13||V-Math.floor(V)<0.1))g-=0.22;
           if(S.f===wedge&&Math.abs(oy)<0.022&&oz<1.2){B[i]=hash(Math.floor(oz*24+50),S.id)>0.9?S.ember[0]:S.hull[hash(Math.floor(oz*30+50),7)>0.5?1:0];continue;}
         }
-        var v=1.1+L*4.1+(S.small?0:(g>0.75?0.6:g<0.02?-1:g<0.24?-0.6:0))-(torn<0.05?1.5:torn<0.09?0.7:0);
-        B[i]=v<1.6&&red>0.25?S.glow[red>0.6&&v>0.2?1:0]:S.hull[v<0?0:v>5?5:v|0];   /* the planet's fire lights the shadow side */
+        var v=0.75+L*5.2+(S.small?0:(g>0.75?0.6:g<0.02?-1:g<0.24?-0.6:0))-(torn<0.05?1.5:torn<0.09?0.7:0);
+        if(v<1.6&&red>0.25)B[i]=S.glow[red>0.6&&v>0.2?1:0];                 /* the planet's fire lights the shadow side */
+        else{v=v<0?0:v>5?5:v|0;B[i]=S.hull[v];lv[i]=v+1;}
       }
     });
+    /* depth: whatever stands up between a spot and the light (top-left) throws a shadow on it; edges facing the light catch it, edges facing away go dark */
+    var reach=Math.max(2,Math.round(S.s*0.16)),gap=0.09,B0=Math.max(1,S.y0),B1=Math.min(h-2,S.y1);
+    for(var y=B0;y<=B1;y++)for(var x=1;x<w-1;x++){
+      var i=y*w+x,v=lv[i]-1;if(v<0)continue;
+      var z=zb[i],dark=0;
+      for(var k=1;k<=reach&&x-k>=0&&y-k>=0;k++)if(zb[i-k*w-k]-z>k*0.75/S.s+0.03){dark=k<reach*0.6?2:1;break;}
+      if(!dark&&(z-zb[i-w]>gap||z-zb[i-1]>gap))v++;                   /* lit edge */
+      else if(z-zb[i+w]>gap||z-zb[i+1]>gap)v--;                       /* far edge */
+      v-=dark;B[i]=S.hull[v<0?0:v>5?5:v];
+    }
   }
-  var last=-9,next=0,was=null,wasBeat=0;
+  var last=-9,next=0,big=fleet.filter(function(S){return !S.small;});
   return function(B,time){
     var lap=time/120*TAU;
-    var sway=Math.round(time/120*PW)%PW,beat=Math.sin(lap*20)>0.2?1:0;
-    if(sway!==was||beat!==wasBeat){was=sway;wasBeat=beat;ball.forEach(function(b){   /* only repaint the planet when it has moved */
-      function at(i){return skin[(i&~(PW-1))|((i-sway)&(PW-1))];}
-      if(b[1]<0){var shell=b[3]>=0&&at(b[3])<60;back[b[0]]=shell?armour[Math.max(1,Math.min(5,b[4]|0))]:air[b[2]];return;}     /* the shell stands proud of the ground */
-      var k=at(b[1]),v;
-      if(k===10)back[b[0]]=rock[0];
-      else if(k<20)back[b[0]]=fire[Math.max(0,Math.min(4,k-11-(b[3]<0.3?1:0)-(k===15?beat:0)))];
-      else{v=b[2]+(k===74?1:k>=60?(k-65)*0.62+0.2:(k-52)*0.75+0.5);back[b[0]]=(k===74?snow:k>=60?mars:armour)[v<0?0:v>5?5:v|0];}
-    });}
+    /* the gun charges, fires once ten seconds after the stage appears, and then stays quiet: the clock starts again with every visit */
+    var sway=(time-SHOT)/120*PW+PW*0.105,since=time-SHOT,g=since<-5?0.1:since<0?0.1+Math.pow((since+5)/5,1.5)*0.9:since<6?1:Math.max(0.1,1-(since-6)/1.5);
+    ball.forEach(function(b){
+      var k=b[1]<0?99:skin[b[1]+(Math.floor(b[2]-sway)&(PW-1))],v=b[4];
+      if(b[3]>=0){back[b[0]]=k<60||k>=90&&k<99?armour[Math.max(1,Math.min(5,v|0))]:air[b[3]];return;}       /* the shell stands proud of the ground */
+      if(k<20)back[b[0]]=fire[Math.max(0,k-11-(b[5]<0.3?1:0))];
+      else if(k>=90){v=k===90?3.2+g*2.5:k===91?2.2+g*2.6:k===92?2.3+g*2.4:k===93?1.3+g*2.2:((k-94)/6+time*(0.3+g))%1<0.34?1.6+g*2.6:1;back[b[0]]=hot[v>5?5:v|0];}
+      else{v=b[4]+(k===74?1:k>=60?(k-65)*0.62+0.2:(k-52)*0.75+0.5);back[b[0]]=(k===74?snow:k>=60?mars:armour)[v<0?0:v>5?5:v|0];}
+    });
     B.set(back);
+    var lon=sway/PW*TAU,nx=0.94*Math.sin(lon),mx=px+nx*P,my=py-0.34*P;
+    function light(x,y,f){                                            /* mix a pixel towards the crystals' colour */
+      if(x<0||y<0||x>=w||y>=h)return;
+      var i=y*w+x,c=B[i],a=(c>>>24)/255*(1-f),o=a+f;                  /* o: how solid the result is, as dust and sky are see-through */
+      B[i]=(Math.round(o*255)<<24|((c>>16&255)*a+0x30*f)/o<<16|((c>>8&255)*a+0x48*f)/o<<8|((c&255)*a+0xe8*f)/o)>>>0;
+    }
+    if(since>-5&&since<7.5){
+      var R=P*(0.16+g*0.5),x,y,k,d;
+      for(y=Math.floor(my-R);y<=my+R;y++)for(x=Math.floor(mx-R);x<=mx+R;x++){d=Math.hypot(x-mx,y-my)/R;if(d<1)light(x,y,(d<0.4?0.36:d<0.7?0.2:0.09)*g);}
+      if(since<0)for(k=0;k<54;k++){                                   /* sparks drawn in from all round */
+        d=(hash(k,91)+(since+5)*(0.25+hash(k,93)*0.3))%1;var a=hash(k,95)*TAU+d*2.2,r=Math.pow(1-d,1.4)*P*1.5;
+        x=Math.round(mx+Math.cos(a)*r);y=Math.round(my+Math.sin(a)*r);
+        if(hash(k,97)<g+0.15&&x>=0&&y>=0&&x<w-1&&y<h){B[y*w+x]=hot[d>0.6?4:3];if(d<0.5)B[y*w+x+1]=hot[2];}
+      }
+      if(since>=0&&since<6){                                        /* one long beam, straight out along the way the gun is facing */
+        var tilt=Math.hypot(nx,0.34),ux=nx/tilt,uy=-0.34/tilt,far=w+h,head=Math.min(1,since/0.3)*far*0.62,thick=P*0.06*(since<5.2?1:(6-since)/0.8);
+        for(y=0;y<=my+P*0.4;y++)for(x=Math.floor(mx-P*0.2);x<w;x++){
+          var along=(x-mx)*ux+(y-my)*uy,off=Math.abs((x-mx)*uy-(y-my)*ux)/(thick*(1+along/far*2.4+Math.sin(along*0.12-time*9)*0.12)+0.01);     /* a slow ripple runs out along it */
+          if(along<0||along>head||off>2.2)continue;
+          if(off<0.5)B[y*w+x]=hot[5];else if(off<1)B[y*w+x]=hot[4];else if(off<1.4)B[y*w+x]=hot[3];else light(x,y,off<1.8?0.4:0.2);
+        }
+      }
+    }
     for(var k=0,N=Math.ceil(P*9);k<N;k++){                            /* the defence ring: a thin steel hoop with gun posts, passing behind and in front; one stretch is shot away */
       var f=k/N*TAU,a=Math.cos(f)*P*1.36,b=Math.sin(f)*P*0.3,x=Math.round(px+a*0.95+b*0.3),y=Math.round(py-a*0.3+b*0.95),far=Math.sin(f)<0,turnd=(f/TAU+time/120+1)%1;
       if(x<1||y<1||x>=w-2||y>=h-2||turnd<0.09&&hash(k,3)>0.12||(far&&(x-px)*(x-px)+(y-py)*(y-py)<P*P))continue;
@@ -1887,9 +1949,9 @@ function shipyard(w,h,u,cx,cy){
     });
     scrap.forEach(function(q){
       var x=Math.floor(q[0]+Math.sin(lap+q[4]*2)*5),y=Math.floor(q[1]+Math.sin(lap+q[4])*3),c=bit[Math.max(0,Math.min(5,q[3]+(Math.sin(lap*9+q[4]*5)>0.3?1:0)))];
-      if(x<1||y<1||x>=w-3||y>=h-3)return;var i=y*w+x;B[i]=c;if(q[2]>1)B[i+1]=c;if(q[5]){B[i+w]=B[i+w+1]=bit[1];B[i+2]=c;}
+      if(x<1||y<1||x>=w-3||y>=h-3||Math.hypot(x-mx,y-my)<P*0.3)return;var i=y*w+x;B[i]=c;if(q[2]>1)B[i+1]=c;if(q[5]){B[i+w]=B[i+w+1]=bit[1];B[i+2]=c;}
     });
-    if(Math.abs(time-last)>1)fleet.forEach(function(S){draw(S,time);});else draw(fleet[next=(next+1)%fleet.length],time);
+    if(Math.abs(time-last)>1)fleet.forEach(function(S){draw(S,time);});else{fleet.forEach(function(S){if(S.small)draw(S,time);});draw(big[next=(next+1)%big.length],time);}
     last=time;
     fleet.forEach(function(S){for(var i=S.y0*w,e=(S.y1+1)*w;i<e;i++)if(S.px[i])B[i]=S.px[i];});
   };
