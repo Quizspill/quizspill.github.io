@@ -1,0 +1,18 @@
+<!DOCTYPE html><meta charset=utf-8><base href="../../games/"><script src="pixel.js"></script><body class="px" style="margin:0;background:#2b2540"><canvas id=c width=320 height=240 style="width:1280px;height:960px;display:block"></canvas><script src="../docs/asteroids-redesign/fleet-mockup.js"></script><script>
+var B=location.hash==="#B";document.fonts.load('8px "Press Start 2P"').then(function(){
+var g=c.getContext("2d");function T(t,x,y,col,s){var d=document.createElement("div");d.textContent=t;d.style.cssText="position:absolute;transform:translateX(-50%);white-space:pre;text-align:center;line-height:1.5;font-size:"+(s||16)+"px;color:"+(col||"#fff6d0")+";left:"+x*4+"px;top:"+y*4+"px";document.body.appendChild(d);}
+g.fillStyle="#17151f";g.fillRect(0,0,320,240);
+
+function sim(n,xs,fn,R){var hits=[],log=[];for(var k=0;k<n;k++){var c=fn(hits),x=xs(k),q=c.hit(x,2);for(var a=1;!q&&a<40;a++)q=c.hit(x+(x<c.width/2?a:-a),2);if(!q)break;hits=hits.concat([[q.o[0],q.o[1],q.o[2],R(k)]]);log.push({x:q.x,y:q.y,hits:hits});}return log;}
+var M=function(h){return FLEET.mother(false,h);},t0=performance.now();
+var rnd=function(k){return Math.abs(Math.sin(k*12.9898)*43758.5453)%1;};
+var log=sim(39,function(k){var aim=[14,30,50,70,86,50][Math.floor(k/7)%6];return Math.round(aim+(rnd(k)-.5)*16);},M,function(k){return .17+k*.0025;});
+window.MS=(performance.now()-t0)/39;window.LOG=log;
+[[0,"NEW"],[1,"1 HIT"],[10,"10 HITS"],[20,"20 HITS"],[30,"30 HITS"],[39,"39 HITS"]].forEach(function(a,i){var x=4+(i%3)*106,y=4+Math.floor(i/3)*86;g.drawImage(M(a[0]?log[a[0]-1].hits:[]),x,y);T(a[1],x+50,y+72,i?"#ff7a6a":"#dfe2d8");});
+var F=sim(2,function(k){return[35,9][k];},FLEET.scout,function(){return .42;});
+[0,1,2].forEach(function(n){g.drawImage(FLEET.scout(n?F[n-1].hits:[]),6+n*52,178);T(n+(n===1?" HIT":" HITS"),28+n*52,222,n?"#ff7a6a":"#dfe2d8");});
+g.drawImage(FLEET.guard([]),168,166);g.drawImage(FLEET.guard([0,1,2,10,11,-8,-7,20,19]),244,166);T("SHIELD",204,226,"#dfe2d8");T("3 HITS",280,226,"#ff7a6a");document.title="ok";});
+window.frame=function(n,fly){var c=document.createElement("canvas");c.width=112;c.height=110;var g=c.getContext("2d");g.fillStyle="#17151f";g.fillRect(0,0,112,110);var L=LOG[n],h=fly>=0?(n?LOG[n-1].hits:[]):L.hits;g.drawImage(FLEET.mother(false,h),6,4);
+ var x=L.x+6,y=L.y+4;if(fly>=0){y=y+fly*14;g.fillStyle="#0c0d14";g.fillRect(x-2,y-1,4,8);g.fillStyle="#ffd04a";g.fillRect(x-1,y,2,6);g.fillStyle="#fff6d0";g.fillRect(x-1,y,1,4);}else if(fly===-1){g.fillStyle="#ffc861";g.fillRect(x-4,y-2,9,5);g.fillRect(x-2,y-4,5,9);g.fillStyle="#fff4cf";g.fillRect(x-2,y-2,5,5);}
+ return c.toDataURL();};
+</script>
