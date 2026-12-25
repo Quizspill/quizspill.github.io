@@ -108,18 +108,29 @@ body:not(.pc) .kb-hint:not(.touch-hint){display:none}
 @keyframes bannerPop{0%{transform:translateY(-12px);opacity:0}100%{transform:translateY(0);opacity:1}}
 
 
-.lvl-overlay{position:fixed;inset:0;background:rgba(23,17,43,.6);display:flex;align-items:center;justify-content:center;z-index:9998;padding:20px}
-.lvl-box{padding:22px 16px;max-width:620px;width:100%;max-height:calc(100% - 16px);overflow-y:auto}
-.lvl-box h3{margin:0 0 12px;font-size:16px;font-weight:400;color:var(--green);text-shadow:3px 3px 0 var(--ink)}
-.lvl-box p{margin:0 0 20px;font-size:8px;color:var(--dim)}
-.lvl-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:4px}
-.lvl-card{background:var(--plate);color:var(--txt);border:0;border-radius:0;font-family:inherit;padding:14px 8px;cursor:pointer;display:flex;flex-direction:column;gap:10px;align-items:center;min-height:150px;
+/* level-up: three big cards centred above the dashboard, each showing your own rocket wearing the part */
+.lvl-overlay{position:fixed;left:0;right:0;top:0;bottom:var(--dash-h,90px);background:rgba(23,17,43,.72);display:flex;align-items:center;justify-content:center;z-index:9998;padding:16px}
+.lvl-box{width:100%;max-width:1100px;max-height:100%;overflow-y:auto;text-align:center;color:var(--txt);background:none!important;box-shadow:none!important}
+.lvl-box h3{margin:0 0 18px;font-size:32px;font-weight:400;color:var(--green);text-shadow:3px 3px 0 var(--ink)}
+.lvl-box p{margin:0 0 30px;font-size:16px;color:var(--txt);text-shadow:3px 3px 0 var(--ink)}
+.lvl-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(12px,3vw,36px);padding:6px}
+.lvl-card{position:relative;background:var(--plate);color:var(--txt);border:0;border-radius:0;font-family:inherit;padding:18px 18px 20px;cursor:pointer;display:flex;flex-direction:column;gap:14px;align-items:center;
   box-shadow:inset 0 3px 0 var(--plate-hi),inset 0 -3px 0 var(--plate-lo),var(--edge)}
-.lvl-card:hover,.lvl-card:focus-visible{outline:none;background:#655c92;box-shadow:inset 0 3px 0 var(--plate-hi),inset 0 -3px 0 var(--plate-lo),0 -3px 0 var(--gold),0 3px 0 var(--gold),-3px 0 0 var(--gold),3px 0 0 var(--gold)}
-.lvl-card .nm{font-size:8px;color:var(--gold);line-height:1.5}
-.lvl-card .lv,.lvl-card .k{font-size:8px;color:var(--dim)}
-.lvl-card .ds{font-size:8px;line-height:1.8}
-@media(max-width:560px){.lvl-cards{grid-template-columns:1fr;gap:12px}.lvl-card{min-height:0;flex-direction:row;flex-wrap:wrap;justify-content:center;padding:10px 8px}.lvl-card .ds{flex-basis:100%}.wave-banner .logo{font-size:24px}.wave-banner .num{font-size:16px}}
+.lvl-card:hover,.lvl-card:focus-visible{outline:none;background:#655c92;box-shadow:inset 0 3px 0 var(--plate-hi),inset 0 -3px 0 var(--plate-lo),0 -6px 0 var(--gold),0 6px 0 var(--gold),-6px 0 0 var(--gold),6px 0 0 var(--gold)}
+.lvl-card .pic{position:relative;width:100%;aspect-ratio:5/4;background:var(--deep);box-shadow:inset 0 3px 0 var(--ink);display:flex;align-items:center;justify-content:center}
+.lvl-card .pic img{height:88%;image-rendering:pixelated}
+.lvl-card .pic .ic{position:absolute;right:9%;top:12%;width:42px;height:42px}
+.lvl-card .tag{position:absolute;left:12px;top:12px;font-size:8px;padding:6px 7px;color:var(--cream);background:var(--red);box-shadow:var(--edge)}
+.lvl-card .tag.up{background:var(--green-lo)}
+.lvl-card .nm{font-size:16px;color:var(--gold);line-height:1.5}
+.lvl-card .ds{font-size:8px;line-height:2;min-height:4em}
+.lvl-card .blocks{display:flex;gap:3px;padding:3px;background:var(--ink)}
+.lvl-card .blocks i{width:18px;height:9px;background:var(--deep)}
+.lvl-card .blocks i.have{background:var(--green-mid)}
+.lvl-card .blocks i.new{background:var(--gold)}
+.lvl-card .k{font-size:8px;color:var(--dim)}
+@media(max-width:900px){.lvl-box h3{font-size:24px}.lvl-box p{font-size:8px;margin-bottom:18px}.lvl-card{padding:12px}.lvl-card .nm{font-size:8px}}
+@media(max-width:560px){.lvl-cards{grid-template-columns:1fr}.lvl-card .pic{aspect-ratio:3/1}.wave-banner .logo{font-size:24px}.wave-banner .num{font-size:16px}}
 .quiz-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px}
 .quiz-box{background:#1a1a2e;border:3px solid #fff;border-radius:16px;padding:24px;max-width:640px;width:100%;color:#fff;font-family:"Outfit",sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.6);max-height:92vh;overflow-y:auto}
 .quiz-box h3{margin:0 0 6px;font-size:1.3rem;text-align:center;font-weight:800}
@@ -243,7 +254,8 @@ var firing=false,gunSide=1;
 var bannerTimer=0;
 var spawnTimer=0;
 var stageTimer=0;
-var stageGoal=0;
+var stageGoal=0,bossPhase=0,laserT=0;   /* battle stage: 0 rocks, 1 the planet fires, 2 the Mothership */
+var LASER_S=4.5;                     /* the planet charges and fires, the shockwave clears the wrecks, then the boss comes in */
 var stageDestroyed=0;
 var warpT=0;            /* 1 -> 0 as a stage starts: the arriving half of the hyperspace jump (drawJump) */
 var hitStop=0;          /* slow-mo freeze frames on player death */
@@ -519,9 +531,15 @@ function showUpgradePicker(){
   if(!choices.length){score+=1000;addText(player.x,player.y-30,"MAXED +1000","#ffd04a",14);updateHud();finishLevel();return;}
   var ov=document.createElement("div");ov.className="lvl-overlay";ov.id="lvlOverlay";
   var cards="";
-  for(var c=0;c<choices.length;c++){var u=UPG[choices[c]];
-    cards+='<button type="button" class="lvl-card" data-upg="'+choices[c]+'"><i class="ic" style="background-image:url(&quot;'+ICON[choices[c]]+'&quot;)"></i><span class="nm">'+u.name+'</span><span class="lv">LV '+upg[choices[c]]+' &gt; '+(upg[choices[c]]+1)+'</span><span class="ds">'+u.desc+'</span>'+(pcMode?'<span class="k">['+(c+1)+']</span>':'')+'</button>';}
-  ov.innerHTML='<div class="lvl-box"><h3>LEVEL '+level+'</h3><p>Pick an upgrade</p><div class="lvl-cards">'+cards+'</div></div>';
+  for(var c=0;c<choices.length;c++){var k=choices[c],u=UPG[k],had=upg[k],blocks="";
+    for(var b=0;b<u.max;b++)blocks+='<i class="'+(b<had?"have":b===had?"new":"")+'"></i>';
+    var withPart=Object.assign({},upg);withPart[k]=had+1;                 /* your rocket as it would look with this pick */
+    var hasPart=k==="guns"||k==="move"||k==="armor";
+    cards+='<button type="button" class="lvl-card" data-upg="'+k+'"><span class="pic"><img alt="" src="'+rocketSprite(withPart.guns||0,withPart.move?1:0,withPart.armor?1:0,0,0).toDataURL()+'">'+
+      (hasPart?'':'<i class="ic" style="background-image:url(&quot;'+ICON[k]+'&quot;)"></i>')+
+      '<span class="tag'+(had?' up">LEVEL UP':'">NEW')+'</span></span><span class="nm">'+u.name+'</span><span class="ds">'+u.desc+'</span><span class="blocks">'+blocks+'</span>'+(pcMode?'<span class="k">['+(c+1)+']</span>':'')+'</button>';}
+  ov.innerHTML='<div class="lvl-box"><h3>LEVEL '+level+'</h3><p>Pick a part for your rocket</p><div class="lvl-cards">'+cards+'</div></div>';
+  ov.style.setProperty("--dash-h",(innerHeight-dashTop())+"px");
   function pick(k){if(!ov.parentNode)return;upg[k]++;ov.remove();pickKeys=null;sfx.power();
     if(k==="armor"){player.armor=true;armorT=0;}
     addRing(player.x,player.y,6,44,"#4fb878",2.5);finishLevel();}
@@ -709,9 +727,10 @@ Array.prototype.forEach.call(document.querySelectorAll("[data-ic]"),function(el)
 function updateHud(){
   document.getElementById("scoreVal").textContent=score.toLocaleString();
   document.getElementById("stageVal").textContent=stage;
-  document.getElementById("goalVal").textContent=isBossStage()?"BOSS":Math.min(stageDestroyed,stageGoal)+"/"+stageGoal;
-  document.getElementById("stageBox").classList.toggle("boss",isBossStage());
-  if(!isBossStage())document.getElementById("stageFill").style.width=Math.min(100,stageDestroyed/stageGoal*100)+"%";
+  var bossOn=isBossStage()&&bossPhase>0;
+  document.getElementById("goalVal").textContent=bossOn?"BOSS":Math.min(stageDestroyed,stageGoal)+"/"+stageGoal;
+  document.getElementById("stageBox").classList.toggle("boss",bossOn);
+  document.getElementById("stageFill").style.width=(bossOn?100:Math.min(100,stageDestroyed/stageGoal*100))+"%";
   document.getElementById("bestVal").textContent=best.toLocaleString();
   var lv=document.getElementById("livesVal");lv.innerHTML="";
   for(var i=0;i<lives;i++){var s=document.createElement("i");s.className="ic life-ic";s.style.backgroundImage="url(\""+ICON.life+"\")";lv.appendChild(s);}
@@ -741,7 +760,7 @@ function resetGame(){
   var qo=document.getElementById("quizOverlay");if(qo){qo.remove();quizOpen=false;lvlQuizOpen=false;}
   levelOpen=false;pickKeys=null;resetLevels();
   stageTimer=0;stageDestroyed=0;spawnTimer=1.5;alienTimer=4;
-  stageGoal=6+stage*3;
+  stageGoal=6+stage*3;bossPhase=0;planetShotAt=null;
   setPaused(false);
   updateAmmoUI();updateHud();updatePwrBar();
   document.getElementById("resultOverlay").classList.add("hidden");
@@ -753,12 +772,11 @@ function nextStage(){
   stage++;
   state.asteroids=[];state.bullets=[];state.aliens=[];state.ebullets=[];state.boss=null;
   stageTimer=0;stageDestroyed=0;spawnTimer=1.5;alienTimer=4;
-  stageGoal=isBossStage()?0:6+stage*3;
+  stageGoal=isBossStage()?6+stage*2:6+stage*3;bossPhase=0;planetShotAt=null;
   player.invulnUntil=performance.now()+INVULN_MS;
   player.shield=Math.max(player.shield,3);
   warpT=1;
-  if(isBossStage()){spawnBoss();showBanner("STAGE "+stage,"Boss: the Mothership!",null);}
-  else showBanner("STAGE "+stage,"Destroy "+stageGoal+" asteroids!",null);
+  showBanner("STAGE "+stage,isBossStage()?"Clear "+stageGoal+" asteroids. Something big is coming.":"Destroy "+stageGoal+" asteroids!",null);
   sfx.warp();
   updateHud();
 }
@@ -1107,8 +1125,14 @@ function update(dt){
   }
   if(dmgFlash>0)dmgFlash=Math.max(0,dmgFlash-dt*2.6);
 
-  /* stage clear: destroyed enough asteroids AND none left on screen */
-  if(state.running&&!state.stageCleared&&stageDestroyed>=stageGoal&&state.asteroids.length===0&&!state.boss){
+  /* battle stage: once the rocks are cleared the planet fires, its shockwave clears the wrecks, then the Mothership comes */
+  if(state.running&&isBossStage()&&bossPhase===0&&stageDestroyed>=stageGoal&&state.asteroids.length===0){
+    bossPhase=1;laserT=LASER_S;planetShotAt=liveT+3;shake=Math.max(shake,10);
+    showBanner("WARNING","The planet is firing!","clear");sfx.ufo();updateHud();
+  }
+  if(bossPhase===1&&(laserT-=dt)<=0){bossPhase=2;spawnBoss();showBanner("BOSS","The Mothership!",null);updateHud();}
+  /* stage clear: destroyed enough asteroids AND none left on screen (and on the battle stage, the Mothership beaten) */
+  if(state.running&&!state.stageCleared&&stageDestroyed>=stageGoal&&state.asteroids.length===0&&!state.boss&&(!isBossStage()||bossPhase===2)){
     state.stageCleared=true;
     state.ebullets=[];
     showBanner("STAGE CLEAR","+500 bonus","clear");
@@ -1172,8 +1196,8 @@ function text8(t,x,y,c){
 function healthPip(x,y,w,f){sq(x-1,y-1,w+2,4,OUT);sq(x,y,w,2,COL.Q);sq(x,y,Math.max(1,Math.round(w*f)),2,COL.y);}
 
 /* ---------- the player ship: the red and cream rocket, 23 wide, drawn as its left half and mirrored with the right
-   side in shadow (light from the top left). It leans when turning and wears one visible part per upgrade:
-   Extra Gun (side cannons, a second pair at level 2), Engines (side pods with their own flames), Armor (glass plates).
+   side in shadow (light from the top left). It wears one visible part per upgrade:
+   Extra Gun (side cannons, a second pair at level 2), Engines (side pods with their own flames), Armor (glass plates). No banking: it always faces up.
    Hit area unchanged (SHIP_W x SHIP_H). Built once per look and kept. ---------- */
 var RC={o:"#17112b",W:"#fff6d0",w:"#ecd2a8",v:"#b48c96",V:"#74587e",R:"#ff8a6a",r:"#e0503f",q:"#a32e48",Q:"#5e2048",C:"#d4fff0",c:"#5fd0e0",k:"#2f7fa0",K:"#29406e",y:"#ffd04a",Y:"#c7782e",Z:"#8c4a54",m:"#8a84b0",M:"#544c7c",N:"#3b3360"};
 var RDK={W:"w",w:"v",v:"V",R:"r",r:"q",q:"Q",C:"c",c:"k",k:"K",y:"Y",Y:"Z",m:"M",M:"N"};
@@ -1185,8 +1209,8 @@ var RPART={   /* [x offset of the left copy, y, rows]; the right copy is mirrore
   armor:[[5,9,["..oo",".oCo","oCco","oCco","oCko","oCko","oCko","oCko","oooo"]],[0,17,["...oo","..oCo",".oCco","oCcko","oCkoo","oCko.","ooo.."]]]
 };
 var rocketCache={};
-function rocketSprite(guns,engine,armor,lean,frame,hot){
-  var key=[guns,engine,armor,lean,frame,hot].join();if(rocketCache[key])return rocketCache[key];
+function rocketSprite(guns,engine,armor,frame,hot){
+  var key=[guns,engine,armor,frame,hot].join();if(rocketCache[key])return rocketCache[key];
   var t=document.createElement("canvas");t.width=45;t.height=50;var q=t.getContext("2d"),X=22,Y=6;
   function put(x,y,rows,dark){for(var j=0;j<rows.length;j++)for(var i=0;i<rows[j].length;i++){var c=rows[j][i];if(c===".")continue;if(dark&&RDK[c])c=RDK[c];q.fillStyle=RC[c];q.fillRect(x+i,y+j,1,1);}}
   function rev(rows){return rows.map(function(r){return r.split("").reverse().join("");});}
@@ -1199,10 +1223,6 @@ function rocketSprite(guns,engine,armor,lean,frame,hot){
   put(X-11,Y,ROCKET);put(X+1,Y,rev(ROCKET.map(function(r){return r.slice(0,11);})),true);
   if(engine)both("engine");if(armor)both("armor");if(guns)both("guns1");
   var out=t;
-  if(lean){                                /* lean: the side it turns toward folds in, the other swings out and up */
-    out=document.createElement("canvas");out.width=45;out.height=50;var g=out.getContext("2d");
-    for(var x=0;x<45;x++){var d=(x-X)*lean,nx=d>0?X+lean*Math.round(d*0.72):x;g.drawImage(t,x,0,1,50,nx,Math.round(d/9),1,50);}
-  }
   return rocketCache[key]=out;
 }
 
@@ -1689,7 +1709,9 @@ function galaxy(w,h,u,cx,cy){
   };
 }
 
-var BLAST=2.6;                                                      /* seconds added after the graveyard stage is beaten, so its planet can blow up before the warp */
+var BLAST=2.6;
+/* the battle stage: rocks first, then the planet fires (planetShotAt, in the scene's own clock) and its shockwave pushes the wrecks aside */
+var planetShotAt=null;                                                      /* seconds added after the graveyard stage is beaten, so its planet can blow up before the warp */
 /* a red desert planet wearing an armoured shell with a great gun on its face, under fire from all sides, and the fleet it tore apart: a great wedge snapped in two, a long cruiser with its ribs showing, small fighters, and scrap. They are solid
    shapes turned in three dimensions and lit from the top-left; where the hull is torn away you look in at dark decks and dying embers */
 function loft(rows){                                                  /* a skin over a row of cross-sections [z, [x,y]...] */
@@ -1739,7 +1761,7 @@ function shipyard(w,h,u,cx,cy){
   /* the planet: rusty desert with craters, dark plains, a long canyon and an ice cap. A thick shell of gun-metal is bolted over one side; one full turn takes two minutes */
   var P=Math.min(m*0.29,w*0.37),PW=1024,PH=256,skin=new Uint8Array(PW*PH),ball=[],fire=packAll(["#401a1a","#742a20","#a8462a","#cf6e36","#e2a052"]),air=thin(packAll(["#5c3f42","#6e4a44","#94664e"]),[0.17,0.32,0.55]);
   var armour=packAll(["#12131a","#1d2029","#2b303b","#3e4550","#566069","#737c82"]);
-  var hot=packAll(["#35131a","#74191f","#b92a26","#ea5038","#ff9c78","#fff0e2"]),burn=packAll(["#2a1216","#6b2418","#b8501f","#ee8a32","#ffc861","#fff4cf"]),SHOT=10;
+  var hot=packAll(["#35131a","#74191f","#b92a26","#ea5038","#ff9c78","#fff0e2"]),burn=packAll(["#2a1216","#6b2418","#b8501f","#ee8a32","#ffc861","#fff4cf"]);
   var mars=packAll(["#1b1117","#38201f","#5a3028","#7c4431","#9a5c3d","#b47a52"]),snow=packAll(["#2b2830","#4a444a","#6f676a","#948b89","#b3aaa2","#c6beb2"]),pits=[];
   for(var k=0;k<46;k++)pits.push([(hash(k,81)-0.5)*TAU,(hash(k,83)-0.5)*2.1,0.035+Math.pow(hash(k,85),3)*0.15]);
   var plate_=[];                                                      /* the shell ends in a stepped edge, one plate at a time, with a few plates missing */
@@ -1911,8 +1933,9 @@ function shipyard(w,h,u,cx,cy){
   }
   var clean=back.slice(),BLUE=0xf0b450,bolt=packAll(["#4b8a62","#8fd08a","#dff5c8"]),last=-9,next=0,big=fleet.filter(function(S){return !S.small;});
   return function(B,time){
+    var SHOT=planetShotAt==null?time+6:planetShotAt;                  /* idle until the game fires it */
     var lap=time/120*TAU;
-    /* the gun charges, fires once ten seconds after the stage appears, and then stays quiet: the clock starts again with every visit */
+    /* the gun charges and fires once when the rocks are cleared, then stays quiet */
     var sway=(time-SHOT)/120*PW+PW*0.105,since=time-SHOT,g=since<-5?0.1:since<0?0.1+Math.pow((since+5)/5,1.5)*0.9:since<6?1:Math.max(0.1,1-(since-6)/1.5);
     /* the finale, once the stage is beaten: a huge ray comes in, the field bursts, the planet cracks and blows apart; then the warp */
     var end=state&&state.stageCleared?TOTAL-state.clearT:-1,boom=end-1.7,over=end>=0;if(over&&since<7.5){since=99;g=0.1;}
@@ -2047,7 +2070,16 @@ function shipyard(w,h,u,cx,cy){
     });
     if(Math.abs(time-last)>1)fleet.forEach(function(S){draw(S,time);});else{fleet.forEach(function(S){if(S.small)draw(S,time);});draw(big[next=(next+1)%big.length],time);}
     last=time;
-    fleet.forEach(function(S){for(var i=S.y0*w,e=(S.y1+1)*w;i<e;i++)if(S.px[i])B[i]=S.px[i];});
+    /* the shot's shockwave: a ring runs out from the planet and shoves each wreck it passes out toward the edges, where they stay */
+    var wave=time-SHOT-0.3,wr=wave>0?wave*Math.max(w,h)*0.55:-1;
+    if(wave>0&&wave<2.4)for(var k=0;k<700;k++){var f=k/700*TAU;light(px+Math.cos(f)*wr,py+Math.sin(f)*wr*0.8,Math.max(0,0.6-wave*0.25),0xa0d8ff);}
+    fleet.forEach(function(S){
+      var dx=0,dy=0;
+      if(wr>0){var ox=S.x-px,oy=S.y-py,d=Math.hypot(ox,oy)||1,k=Math.min(1,Math.max(0,(wr-d)/(P*1.5)));k=k*k*(3-2*k);dx=Math.round(ox/d*k*Math.max(w,h)*0.32);dy=Math.round(oy/d*k*Math.max(w,h)*0.32);}
+      for(var i=S.y0*w,e=(S.y1+1)*w;i<e;i++){if(!S.px[i])continue;
+        if(!dx&&!dy){B[i]=S.px[i];continue;}
+        var x=i%w+dx,y=(i/w|0)+dy;if(x>=0&&y>=0&&x<w&&y<h)B[y*w+x]=S.px[i];}
+    });
   };
 }
 
@@ -2214,8 +2246,8 @@ function drawShip(){
   if(!player.alive)return;
   var now=performance.now();
   if(now<player.invulnUntil&&Math.floor(now/110)%2===0)return;
-  var lean=player.vx<-60?-1:player.vx>60?1:0,frame=Math.floor(now/70)%3;
-  ctx.drawImage(rocketSprite(upg.guns||0,upg.move?1:0,upg.armor?1:0,lean,frame,player.speed>0?1:0),A(player.x)-22,A(player.y)-19);
+  var frame=Math.floor(now/70)%3;
+  ctx.drawImage(rocketSprite(upg.guns||0,upg.move?1:0,upg.armor?1:0,frame,player.speed>0?1:0),A(player.x)-22,A(player.y)-19);
   if(player.shield>0||player.armor){
     var cx=A(player.x),cy=A(player.y),ph=now/600;
     for(var i=0;i<SHIELD_PIX.length;i++){
@@ -2293,7 +2325,9 @@ updateMuteIcon();
 /* test hook: lets the automatic tests fill the XP bar and read the level state */
 window.__galaxy={xp:function(n){gainXp(n);},info:function(){return{level:level,xp:xp,upg:upg,open:levelOpen,aliens:state.aliens.length,shots:state.ebullets.length,score:score,lives:lives,firing:firing};},
   alien:function(x,y,vx){spawnAlien(x,y,vx);},
-  toStage:function(n){stage=n-1;nextStage();},boss:function(){var bo=state.boss;return bo?{hp:bo.hp,maxHp:bo.maxHp,arrived:bo.arrived,x:bo.x,y:bo.y}:null;},stage:function(){return stage;},
+  toStage:function(n){stage=n-1;nextStage();},
+  clearRocks:function(){stageDestroyed=stageGoal;state.asteroids=[];},
+  bossNow:function(){stageDestroyed=stageGoal;state.asteroids=[];bossPhase=1;laserT=0;},   /* battle stage: skip the rocks and the planet's shot */boss:function(){var bo=state.boss;return bo?{hp:bo.hp,maxHp:bo.maxHp,arrived:bo.arrived,x:bo.x,y:bo.y}:null;},stage:function(){return stage;},
   hitBoss:function(dmg){var bo=state.boss;if(bo)hitBoss({x:bo.x,y:bo.y,dmg:dmg,pierce:1,hits:[]},-1);},player:function(){return{x:player.x,y:player.y};}};
 
 /* ============ INIT ============ */
