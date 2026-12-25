@@ -409,11 +409,15 @@ var openQuiz=makeQuizModal({
    are worth more points and XP than rocks. They don't count toward the stage goal. */
 var alienTimer=0;
 function alienCount(){return 1+Math.floor(stage/3);}
-function spawnAlien(x,y,vx){
-  var left=Math.random()<0.5,hp=3+Math.floor(stage/3);
-  state.aliens.push({x:x!==undefined?x:(left?-24:W+24),y:y!==undefined?y:rnd(H*0.08,H*0.28),
-    vx:vx!==undefined?vx:(left?1:-1)*rnd(90,130),baseY:0,t:Math.random()*6,r:42,hp:hp,maxHp:hp,holes:[],
-    fireT:rnd(0.8,1.6),flashing:0});
+/* the fleet: fighters fly across and shoot red bolts; bombers fly over and drop their two bombs (which can be shot);
+   shield ships drift across behind a honeycomb field that stops shots, pops after 4 hits and comes back */
+function pickKind(){var r=Math.random();return stage>=4&&r<0.22?"guard":stage>=3&&r<0.5?"bomber":"fighter";}
+function spawnAlien(x,y,vx,kind){
+  kind=kind||(x===undefined?pickKind():"fighter");
+  var left=Math.random()<0.5,hp=(kind==="guard"?5:kind==="bomber"?4:3)+Math.floor(stage/3),spd=kind==="guard"?rnd(35,50):kind==="bomber"?rnd(60,80):rnd(90,130);
+  state.aliens.push({kind:kind,x:x!==undefined?x:(left?-110:W+110),y:y!==undefined?y:(kind==="guard"?rnd(H*0.22,H*0.34):rnd(H*0.1,H*0.28)),
+    vx:vx!==undefined?vx:(left?1:-1)*spd,baseY:0,t:Math.random()*6,r:42,hp:hp,maxHp:hp,holes:[],
+    fireT:rnd(0.8,1.6),flashing:0,dropped:false,gone:[],field:4,fieldT:0});
   var a=state.aliens[state.aliens.length-1];a.baseY=a.y;
   sfx.ufo();
 }
@@ -426,7 +430,15 @@ function updateAliens(dt){
     var a=state.aliens[i];
     a.t+=dt;a.x+=a.vx*dt;a.y=a.baseY+Math.sin(a.t*2.2)*10;
     if(a.flashing>0)a.flashing-=dt;
-    if((a.vx>0&&a.x>W+40)||(a.vx<0&&a.x<-40)){state.aliens.splice(i,1);continue;}
+    if((a.vx>0&&a.x>W+120)||(a.vx<0&&a.x<-120)){state.aliens.splice(i,1);continue;}
+    if(a.kind==="guard"){if(a.field<=0&&(a.fieldT-=dt)<=0){a.field=4;a.gone=[];a.spr=null;a.white=null;}continue;}   /* the field comes back after a few seconds */
+    if(a.kind==="bomber"){
+      if(!a.dropped&&player.alive&&Math.abs(a.x-player.x)<60){a.dropped=true;
+        var bs=fighterSprite(a),ox=A(a.x)-(bs.width>>1),oy=A(a.y)-(bs.height>>1);
+        bs.bombAt.forEach(function(q){state.ebullets.push({bomb:true,x:(ox+q[0])*S,y:(oy+q[1]+6)*S,vx:0,vy:120,life:9});});
+        a.spr=null;a.white=null;sfx.zap();}
+      continue;
+    }
     a.fireT-=dt;
     if(a.fireT<=0&&player.alive&&a.x>0&&a.x<W){
       a.fireT=Math.max(0.9,2.2-stage*0.1)+rnd(0,0.6);
@@ -437,17 +449,33 @@ function updateAliens(dt){
   }
   for(var j=state.ebullets.length-1;j>=0;j--){
     var e=state.ebullets[j];e.life-=dt;e.x+=e.vx*dt;e.y+=e.vy*dt;
+    if(e.bomb&&e.y>dashTop()-14){boomAt(e.x,e.y,0,0.9);state.ebullets.splice(j,1);continue;}   /* a bomb that reaches the bottom goes off there */
     if(e.life<=0||e.y>H+10||e.y<-10||e.x<-10||e.x>W+10){state.ebullets.splice(j,1);continue;}
-    if(player.alive&&dist(e.x,e.y,player.x,player.y)<16){state.ebullets.splice(j,1);killPlayer();}
+    if(player.alive&&dist(e.x,e.y,player.x,player.y)<(e.bomb?22:16)){state.ebullets.splice(j,1);if(e.bomb)boomAt(e.x,e.y,0,1.2);killPlayer();}
   }
 }
-function hitAliens(b,bi){                 /* true if bullet b hit a fighter */
+/* where a shot flying up meets a sprite's hull: the first hull pixel from the bottom of its column, or null if the
+   column is empty (it flies on through the gap) or the shot hasn't reached it yet. ox,oy: the sprite's top-left in art pixels */
+function pixHit(c,ox,oy,b){
+  var col=A(b.x)-ox,by=A(b.y)-oy;if(col<0||col>=c.width||by<-2||by>=c.height)return null;
+  var q=c.hit(col,2);return q&&by<=q.y+1?q:null;
+}
+function hitAliens(b,bi){                 /* true if bullet b hit a fleet ship or a bomb */
+  for(var k=state.ebullets.length-1;k>=0;k--){var e=state.ebullets[k];
+    if(e.bomb&&dist(b.x,b.y,e.x,e.y)<16){state.ebullets.splice(k,1);boomAt(e.x,e.y,0,0.9);score+=50;addText(e.x,e.y-16,"+50","#ffc861",12);sfx.boom(0);
+      if(b.pierce>0)b.pierce--;else state.bullets.splice(bi,1);updateHud();return true;}}
   for(var i=state.aliens.length-1;i>=0;i--){
     var a=state.aliens[i];
-    if(b.hits.indexOf(a)>=0||dist(b.x,b.y,a.x,a.y)>=a.r)continue;
+    if(b.hits.indexOf(a)>=0||Math.abs(b.x-a.x)>120||Math.abs(b.y-a.y)>100)continue;
+    var c=fighterSprite(a),ox=A(a.x)-(c.width>>1),oy=A(a.y)-(c.height>>1);
+    if(a.kind==="guard"&&a.field>0){                                 /* the field stops the shot: the cells it meets go out */
+      var cl=null,fx=A(b.x)-ox;for(var dy=0;dy<6&&cl===null;dy++)cl=FLEET.fieldCell(fx,A(b.y)-oy+dy);
+      if(cl!==null&&a.gone.indexOf(cl)<0){a.gone=a.gone.concat([cl,cl+1,cl-1,cl+9,cl-9]);a.field--;if(a.field<=0)a.fieldT=4;a.spr=null;a.white=null;
+        b.hits.push(a);state.bullets.splice(bi,1);addSparks(b.x,b.y,"#50b4f0",6,0.9);sfx.tick();return true;}
+    }
+    var q=pixHit(c,ox,oy,b);if(!q)continue;
     a.hp-=b.dmg;a.flashing=0.09;b.hits.push(a);
-    var c=fighterSprite(a),col=Math.round(A(b.x)-A(a.x)+(c.width>>1)),q=c.hit(Math.max(0,Math.min(c.width-1,col)),2);
-    if(q&&a.hp>0){a.holes=a.holes.concat([[q.o[0],q.o[1],q.o[2],0.42]]);a.spr=null;a.white=null;}   /* tear the hull where the shot lands */
+    if(a.hp>0){a.holes=a.holes.concat([[q.o[0],q.o[1],q.o[2],0.42]]);a.spr=null;a.white=null;}   /* tear the hull where the shot lands */
     if(b.pierce>0)b.pierce--;else state.bullets.splice(bi,1);
     if(a.hp<=0){
       score+=250;addText(a.x,a.y-24,"+250","#ffc861",16);
@@ -469,29 +497,39 @@ function hudBottom(){return document.getElementById("stageBox").getBoundingClien
 function dashTop(){return document.getElementById("dash").getBoundingClientRect().top;}   /* the ship stays above the dashboard */
 function spawnBoss(){
   var n=stage/5,hp=40+30*(n-1);
-  state.boss={x:W/2,y:-60,t:0,hp:hp,maxHp:hp,n:n,fireT:2,dropT:5,flashing:0,arrived:false};
+  state.boss={x:W/2,y:-120,t:0,hp:hp,maxHp:hp,n:n,fireT:2,dropT:5,flashing:0,arrived:false,holes:[]};
   sfx.ufo();
 }
 function updateBoss(dt){
   var bo=state.boss;if(!bo)return;
   if(bo.flashing>0)bo.flashing-=dt;
-  var ty=Math.max(H*0.22,hudBottom()+90);   /* below the health bar */
+  var ty=Math.max(H*0.26,hudBottom()+120);   /* below the health bar */
   if(!bo.arrived){bo.y+=90*dt;if(bo.y>=ty){bo.y=ty;bo.arrived=true;}return;}
   bo.t+=dt;bo.x=W/2+Math.sin(bo.t*0.55)*W*0.3;bo.y=ty+Math.sin(bo.t*1.3)*8;
   bo.fireT-=dt;
   if(bo.fireT<=0&&player.alive){
     bo.fireT=Math.max(1,1.9-0.15*bo.n)+rnd(0,0.4);
-    var k=3+Math.min(4,bo.n),sp=200+20*bo.n,base=Math.atan2(player.y-bo.y,player.x-bo.x);
-    for(var i=0;i<k;i++){var ang=base+(i-(k-1)/2)*0.22;state.ebullets.push({x:bo.x,y:bo.y+36,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:4});}
+    /* the red main gun on the nose fires a fan; each of the four twin guns that is still on the hull fires one bolt */
+    var c=bossSprite(bo),ox=A(bo.x)-50,oy=A(bo.y)-37,sp=200+20*bo.n,k=1+Math.min(3,bo.n),guns=[[0,.05,1.0]];
+    [-1,1].forEach(function(s){guns.push([s*.52,.23,.57],[s*.88,.17,.44]);});
+    guns.forEach(function(g,gi){var at=c.at(g);if(!c.near(at[0],at[1]))return;              /* shot off: it stays quiet */
+      var gx=(ox+at[0])*S,gy=(oy+at[1])*S,base=Math.atan2(player.y-gy,player.x-gx),n=gi?1:k;
+      for(var i=0;i<n;i++){var ang=base+(i-(n-1)/2)*0.22;state.ebullets.push({x:gx,y:gy,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,life:4});}});
     sfx.zap();
   }
   bo.dropT-=dt;
   if(bo.dropT<=0){bo.dropT=Math.max(5,9-bo.n)+rnd(0,2);if(state.aliens.length<1+bo.n)spawnAlien(bo.x,bo.y+50,(Math.random()<0.5?-1:1)*110);}
 }
-function hitBoss(b,bi){                    /* true if bullet b hit the boss */
+function bossSprite(bo){if(!bo.spr){bo.spr=FLEET.mother(false,bo.holes);bo.white=null;}return bo.spr;}
+function hitBoss(b,bi){                    /* true if bullet b met the Mothership's hull (not the gaps where it has been shot away) */
   var bo=state.boss;
-  if(!bo||b.hits.indexOf(bo)>=0||Math.abs(b.x-bo.x)>72||Math.abs(b.y-bo.y)>36)return false;
+  if(!bo||b.hits.indexOf(bo)>=0)return false;
+  var c=bossSprite(bo),q=pixHit(c,A(bo.x)-50,A(bo.y)-37,b);if(!q)return false;
   bo.hp-=b.dmg;bo.flashing=0.08;b.hits.push(bo);
+  if(bo.hp>0){                                                      /* a hole where it lands: bigger with Damage, smaller on tougher bosses, so the hull runs out about when the health does */
+    var r=(0.17+0.0025*bo.holes.length)*Math.sqrt(b.dmg)*Math.sqrt(40/bo.maxHp);
+    bo.holes=bo.holes.concat([[q.o[0],q.o[1],q.o[2],r]]);bo.spr=null;
+  }
   if(b.pierce>0)b.pierce--;else state.bullets.splice(bi,1);
   if(bo.hp<=0){
     var pts=2000*bo.n;score+=pts;addText(bo.x,bo.y-30,"+"+pts,"#ffd04a",20);
@@ -1442,17 +1480,19 @@ function scout(hits){var F=[].concat(ball(0,0,0,.46),of(tube(0,.46,[[-.2,.1],[.1
   var c=draw(F,44,40,16,22,20,{small:1,hits:hits,tilt:1.22});if(!hits||c.near.apply(c,c.at([0,0,0])))face(c,[0,0,0],1);c.dot([-.2,-.36,.44],1,2,HOT[3]);c.dot([.2,-.36,.44],1,2,HOT[3]);return c;}
 var BOMB=["..kk.kk..","..kSkSk..","...kSk...","..kkSkk..",".kwsssdk.","kwwsssddk","krRrrrrrk","kRrrrrrrk","kwssssddk",".kwsssdk.","..kssdk..","...kOk...","....k...."],BC={k:"#0c0d14",S:"#7a868b",s:"#56636d",w:"#a6aca4",d:"#384450",r:"#d8402c",R:"#ff8a5c",O:"#ffd98a"};
 function bomb(g,x,y){BOMB.forEach(function(l,j){for(var i=0;i<9;i++)if(BC[l[i]]){g.fillStyle=BC[l[i]];g.fillRect(x-4+i,y+j,1,1);}});}
-function striker(){var F=[].concat(ball(0,.12,.1,.46),of(tube(0,.12,[[-.8,.2],[-.6,.36],[0,.4]])),of(box(-.5,-.1,0,.1,.08,.5,.68,.8),RED),
+function striker(dropped,hits){var F=[].concat(ball(0,.12,.1,.46),of(tube(0,.12,[[-.8,.2],[-.6,.36],[0,.4]])),of(box(-.5,-.1,0,.1,.08,.5,.68,.8),RED),
     two(function(s){return[].concat(of(side(tube(.02,0,[[s*.25,.15],[s*1.45,.1]]))),of(tube(s*.8,.24,[[-.5,.16],[-.4,.25],[.3,.25],[.42,.16]]),RUST),toe(panel(s,1.5,.94,.64),s,1.5,.62,.3));}));
-  var c=draw(F,66,46,16,33,20,{small:1,tilt:1.22}),g=c.getContext("2d");face(c,[0,.12,.1],1);
-  [-1,1].forEach(function(s){var q=c.at([s*.8,.12,.3]);bomb(g,q[0],q[1]);});return c;}
-function guard(gone){var F=[].concat(hx(0,[[-.7,.4,.2,.16],[-.2,.62,.28,.22],[.35,.5,.24,.2],[.6,.26,.14,.12]]),of(box(-.45,.1,0,.26,.22,.24,.44,.86)),ball(0,.6,-.15,.22,RUST),
+  var c=draw(F,66,46,16,33,20,{small:1,tilt:1.22,hits:hits}),g=c.getContext("2d");if(!hits||c.near.apply(c,c.at([0,.12,.1])))face(c,[0,.12,.1],1);
+  c.bombAt=[-1,1].map(function(s){return c.at([s*.8,.12,.3]);});
+  if(!dropped)c.bombAt.forEach(function(q){bomb(g,q[0],q[1]);});return c;}
+function fieldCell(x,y){var R=33,X=(x+.5-36)/R,Y=(y+.5-22)/R,d=X*X+Y*Y;if(d>=1||Y<.12+.3*X*X)return null;var z=Math.sqrt(1-d),a=Math.atan2(X,z+.25)*4.6,b=Math.atan2(Y,z+.25)*5.3,r=Math.round(b),t=a-(r&1)*.5;return Math.round(t)*9+r;}   /* which honeycomb cell of the shield ship's field is at sprite pixel x,y (null: none; cell numbers can be negative) */
+function guard(gone,down,hits){var F=[].concat(hx(0,[[-.7,.4,.2,.16],[-.2,.62,.28,.22],[.35,.5,.24,.2],[.6,.26,.14,.12]]),of(box(-.45,.1,0,.26,.22,.24,.44,.86)),ball(0,.6,-.15,.22,RUST),
     two(function(s){return[].concat(of(side(loft([[s*.5,[-.4,-.06],[-.4,.1],[.2,.1],[.2,-.06]],[s*1.05,[-.1,-.04],[-.1,.06],[.3,.06],[.3,-.04]]]))),of(tube(s*1.08,.01,[[-.3,.09],[.3,.13],[.62,.08]])),of(box(-.3,.05,s*.72,.05,.05,.08,.2,.8),RED));}));
-  var c=draw(F,72,58,19,36,23,{small:1,tilt:.92,id:5}),g=c.getContext("2d");
+  var c=draw(F,72,58,19,36,23,{small:1,tilt:.92,id:5,hits:hits}),g=c.getContext("2d");
   c.dot([0,.62,.06],3,3,"#50b4f0");c.dot([0,.62,.06],1,1,"#e6fbff");[-1,1].forEach(function(s){c.dot([s*1.08,.01,.64],3,2,"#50b4f0");c.dot([s*1.08,.01,.64],1,2,"#e6fbff");});
   var R=33;for(var y=0;y<58;y++)for(var x=0;x<72;x++){                // a slice of the planet's own force field: six-sided cells bent round a dome
     var X=(x+.5-36)/R,Y=(y+.5-22)/R,d=X*X+Y*Y;if(d>=1||Y<.12+.3*X*X)continue;var z=Math.sqrt(1-d),a=Math.atan2(X,z+.25)*4.6,b=Math.atan2(Y,z+.25)*5.3,r=Math.round(b),t=a-(r&1)*.5,k=t-Math.round(t),e=Math.abs(b-r),cx_=Math.round(t)*9+r,line=Math.max(Math.abs(k),Math.abs(k)*.5+e*.8)>.42,edge=d>.9;
-    if(gone&&gone.indexOf(cx_)>=0)continue;
+    if(down||(gone&&gone.indexOf(cx_)>=0))continue;
     g.globalAlpha=edge?.95:(line?.75:.2)*(.35+.65*Math.min(1,d*1.1));g.fillStyle=edge&&d>.95?"#a8e4ff":"#50b4f0";g.fillRect(x,y,1,1);}
   g.globalAlpha=1;return c;}
 function mother(hurt,hits){var W=100,H=68,S=35;
@@ -1472,59 +1512,32 @@ function mother(hurt,hits){var W=100,H=68,S=35;
   if(hits)burn(c,hits,.255);
   if(hurt){var g=c.getContext("2d");[[18,39,5],[37,28,3],[66,35,4],[25,43,3]].forEach(function(f){for(var y=0;y<f[2]*2.6;y++)for(var x=-f[2];x<=f[2];x++){var k=1-y/(f[2]*2.6),d=Math.abs(x+Math.sin(y*.8+f[0]))/(f[2]*.6*Math.sqrt(k)+.3);if(d<1&&hash(x+f[0],y+f[1])>.15){var t=d*.7+1-k;g.fillStyle=t<.4?"#fff4cf":t<.7?"#ffc861":t<1.05?"#ee8a32":"#6b2418";g.fillRect(f[0]+x,f[1]-y,1,1);}}});}
   return c;}
-return{mother:mother,scout:scout,striker:striker,guard:guard,bomb:bomb};})();
+return{mother:mother,scout:scout,striker:striker,guard:guard,bomb:bomb,fieldCell:fieldCell};})();
 
 
 /* fighters replace the alien saucers: each shot tears the hull where it lands, so the sprite is rebuilt on a hit */
-function fighterSprite(a){if(!a.spr)a.spr=FLEET.scout(a.holes);return a.spr;}
+function fighterSprite(a){
+  if(!a.spr)a.spr=a.kind==="bomber"?FLEET.striker(a.dropped,a.holes):a.kind==="guard"?FLEET.guard(a.gone,a.field<=0,a.holes):FLEET.scout(a.holes);
+  return a.spr;
+}
 function drawAlien(a){
   var c=fighterSprite(a),x=A(a.x)-(c.width>>1),y=A(a.y)-(c.height>>1);
   ctx.drawImage(a.flashing>0?(a.white||(a.white=whiteOf(c))):c,x,y);
-  if(a.hp<a.maxHp)healthPip(A(a.x)-8,y+2,15,a.hp/a.maxHp);
+  if(a.hp<a.maxHp)healthPip(A(a.x)-8,y,15,a.hp/a.maxHp);
 }
 
-/* ---------- boss: the Mothership, 49 x 25: a steel saucer, glass dome with a small green pilot, rim lights, three engine ports ---------- */
-var BOSS_W=49,BOSS_H=25;
-var STEEL=["#2f2c56","#4c4c7c","#7880a8","#acb4cc","#fff6d0"];
-function bossIn(x,y){
-  if(x<0||y<0||x>=BOSS_W||y>=BOSS_H)return false;
-  var dx=x-24,hx=dx/24.5,hy=(y-15.5)/6.2,ex=dx/10.5,ey=(y-10.5)/9;
-  if(hx*hx+hy*hy<=1||(y<=12&&ex*ex+ey*ey<=1))return true;            /* saucer hull, dome */
-  return y>=20&&y<=23&&Math.abs(dx)<=14-(y-20)*2;                    /* underside */
-}
-var BOSS_SPR=outlined(BOSS_W,BOSS_H,bossIn,function(x,y){
-  var dx=x-24,ex=dx/10.5,ey=(y-10.5)/9;
-  if(y<=11&&ex*ex+ey*ey<=1){                                          /* dome glass */
-    if((dx===-1||dx===1)&&y===8)return OUT;                            /* the pilot, lit like the scouts' pilots */
-    if(Math.abs(dx)<=(y===5?1:2)&&y>=5&&y<=10)return y>=9||dx===2?COL.G:COL.g;
-    if((dx===-5&&y>=4&&y<=6)||(dx===-6&&y===6)||(dx===-4&&y===3))return COL.C;
-    var l=-ex*0.7-ey*0.6;return l>0.35?COL.c:l>-0.3?COL.k:COL.K;
-  }
-  if(y>=20)return y===20?STEEL[1]:STEEL[0];                           /* dark underside */
-  var l2=-(y-15.5)/6.2*0.9-dx/24.5*0.35;
-  if(y===15)return STEEL[0];                                          /* panel seam */
-  if(y===12&&Math.abs(dx)<12)return dx<5?STEEL[4]:STEEL[3];
-  if(y>15&&x%6===3)return STEEL[1];                                   /* panels below the seam */
-  return l2>0.55?STEEL[3]:l2>-0.05?STEEL[2]:l2>-0.6?STEEL[1]:STEEL[0];
-});
-var BOSS_HIT=whiteOf(BOSS_SPR);
-var BOSS_LIGHTS=[-20,-14,-8,-2,4,10,16];          /* blinking rim lights along the seam */
 function drawBoss(){
   var bo=state.boss;if(!bo)return;
-  var x=A(bo.x)-24,y=A(bo.y)-12;
-  ctx.drawImage(bo.flashing>0?BOSS_HIT:BOSS_SPR,x,y);
-  if(bo.flashing>0)return;
-  var step=Math.floor(gameTime*8);
-  for(var i=0;i<BOSS_LIGHTS.length;i++)sq(x+25+BOSS_LIGHTS[i],y+14,2,1,(i+step)%3===0?COL.W:(i+step)%3===1?COL.y:COL.Y);
-  var glow=Math.floor(gameTime*6)%2?FIRE.o:COL.r;                     /* three engine ports underneath */
-  sq(x+15,y+21,2,2,glow);sq(x+23,y+22,3,1,glow);sq(x+32,y+21,2,2,glow);
+  var c=bossSprite(bo);
+  ctx.drawImage(bo.flashing>0?(bo.white||(bo.white=whiteOf(c))):c,A(bo.x)-50,A(bo.y)-37);
 }
 function drawBossBar(){                    /* the top-left stage bar shows the Mothership's health on boss stages */
   var bo=state.boss;if(!bo)return;
   var w=Math.max(0,bo.hp/bo.maxHp*100).toFixed(1)+"%",f=document.getElementById("stageFill");
   if(f.style.width!==w)f.style.width=w;
 }
-function drawEBullet(e){                    /* a red laser bolt, pointing the way it flies */
+function drawEBullet(e){                    /* a red laser bolt, pointing the way it flies; or a falling bomb */
+  if(e.bomb){FLEET.bomb(ctx,A(e.x),A(e.y)-6);return;}
   var x=A(e.x),y=A(e.y),d=Math.hypot(e.vx,e.vy)||1,ux=e.vx/d,uy=e.vy/d;
   for(var k=-3;k<=3;k++){var px=Math.round(x+ux*k),py=Math.round(y+uy*k);sq(px-1,py-1,3,3,"#5c1418");}
   for(k=-3;k<=3;k++){var qx=Math.round(x+ux*k),qy=Math.round(y+uy*k);sq(qx,qy,1,1,k>-2&&k<2?"#ffd0c0":"#ea5038");}
@@ -2453,8 +2466,20 @@ document.addEventListener("pointerdown",function(){initAudio();resumeAudio();},{
 updateMuteIcon();
 
 /* test hook: lets the automatic tests fill the XP bar and read the level state */
-window.__galaxy={xp:function(n){gainXp(n);},info:function(){return{level:level,xp:xp,upg:upg,open:levelOpen,aliens:state.aliens.length,shots:state.ebullets.length,score:score,lives:lives,firing:firing,rocks:state.asteroids.length};},
-  alien:function(x,y,vx){spawnAlien(x,y,vx);},
+window.__galaxy={xp:function(n){gainXp(n);},info:function(){return{level:level,xp:xp,upg:upg,open:levelOpen,aliens:state.aliens.length,shots:state.ebullets.length,score:score,lives:lives,firing:firing,rocks:state.asteroids.length,bombs:state.ebullets.filter(function(e){return e.bomb;}).length};},
+  alien:function(x,y,vx,kind){spawnAlien(x,y,vx,kind);},
+  clearFleet:function(){state.aliens=[];state.ebullets=[];},
+  bossHoles:function(){return state.boss?state.boss.holes.length:-1;},
+  shootBossAt:function(dx){var bo=state.boss;if(!bo)return false;var b={x:bo.x+dx,y:bo.y+150,vx:0,vy:-1,life:1,dmg:1,pierce:0,hits:[]};state.bullets.push(b);
+    for(var y=b.y;y>bo.y-150;y-=6){b.y=y;var bi=state.bullets.indexOf(b);if(bi<0||hitBoss(b,bi))return true;}state.bullets.splice(state.bullets.indexOf(b),1);return false;},
+  shootBomb:function(){var e=state.ebullets.filter(function(e){return e.bomb;})[0];if(!e)return false;var b={x:e.x,y:e.y,vx:0,vy:-1,life:1,dmg:1,pierce:0,hits:[]};state.bullets.push(b);return hitAliens(b,state.bullets.length-1);},
+  shootFleet:function(dx){var a=state.aliens[0];if(!a)return "none";var b={x:a.x+dx,y:a.y+200,vx:0,vy:-1,life:1,dmg:1,pierce:0,hits:[]},hp=a.hp,f=a.field;state.bullets.push(b);   /* one real shot straight up at the first fleet ship: "field", "hull" or "miss" */
+    for(var y=b.y;y>a.y-150;y-=6){b.y=y;var bi=state.bullets.indexOf(b);if(bi<0)break;if(hitAliens(b,bi))break;}
+    var j=state.bullets.indexOf(b);if(j>=0)state.bullets.splice(j,1);return a.field<f?"field":a.hp<hp?"hull":"miss";},
+  shootBoss:function(k){var bo=state.boss;if(!bo)return false;                 /* fly one real shot up a column under the boss; true if it met the hull */
+    var b={x:bo.x+((k*37)%240-120),y:bo.y+150,vx:0,vy:-1,life:1,tint:"#ffd23f",dmg:1,pierce:0,hits:[]};state.bullets.push(b);
+    for(var y=b.y;y>bo.y-150;y-=6){b.y=y;var bi=state.bullets.indexOf(b);if(bi<0)return true;if(hitBoss(b,bi))return true;}
+    var j=state.bullets.indexOf(b);if(j>=0)state.bullets.splice(j,1);return false;},
   toStage:function(n){stage=n-1;nextStage();},
   clearRocks:function(){rockT=0;},   /* battle stage: skip to the planet firing */
   bossNow:function(){stageGoal=stageDestroyed;state.asteroids=[];bossPhase=1;laserT=0;},   /* battle stage: skip the rocks and the planet's shot */boss:function(){var bo=state.boss;return bo?{hp:bo.hp,maxHp:bo.maxHp,arrived:bo.arrived,x:bo.x,y:bo.y}:null;},stage:function(){return stage;},

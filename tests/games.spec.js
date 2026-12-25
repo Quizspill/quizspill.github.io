@@ -290,6 +290,36 @@ test('asteroids: the Code button with 11766 jumps to the battle stage; a wrong c
   expect(errors).toEqual([]);
 });
 
+test('asteroids: the fleet: bombers drop bombs that can be shot, a shield ship field stops shots until it pops', async ({ page }) => {
+  const errors = await openGame(page, 'asteroids');
+  await page.waitForTimeout(500);
+  const p = await page.evaluate(() => window.__galaxy.player());
+  await page.evaluate(x => window.__galaxy.alien(x, 200, 0, 'bomber'), p.x);
+  await expect.poll(() => page.evaluate(() => window.__galaxy.info().bombs), { timeout: 3000 }).toBe(2);   // right above you: it lets go of both
+  const shot = await page.evaluate(() => window.__galaxy.shootBomb());
+  expect(shot).toBe(true);
+  expect(await page.evaluate(() => window.__galaxy.info().bombs)).toBe(1);
+  // a shield ship: four shots on the field, none on the hull, then the field is down and the hull takes the next one
+  await page.evaluate(() => { window.__galaxy.clearFleet(); window.__galaxy.alien(640, 220, 0, 'guard'); });
+  const res = await page.evaluate(() => [-60, -24, 24, 60, 0].map(dx => window.__galaxy.shootFleet(dx)));   // four spots on the field (a hole lets shots through), then the hull
+  expect(res.slice(0, 4)).toEqual(['field', 'field', 'field', 'field']);
+  expect(res[4]).toBe('hull');
+  expect(errors).toEqual([]);
+});
+
+test('asteroids: the Mothership is torn where each shot lands, and shots through a gap fly on', async ({ page }) => {
+  const errors = await openGame(page, 'asteroids');
+  await page.evaluate(() => { window.__galaxy.toStage(5); window.__galaxy.bossNow(); });
+  await expect.poll(() => page.evaluate(() => (window.__galaxy.boss() || {}).arrived), { timeout: 8000 }).toBe(true);
+  const hp0 = (await page.evaluate(() => window.__galaxy.boss())).hp;
+  let hits = 0; for (let k = 0; k < 12; k++) if (await page.evaluate(k => window.__galaxy.shootBoss(k), k)) hits++;
+  expect(hits).toBeGreaterThan(0);
+  expect((await page.evaluate(() => window.__galaxy.boss())).hp).toBe(hp0 - hits);
+  expect(await page.evaluate(() => window.__galaxy.bossHoles())).toBe(hits);
+  expect(await page.evaluate(() => window.__galaxy.shootBossAt(-400))).toBe(false);   // a column with no hull: the shot misses
+  expect(errors).toEqual([]);
+});
+
 test('asteroids: a full XP bar pauses for a level-up and lets you pick 1 of 3 upgrades', async ({ page }) => {
   const errors = await openGame(page, 'asteroids');
   await page.evaluate(() => window.__galaxy.xp(10));       // no questions loaded on its own, so it goes straight to the picker
