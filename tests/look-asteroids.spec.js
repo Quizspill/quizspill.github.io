@@ -116,7 +116,7 @@ test('asteroids look: the galaxy, black hole, ice rings and Earth move, and hold
     }
     return least;
   }, n);
-  for (const n of [2, 3, 7, 9]) {
+  for (const n of [2, 3, 7, 9, 10]) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const calm = await moved(n);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
