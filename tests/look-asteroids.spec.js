@@ -99,7 +99,7 @@ test('asteroids look: ten different stage backgrounds, and the hyperspace jump r
   expect(errors).toEqual([]);
 });
 
-test('asteroids look: the black hole, ice rings and Earth move, and hold still with reduced motion', async ({ page }) => {
+test('asteroids look: the galaxy, black hole, ice rings and Earth move, and hold still with reduced motion', async ({ page }) => {
   test.setTimeout(60000);
   const errors = await open(page);
   // share of the picture that changes in 0.7 s; on the rings, of the ice glints
@@ -116,11 +116,11 @@ test('asteroids look: the black hole, ice rings and Earth move, and hold still w
     }
     return least;
   }, n);
-  for (const n of [3, 7, 9]) {
+  for (const n of [2, 3, 7, 9]) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const calm = await moved(n);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    expect(await moved(n), 'stage ' + n).toBeGreaterThan(calm + 0.02);
+    expect(await moved(n), 'stage ' + n).toBeGreaterThan(calm + (n === 2 ? 0.005 : 0.02));   // the galaxy turns very slowly
   }
   expect(errors).toEqual([]);
 });
