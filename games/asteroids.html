@@ -1588,7 +1588,7 @@ function earth(w,h,u,cx,cy){
     i=y*w+x;
     var a=(x+0.5-cx)/u/R,b=(y+0.5-cy)/u/R,d=Math.sqrt(a*a+b*b);
     if(d>1){                                                          /* the thin blue air, and northern lights over the pole */
-      var ang=Math.atan2(a,-b),day=0.75-ang*0.6,air=shadeOf(["#263258","#2f4c7c","#4c7eaa","#86b8cc"],day*(1-(d-1)/0.05),x,y);
+      var ang=Math.atan2(a,-b),day=0.5+ang*0.55,air=shadeOf(["#263258","#2f4c7c","#4c7eaa","#86b8cc"],day*(1-(d-1)/0.05),x,y);
       var fold=Math.sin(ang*11)*0.012+Math.sin(ang*27+1)*0.007,ht=d-1.035-fold,len=0.05+0.12*mixCells(ang*46+20,2);
       var glow=ht<0||ht>len?null:shadeOf(["#28405a","#2f6068","#45866f"],(1-ht/len)*(0.5+0.5*mixCells(ang*70+20,7))*Math.max(0,1-Math.abs(ang-0.22)*2.4),x,y);
       if(air||glow)flat[i]=pack(air||glow);
@@ -1597,9 +1597,17 @@ function earth(w,h,u,cx,cy){
     var px=a*0.94+b*0.34,py=a*0.34-b*0.94,pz=Math.sqrt(1-d*d),up=py*0.92-pz*0.39,out=pz*0.92+py*0.39;   /* lean the axis, and tip the pole back so Europe, Asia and Africa fill the part we see */
     at[i]=Math.min(TH-1,Math.floor((0.5-Math.asin(Math.max(-1,Math.min(1,up)))/Math.PI)*TH))*TW+(Math.floor((Math.atan2(px,out)/TAU+1.5)*TW)&(TW-1));
     rows=Math.max(rows,Math.floor(at[i]/TW)+1);top=Math.min(top,Math.floor(at[i]/TW));
-    var L=a*LIGHT[0]+b*LIGHT[1]+pz*0.42+(bay(x,y)-0.5)*0.12;
+    var L=-a*LIGHT[0]+b*LIGHT[1]+pz*0.42-0.17+(bay(x,y)-0.5)*0.12;
     lv[i]=L>0.86?4:L>0.58?3:L>0.27?2:L>0.02?1:0;
     if(d>0.985)flat[i]=pack(lv[i]>1?"#8fc0d2":lv[i]?"#3f6a98":"#22305a");
+  }
+  /* the sun that lights it all, small and far off below the corner buttons, and Mars, a speck with a white cap */
+  var sun=thin(packAll(["#c98a5a","#c98a5a","#d99a5c","#f2c573","#fbe6b4"]),[0.1,0.2,0.36]),mars=packAll(["#4a2c3c","#7c4440","#a8604a","#c48460","#cdbfb8"]);
+  var tall=h>w,sx=Math.round(w*(tall?0.93:0.97)),sy=tall?66:Math.round(h*0.125),sr=Math.max(4.5,u*0.028),mx=Math.round(w*0.965),my=Math.round(h*(tall?0.74:0.92)),mr=3.5;
+  for(y=0;y<h;y++)for(x=0;x<w;x++){
+    var e=Math.sqrt((x-sx)*(x-sx)+(y-sy)*(y-sy))/sr,mX=(x-mx)/mr,mY=(y-my)/mr,md=mX*mX+mY*mY;
+    if(e<2.8)flat[y*w+x]=sun[e<0.8?4:e<1.05?3:e<1.5?2:e<2.2?1:0];
+    if(md<1.02){var ml=mX*0.35-mY*0.6+Math.sqrt(Math.max(0,1-md))*0.75;flat[y*w+x]=mars[mY<-0.8?4:ml>0.75?((x*3+y*5)%7===0?2:3):ml>0.42?2:ml>0.05?1:0];}
   }
   /* materials: 0 deep sea, 1 shallow sea, 2 green, 3 desert, 4 ice, 5 = green with city lights at night */
   var M=new Uint8Array(TW*TH),C=new Uint8Array(TW*TH),G=new Uint8Array(TW*TH);
@@ -1635,7 +1643,7 @@ function earth(w,h,u,cx,cy){
       var k=at[i];if(k<0||flat[i]){B[i]=flat[i];continue;}
       var row=k&~(TW-1),m=M[row|((k-sh)&(TW-1))],l=lv[i],c=C[row|((k-cs)&(TW-1))];
       if(c===2||(c&&((w&1?i:i+(i/w|0))&1)))B[i]=P[20+l];                       /* cloud; you can see through its edges */
-      else{if(l&&C[Math.max(0,row-TW*4)|((k-cs-4)&(TW-1))])l--;B[i]=P[m*5+l];}   /* clouds drop a shadow, down and right */
+      else{if(l&&C[Math.max(0,row-TW*4)|((k-cs+4)&(TW-1))])l--;B[i]=P[m*5+l];}   /* clouds drop a shadow, down and left, away from the sun */
     }
   };
 }
