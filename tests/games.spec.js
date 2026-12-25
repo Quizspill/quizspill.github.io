@@ -226,6 +226,40 @@ test('asteroids: holding the left mouse button keeps firing, letting go stops it
   expect(errors).toEqual([]);
 });
 
+test('asteroids: cockpit dashboard at the bottom, the ship stays above it, and the pause screen has resume, sound and New Game', async ({ page }) => {
+  const errors = await openGame(page, 'asteroids');
+  await page.waitForTimeout(500);
+  const r = await page.evaluate(() => { const d = document.getElementById('dash').getBoundingClientRect(); return { top: d.top, bottom: d.bottom, h: innerHeight }; });
+  expect(r.bottom).toBe(r.h);
+  await page.keyboard.down('ArrowDown'); await page.waitForTimeout(1500); await page.keyboard.up('ArrowDown');
+  expect((await page.evaluate(() => window.__galaxy.player())).y).toBeLessThan(r.top);
+  await expect(page.locator('#pauseOverlay')).toBeHidden();
+  await page.click('#pauseBtn');
+  await expect(page.locator('#pauseOverlay')).toBeVisible();
+  await expect(page.locator('#resumeBtn')).toBeVisible();
+  await expect(page.locator('#muteBtn')).toBeVisible();
+  await expect(page.locator('#newGameBtn')).toBeVisible();
+  await page.click('#resumeBtn');
+  await expect(page.locator('#pauseOverlay')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('asteroids: on a touch screen, dragging anywhere flies the ship and FIRE shows in the dashboard', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'touch only');
+  const errors = await openGame(page, 'asteroids');
+  await page.waitForTimeout(500);
+  await expect(page.locator('#fireBtn')).toBeVisible();
+  const x0 = (await page.evaluate(() => window.__galaxy.player())).x;
+  await page.evaluate(() => {
+    const c = document.getElementById('game'), t = (x, y) => new Touch({ identifier: 1, target: c, clientX: x, clientY: y });
+    c.dispatchEvent(new TouchEvent('touchstart', { changedTouches: [t(200, 300)], touches: [t(200, 300)], bubbles: true, cancelable: true }));
+    c.dispatchEvent(new TouchEvent('touchmove', { changedTouches: [t(80, 300)], touches: [t(80, 300)], bubbles: true, cancelable: true }));
+  });
+  await page.waitForTimeout(600);
+  expect((await page.evaluate(() => window.__galaxy.player())).x).toBeLessThan(x0 - 40);
+  expect(errors).toEqual([]);
+});
+
 test('asteroids: a full XP bar pauses for a level-up and lets you pick 1 of 3 upgrades', async ({ page }) => {
   const errors = await openGame(page, 'asteroids');
   await page.evaluate(() => window.__galaxy.xp(10));       // no questions loaded on its own, so it goes straight to the picker
@@ -293,6 +327,7 @@ test('asteroids: New Game right after a stage clear starts at stage 1 (the old c
   await page.evaluate(() => { window.__galaxy.toStage(5); window.__galaxy.hitBoss(1000); });
   for (let i = 0; i < 5 && await page.locator('.lvl-card').count(); i++) await page.locator('.lvl-card').first().click();
   await page.waitForTimeout(200);
+  await page.click('#pauseBtn');   // New Game lives on the pause screen
   await page.click('#newGameBtn');
   await page.waitForTimeout(2000);
   expect(await page.evaluate(() => window.__galaxy.stage())).toBe(1);

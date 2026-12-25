@@ -15,7 +15,7 @@ test('asteroids look: pixel font, crisp canvas, pixel icons in the HUD, no emoji
   await expect(page.locator('body')).toHaveClass(/\bpx\b/);
   const r = await page.evaluate(() => getComputedStyle(document.getElementById('game')).imageRendering);
   expect(r).toMatch(/pixelated|crisp-edges/);
-  expect(await page.locator('.hud-top').evaluate(el => getComputedStyle(el.querySelector('.hud-chip')).fontFamily)).toContain('Press Start');
+  expect(await page.locator('.dash').evaluate(el => getComputedStyle(el.querySelector('.dash-box')).fontFamily)).toContain('Press Start');
   const icons = await page.evaluate(() => [...document.querySelectorAll('[data-ic], .life-ic')].map(e => getComputedStyle(e).backgroundImage));
   expect(icons.length).toBeGreaterThan(6);
   for (const b of icons) expect(b).toContain('data:image/svg+xml');
@@ -28,7 +28,7 @@ test('asteroids look: pixel font, crisp canvas, pixel icons in the HUD, no emoji
 
 test('asteroids look: no round corners on the HUD, buttons and touch controls', async ({ page }) => {
   await open(page);
-  const radii = await page.evaluate(() => [...document.querySelectorAll('.hud-chip,.btn-top button,.joy-base,.joy-knob,.fire-btn,.modal,.btn-primary')]
+  const radii = await page.evaluate(() => [...document.querySelectorAll('.dash-box,.bar,.pause-btn,.btn-plate,.fire-btn,.modal,.btn-primary')]
     .map(e => getComputedStyle(e).borderTopLeftRadius));
   for (const r of radii) expect(r).toBe('0px');
 });
@@ -37,7 +37,7 @@ test('asteroids look: the top-right 64px stays clear for the app close button', 
   await open(page);
   const hit = await page.evaluate(() => {
     const w = innerWidth, out = [];
-    for (const el of document.querySelectorAll('.hud-chip,.btn-top button')) {
+    for (const el of document.querySelectorAll('.stage-box,.pause-btn,.dash-box,.fire-btn')) {
       const b = el.getBoundingClientRect();
       if (b.right > w - 64 && b.top < 64) out.push(el.id || el.className);
     }
@@ -74,7 +74,7 @@ test('asteroids look: boss, aliens and explosions draw without errors', async ({
   expect(errors).toEqual([]);
 });
 
-test('asteroids look: ten different stage backgrounds, and the hyperspace jump runs between stages', async ({ page }) => {
+test('asteroids look: five different stage backgrounds, and the hyperspace jump runs between stages', async ({ page }) => {
   test.setTimeout(60000);
   await page.emulateMedia({ reducedMotion: 'no-preference' });          // reduced motion swaps the streaks for a plain fade
   const errors = await open(page);
@@ -88,8 +88,8 @@ test('asteroids look: ten different stage backgrounds, and the hyperspace jump r
     return Object.keys(n2).sort((a, b) => n2[b] - n2[a]).slice(0, 5).join();
   }, n);
   const seen = new Set();
-  for (let n = 1; n <= 10; n++) seen.add(await look(n));
-  expect(seen.size).toBe(10);
+  for (let n = 1; n <= 5; n++) seen.add(await look(n));
+  expect(seen.size).toBe(5);
   await page.evaluate(() => window.__galaxy.toStage(5));
   await expect.poll(() => page.evaluate(() => (window.__galaxy.boss() || {}).arrived), { timeout: 6000 }).toBe(true);   // no harm until it has flown in
   await page.evaluate(() => window.__galaxy.hitBoss(1000));
@@ -110,29 +110,29 @@ test('asteroids look: the galaxy, black hole, ice rings, Earth and graveyard mov
     // quietest of three looks: on a busy machine the arriving fade can still be running during the first
     let least = 1;
     for (let k = 0; k < 3; k++) {
-      const a = snap(); await new Promise(r => setTimeout(r, n === 2 ? 2000 : 700)); const b = snap();
-      const at = [...a.keys()].filter(i => n !== 7 || a[i] === 0xffccd0b4);
+      const a = snap(); await new Promise(r => setTimeout(r, n === 1 ? 2000 : 700)); const b = snap();
+      const at = [...a.keys()].filter(i => n !== 3 || a[i] === 0xffccd0b4);
       least = Math.min(least, at.filter(i => a[i] !== b[i]).length / at.length);
     }
     return least;
   }, n);
-  for (const n of [2, 3, 7, 9, 10]) {
+  for (const n of [1, 2, 3, 4, 5]) {   // galaxy, black hole, ice rings, Earth, graveyard
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const calm = await moved(n);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    expect(await moved(n), 'stage ' + n).toBeGreaterThan(calm + (n === 2 ? 0.005 : 0.02));   // the galaxy turns very slowly
+    expect(await moved(n), 'stage ' + n).toBeGreaterThan(calm + (n === 1 ? 0.005 : 0.02));   // the galaxy turns very slowly
   }
   expect(errors).toEqual([]);
 });
 
 test('asteroids look: beating the graveyard stage plays the planet blowing up, then the next stage starts', async ({ page }) => {
   const errors = await open(page);
-  await page.evaluate(() => window.__galaxy.toStage(10));
+  await page.evaluate(() => window.__galaxy.toStage(5));   // the graveyard is every Mothership stage now
   await expect.poll(() => page.evaluate(() => (window.__galaxy.boss() || {}).arrived), { timeout: 6000 }).toBe(true);
   await page.evaluate(() => window.__galaxy.hitBoss(5000));
   await page.keyboard.press('1');
   await page.waitForTimeout(1900);             // the usual 1.4 s has passed; the finale is still playing
-  expect(await page.evaluate(() => window.__galaxy.stage())).toBe(10);
-  await expect.poll(() => page.evaluate(() => window.__galaxy.stage()), { timeout: 8000 }).toBe(11);
+  expect(await page.evaluate(() => window.__galaxy.stage())).toBe(5);
+  await expect.poll(() => page.evaluate(() => window.__galaxy.stage()), { timeout: 8000 }).toBe(6);
   expect(errors).toEqual([]);
 });

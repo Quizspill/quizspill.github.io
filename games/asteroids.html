@@ -25,73 +25,65 @@ canvas#game{display:block;position:absolute;inset:0;width:100%;height:100%;touch
 .hidden{display:none!important}
 .ic{display:inline-block;width:21px;height:21px;flex:none;background:center/100% 100% no-repeat}
 
-/* HUD: plum plates. The top-right 64px stays clear for the app's round close button. */
-.hud-top{position:absolute;top:0;left:0;right:0;z-index:30;display:flex;align-items:center;gap:10px;padding:16px 270px 10px 14px;pointer-events:none;flex-wrap:wrap}
-.hud-chip{background:var(--plate);color:var(--txt);box-shadow:var(--plate-sh),var(--edge);padding:6px;min-height:33px;font-size:8px;display:flex;align-items:center;gap:6px;white-space:nowrap}
-.hud-chip .v{color:var(--txt)}
-.hud-chip.goal .v{color:#ff8a6a}
-.hud-chip.best .v{color:var(--gold)}
-.hud-chip.lvl{background:var(--green-lo);box-shadow:inset 0 3px 0 var(--green-mid),inset 0 -3px 0 #29406e,var(--edge)}.hud-chip.lvl .v{color:var(--cream)}
-.hud-chip.ammo{margin-left:auto;background:var(--gold-lo);box-shadow:inset 0 3px 0 var(--gold),inset 0 -3px 0 #8c4a54,var(--edge)}
-.hud-chip.ammo .v{color:var(--txt)}
-.hud-chip.ammo.low .v{color:var(--cream)}.hud-chip.ammo.low{background:var(--red);box-shadow:inset 0 3px 0 var(--red-hi),inset 0 -3px 0 var(--red-lo),var(--edge);animation:ammoBlink .8s steps(1) infinite}
-@keyframes ammoBlink{50%{background:var(--red-lo)}}
-.lives{display:flex;gap:3px}
+/* HUD: plum plates. Stage top left, pause top right (the top-right 64px stays clear for the app's round close button),
+   everything else in the cockpit dashboard along the bottom. */
+.stage-box{position:absolute;top:14px;left:14px;z-index:30;width:min(255px,calc(100% - 160px));pointer-events:none}
+.stage-row{display:flex;justify-content:space-between;align-items:baseline;gap:9px;margin-bottom:9px;font-size:16px;color:var(--txt);text-shadow:3px 3px 0 var(--ink)}
+.stage-row .goal{font-size:8px;color:var(--red-hi)}
+.stage-box.boss .goal{color:var(--gold)}
+.bar{height:15px;background:var(--plate-lo);box-shadow:inset 0 3px 0 var(--ink),var(--edge);overflow:hidden}
+.bar .fill{height:100%;width:0;background:var(--red);box-shadow:inset 0 3px 0 var(--red-hi),inset 0 -3px 0 var(--red-lo)}
+.pause-btn{position:absolute;top:14px;right:76px;z-index:35;width:42px;height:42px;padding:0;border:0;border-radius:0;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  background:var(--plate);box-shadow:var(--plate-sh),var(--edge)}
+.pause-btn:active{transform:translateY(3px)}
+.pause-btn:focus-visible{outline:3px solid var(--cream);outline-offset:3px}
+
+.dash{position:absolute;left:0;right:0;bottom:0;z-index:30;display:flex;align-items:center;justify-content:center;gap:24px;padding:12px 16px;
+  background:var(--panel);box-shadow:inset 0 3px 0 var(--plate-hi),0 -3px 0 var(--ink);pointer-events:none}
+.dash-box{display:flex;align-items:center;gap:9px;min-height:51px;padding:9px 15px;background:var(--deep);box-shadow:inset 0 3px 0 var(--ink),var(--edge);
+  font-size:16px;color:var(--txt);white-space:nowrap}
+.dash-box .bar{width:clamp(90px,22vw,300px)}
+.dash-box.ammo .v{min-width:3ch;text-align:right;color:var(--gold)}
+.dash-box.ammo .fill{background:var(--gold);box-shadow:inset 0 3px 0 #fff3a8,inset 0 -3px 0 var(--gold-lo)}
+.dash-box.ammo.low .v{color:var(--red-hi);animation:ammoBlink .8s steps(1) infinite}
+@keyframes ammoBlink{50%{color:var(--cream)}}
+.dash-box.lvl .bar{width:clamp(70px,15vw,190px)}
+.dash-box.lvl .fill{background:var(--green-mid);box-shadow:inset 0 3px 0 var(--green),inset 0 -3px 0 var(--green-lo)}
+.dash-box.score .v{color:var(--gold);min-width:6ch;text-align:center}
+.lives{display:flex;gap:6px}
 .life-ic{width:21px;height:21px}
+.fire-btn{pointer-events:auto;width:84px;height:51px;border:0;border-radius:0;background:var(--red);color:var(--cream);font-family:inherit;font-size:16px;cursor:pointer;touch-action:none;
+  box-shadow:inset 0 3px 0 var(--red-hi),inset 0 -3px 0 var(--red-lo),var(--edge)}
+.fire-btn:active{transform:translateY(3px);box-shadow:inset 0 3px 0 var(--red-lo),var(--edge)}
+.fire-btn.empty{background:#857b94;box-shadow:inset 0 3px 0 #b5a9ac,inset 0 -3px 0 #5b5278,var(--edge)}
+@media(max-width:900px){.dash{gap:12px;padding:9px}.dash-box{padding:6px 9px;font-size:8px;min-height:42px}.dash-box .bar,.dash-box.lvl .bar{width:clamp(48px,12vw,120px)}.fire-btn{height:42px}}
+@media(max-width:600px){.dash{flex-wrap:wrap}}
 
-.pwr-bar{position:absolute;top:66px;left:14px;z-index:30;display:flex;gap:10px;pointer-events:none;flex-wrap:wrap;max-width:300px}
-.pwr-tag{padding:6px;font-size:8px;color:var(--ink);box-shadow:var(--edge);background:var(--cream)}
-.pwr-tag.shield{background:var(--teal)}
-.pwr-tag.rapid{background:var(--gold)}
-.pwr-tag.spread{background:var(--grape)}
-.pwr-tag.speed{background:var(--green-mid)}
-.pwr-tag.shield,.pwr-tag.rapid,.pwr-tag.spread,.pwr-tag.speed{animation:tagBlink 1.2s steps(1) infinite}
-@keyframes tagBlink{50%{color:#fff}}
-.pwr-tag.upg{background:var(--plate);color:var(--txt);box-shadow:var(--plate-sh),var(--edge)}
-
-.btn-top{position:absolute;top:13px;right:76px;z-index:35;pointer-events:auto;display:flex;gap:12px}
-.btn-top button{font-family:inherit;font-size:8px;color:var(--cream);background:var(--red);border:0;border-radius:0;padding:6px 9px;min-height:33px;cursor:pointer;display:flex;align-items:center;gap:6px;box-shadow:inset 0 3px 0 var(--red-hi),inset 0 -3px 0 var(--red-lo),var(--edge)}
-.btn-top button:active,.btn-top button:focus-visible{background:var(--red-lo);outline:none}
-.btn-top button:active{transform:translateY(2px)}
-@media(min-width:1200px){.hud-chip{font-size:16px;gap:9px;padding:6px 9px}.btn-top button{min-height:36px}}
-@media(max-width:700px){
-  .hud-top{padding:14px 104px 8px 10px;gap:9px}
-  .hud-chip{gap:4px}
-  .btn-top{top:70px;right:10px;flex-direction:column;align-items:flex-end}
-  .pwr-bar{top:102px;max-width:calc(100% - 130px)}
-}
-
-/* touch controls: a metal pad with a cross groove, and a big square red button */
-.joystick{position:absolute;bottom:32px;left:28px;z-index:40;width:136px;height:136px;touch-action:none}
-.joy-base{position:absolute;inset:0;background:var(--plate);opacity:.9;box-shadow:inset 3px 3px 0 var(--plate-hi),inset -3px -3px 0 var(--plate-lo),var(--edge)}
-.joy-base::after{content:"";position:absolute;inset:16px;background:var(--plate-lo);
-  clip-path:polygon(36% 0,64% 0,64% 36%,100% 36%,100% 64%,64% 64%,64% 100%,36% 100%,36% 64%,0 64%,0 36%,36% 36%)}
-.joy-knob{position:absolute;left:40px;top:40px;width:56px;height:56px;background:var(--red);
-  box-shadow:inset 3px 3px 0 var(--red-hi),inset -3px -3px 0 var(--red-lo),var(--edge)}
-.joy-label,.fire-label{position:absolute;color:var(--cream);font-size:8px;text-align:center;text-transform:uppercase;pointer-events:none}
-.joy-label{bottom:-22px;left:0;right:0}
-.fire-btn{position:absolute;bottom:40px;right:36px;z-index:40;width:93px;height:93px;border:0;border-radius:0;background:var(--red);color:var(--cream);font-family:inherit;font-size:16px;cursor:pointer;touch-action:none;
-  box-shadow:inset 3px 3px 0 var(--red-hi),inset -3px -3px 0 var(--red-lo),var(--edge)}
-.fire-btn:active{transform:translateY(3px);box-shadow:inset 3px 3px 0 var(--red-lo),var(--edge)}
-.fire-btn.empty{background:#857b94;box-shadow:inset 3px 3px 0 #b5a9ac,inset -3px -3px 0 #5b5278,var(--edge)}
-.fire-label{bottom:8px;right:17px;width:130px;z-index:40}
-
-/* PC mode: hide touch controls, use crosshair cursor + key hints */
-body.pc .joystick,body.pc .fire-btn,body.pc .fire-label{display:none}
+/* PC mode: no FIRE button, crosshair cursor; touch mode: no key hints */
+body.pc .fire-btn,body.pc .touch-hint{display:none}
 body.pc canvas#game{cursor:crosshair}
-.kb-hint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:30;display:flex;gap:18px;pointer-events:none;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100% - 28px)}
-.kb-hint .item{display:flex;align-items:center;gap:7px;font-size:8px;color:var(--cream);white-space:nowrap}
+body:not(.pc) .kb-hint:not(.touch-hint){display:none}
+.kb-hint{display:flex;gap:12px 18px;flex-wrap:wrap;justify-content:center;margin-top:24px}
+.kb-hint .item{display:flex;align-items:center;gap:7px;font-size:8px;color:var(--dim);white-space:nowrap}
 .kb-hint kbd{font-family:inherit;font-size:8px;color:var(--txt);background:var(--plate);padding:4px 5px 5px;box-shadow:inset 0 -3px 0 var(--plate-lo),var(--edge)}
-body:not(.pc) .kb-hint{display:none}
 
 /* pause, stage banner, end screen, level-up picker: plum panels like the HUD */
 .pause-overlay,.overlay{position:absolute;inset:0;background:rgba(23,17,43,.6);display:flex;align-items:center;justify-content:center;padding:24px}
 .pause-overlay{z-index:55;cursor:pointer}
 .overlay{z-index:60}
-.pause-overlay>div,.modal,.lvl-box{background:var(--panel);box-shadow:var(--frame);text-align:center;color:var(--txt)}
-.pause-overlay>div{padding:24px 20px}
+.pause-panel,.modal,.lvl-box{background:var(--panel);box-shadow:var(--frame);text-align:center;color:var(--txt)}
+.pause-panel{padding:28px 24px;max-width:520px;width:100%;cursor:default}
+.pause-panel .btn-primary{margin-top:24px}
+.pause-row{display:flex;gap:15px;margin-top:18px}
+.btn-plate{flex:1;display:flex;align-items:center;justify-content:center;gap:9px;min-height:45px;padding:6px 12px;border:0;border-radius:0;font-family:inherit;font-size:8px;color:var(--txt);cursor:pointer;
+  background:var(--plate);box-shadow:var(--plate-sh),var(--edge)}
+.btn-plate:active{transform:translateY(3px)}
+.btn-plate:focus-visible,.pause-btn:focus-visible{outline:3px solid var(--cream);outline-offset:3px}
+.pause-best{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:24px;font-size:8px;color:var(--dim)}
+.pause-best span{color:var(--gold);font-size:16px}
+.pause-upg{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin-top:18px}
+.pause-upg:empty{display:none}
 .pause-overlay .big{font-size:24px;color:var(--gold);text-shadow:3px 3px 0 var(--ink)}
-.pause-overlay .small{margin-top:16px;font-size:8px;color:var(--dim)}
 .modal{padding:28px 20px;max-width:380px;width:100%}
 .modal h2{margin:0 0 18px;font-size:24px;font-weight:400;color:var(--gold);text-shadow:3px 3px 0 var(--ink)}
 .modal h2.win{color:var(--green)}
@@ -115,8 +107,6 @@ body:not(.pc) .kb-hint{display:none}
 .wave-banner.show .logo,.wave-banner.show .num,.wave-banner.show .sub{animation:bannerPop .4s steps(4) both}
 @keyframes bannerPop{0%{transform:translateY(-12px);opacity:0}100%{transform:translateY(0);opacity:1}}
 
-.xp-bar{position:absolute;top:0;left:0;right:0;height:9px;background:var(--plate-lo);box-shadow:0 3px 0 var(--ink);z-index:31;pointer-events:none}
-.xp-fill{height:100%;width:0;background:var(--green-mid);box-shadow:inset 0 3px 0 var(--green),inset 0 -3px 0 var(--green-lo)}
 
 .lvl-overlay{position:fixed;inset:0;background:rgba(23,17,43,.6);display:flex;align-items:center;justify-content:center;z-index:9998;padding:20px}
 .lvl-box{padding:22px 16px;max-width:620px;width:100%;max-height:calc(100% - 16px);overflow-y:auto}
@@ -157,50 +147,42 @@ body:not(.pc) .kb-hint{display:none}
 <body class="px">
 <div class="app">
   <canvas id="game"></canvas>
-  <div class="xp-bar"><div class="xp-fill" id="xpFill"></div></div>
-
-  <div class="hud-top">
-    <span class="hud-chip"><i class="ic" data-ic="score"></i><span class="v" id="scoreVal">0</span></span>
-    <span class="hud-chip"><i class="ic" data-ic="stage"></i><span class="v" id="stageVal">1</span></span>
-    <span class="hud-chip goal"><i class="ic" data-ic="goal"></i><span class="v" id="goalVal">0/9</span></span>
-    <span class="hud-chip lvl"><span class="v" id="lvlVal">LV 1</span></span>
-    <span class="hud-chip"><div class="lives" id="livesVal"></div></span>
-    <span class="hud-chip best"><i class="ic" data-ic="best"></i><span class="v" id="bestVal">0</span></span>
-    <span class="hud-chip ammo" id="ammoChip"><i class="ic" data-ic="ammo"></i><span class="v" id="ammoVal">10</span></span>
+  <!-- top left: stage and its progress (the Mothership's health on boss stages); top right: pause, left of the app's close button -->
+  <div class="stage-box" id="stageBox">
+    <div class="stage-row"><span class="stage-name">STAGE <span id="stageVal">1</span></span><span class="goal" id="goalVal">0/9</span></div>
+    <div class="bar"><div class="fill" id="stageFill"></div></div>
   </div>
-
-  <div class="pwr-bar" id="pwrBar"></div>
-
-  <div class="btn-top">
-    <button type="button" id="muteBtn" title="Sound">
-      <i id="volOn" class="ic" data-ic="volOn"></i><i id="volOff" class="ic hidden" data-ic="volOff"></i>
-    </button>
-    <button type="button" id="newGameBtn">New Game</button>
-  </div>
+  <button type="button" class="pause-btn" id="pauseBtn" title="Pause" aria-label="Pause"><i class="ic" data-ic="pause"></i></button>
 
   <div class="wave-banner" id="waveBanner"><div class="logo">GALAXY<br>STRIKE</div><div class="num" id="bannerNum">STAGE 1</div><div class="sub" id="bannerSub">Get Ready!</div></div>
 
-  <div class="joystick" id="joystick">
-    <div class="joy-base"></div>
-    <div class="joy-knob" id="joyKnob"></div>
-    <div class="joy-label">Move</div>
-  </div>
-
-  <button type="button" class="fire-btn" id="fireBtn">FIRE</button>
-  <div class="fire-label">Tap or hold</div>
-
-  <div class="kb-hint">
-    <span class="item"><kbd>WASD</kbd> / <kbd>←↑↓→</kbd> Move</span>
-    <span class="item"><kbd>Mouse</kbd> Steer</span>
-    <span class="item"><kbd>Click</kbd> / <kbd>Space</kbd> Fire</span>
-    <span class="item"><kbd>P</kbd> Pause</span>
-    <span class="item"><kbd>M</kbd> Mute</span>
+  <!-- cockpit dashboard: the ship can't fly behind it -->
+  <div class="dash" id="dash">
+    <div class="dash-box"><div class="lives" id="livesVal"></div></div>
+    <div class="dash-box ammo" id="ammoChip"><i class="ic" data-ic="ammo"></i><span class="v" id="ammoVal">10</span><div class="bar"><div class="fill" id="ammoFill"></div></div></div>
+    <div class="dash-box lvl"><span class="v" id="lvlVal">LV 1</span><div class="bar"><div class="fill" id="xpFill"></div></div></div>
+    <div class="dash-box score"><span class="v" id="scoreVal">0</span></div>
+    <button type="button" class="fire-btn" id="fireBtn">FIRE</button>
   </div>
 
   <div class="pause-overlay hidden" id="pauseOverlay">
-    <div>
+    <div class="pause-panel">
       <div class="big">PAUSED</div>
-      <div class="small">Press P or click to resume</div>
+      <button type="button" class="btn-primary" id="resumeBtn">Resume</button>
+      <div class="pause-row">
+        <button type="button" class="btn-plate" id="muteBtn" title="Sound"><i id="volOn" class="ic" data-ic="volOn"></i><i id="volOff" class="ic hidden" data-ic="volOff"></i>Sound</button>
+        <button type="button" class="btn-plate" id="newGameBtn">New Game</button>
+      </div>
+      <div class="pause-best"><i class="ic" data-ic="best"></i>Best <span id="bestVal">0</span></div>
+      <div class="pause-upg" id="pwrBar"></div>
+      <div class="kb-hint">
+        <span class="item"><kbd>WASD</kbd> / <kbd>&larr;&uarr;&darr;&rarr;</kbd> Move</span>
+        <span class="item"><kbd>Mouse</kbd> Steer</span>
+        <span class="item"><kbd>Click</kbd> / <kbd>Space</kbd> Fire</span>
+        <span class="item"><kbd>P</kbd> Pause</span>
+        <span class="item"><kbd>M</kbd> Sound</span>
+      </div>
+      <div class="kb-hint touch-hint"><span class="item">Drag anywhere to fly. Hold FIRE to shoot.</span></div>
     </div>
   </div>
 
@@ -376,9 +358,11 @@ function updateMuteIcon(){
 }
 
 /* ============ QUIZ ============ */
+var AMMO_BAR=20;   /* shortcut: the bar shows up to 20 shots; ammo has no cap, so more still counts, the bar just stays full */
 function updateAmmoUI(){
   var chip=document.getElementById("ammoChip");
   document.getElementById("ammoVal").textContent=ammo;
+  document.getElementById("ammoFill").style.width=Math.min(100,ammo/AMMO_BAR*100)+"%";
   chip.classList.toggle("low",ammo<=2);
   document.getElementById("fireBtn").classList.toggle("empty",ammo<=0);
 }
@@ -450,7 +434,8 @@ function hitAliens(b,bi){                 /* true if bullet b hit a saucer */
 /* The Mothership: flies in from the top, slides side to side, fires fans of shots and drops squid aliens.
    It comes back every 5 stages with more health and more shots. */
 function isBossStage(){return stage%5===0;}
-function hudBottom(){return document.querySelector(".hud-top").getBoundingClientRect().bottom;}   /* on phones the HUD wraps to 3-4 rows */
+function hudBottom(){return document.getElementById("stageBox").getBoundingClientRect().bottom;}
+function dashTop(){return document.getElementById("dash").getBoundingClientRect().top;}   /* the ship stays above the dashboard */
 function spawnBoss(){
   var n=stage/5,hp=40+30*(n-1);
   state.boss={x:W/2,y:-60,t:0,hp:hp,maxHp:hp,n:n,fireT:2,dropT:5,flashing:0,arrived:false};
@@ -686,15 +671,11 @@ function updatePwrBar(){
   var bar=document.getElementById("pwrBar");
   bar.innerHTML="";
   var tags=[];
-  if(player.shield>0)tags.push({cls:"shield",label:"Shield",t:player.shield});
-  if(player.rapid>0)tags.push({cls:"rapid",label:"Rapid",t:player.rapid});
-  if(player.spread>0)tags.push({cls:"spread",label:"Spread",t:player.spread});
-  if(player.speed>0)tags.push({cls:"speed",label:"Speed",t:player.speed});
   for(var uk in UPG)if(upg[uk])tags.push({cls:"upg",label:UPG[uk].name+" "+upg[uk]});
   for(var i=0;i<tags.length;i++){
     var d=document.createElement("div");
-    d.className="pwr-tag "+tags[i].cls;
-    d.textContent=tags[i].label+(tags[i].t?" "+Math.ceil(tags[i].t)+"s":"");
+    d.className="btn-plate upg-tag";
+    d.textContent=tags[i].label;
     bar.appendChild(d);
   }
 }
@@ -710,6 +691,7 @@ var ICON={
   best:icon(["yyyyyyy","yywyyYy",".ywyYY.",".yyyYY.","..yYY..","...Y...",".YYYYY."]),
   ammo:icon(["..www..",".wwyyY.",".wwyyY.",".wwyyY.",".wyyyY.",".yyyYY.","..YYY.."]),
   life:icon(["...r...","..wws..",".wwcss.",".wccss.","rwwwssR","rrwssRR","r..y..R"]),
+  pause:icon([".......",".ww.ww.",".ws.ws.",".ws.ws.",".ws.ws.",".ss.ss.","......."]),
   volOn:icon(["...w...","..ww.w.","wwww..w","wwww..w","wwww..w","..ww.w.","...w..."]),
   volOff:icon(["...w...","..ww...","wwww.r.","wwww..r","wwww.r.","..ww...","...w..."]),
   rate:icon(["..y..y.",".yY.yY.","yY.yY..","Y..Y...",".yy.yy.","..Y..Y.","......."]),
@@ -728,6 +710,8 @@ function updateHud(){
   document.getElementById("scoreVal").textContent=score.toLocaleString();
   document.getElementById("stageVal").textContent=stage;
   document.getElementById("goalVal").textContent=isBossStage()?"BOSS":Math.min(stageDestroyed,stageGoal)+"/"+stageGoal;
+  document.getElementById("stageBox").classList.toggle("boss",isBossStage());
+  if(!isBossStage())document.getElementById("stageFill").style.width=Math.min(100,stageDestroyed/stageGoal*100)+"%";
   document.getElementById("bestVal").textContent=best.toLocaleString();
   var lv=document.getElementById("livesVal");lv.innerHTML="";
   for(var i=0;i<lives;i++){var s=document.createElement("i");s.className="ic life-ic";s.style.backgroundImage="url(\""+ICON.life+"\")";lv.appendChild(s);}
@@ -748,7 +732,7 @@ function showBanner(num,sub,toneCls){
 /* ============ GAME FLOW ============ */
 function resetGame(){
   score=0;lives=3;stage=1;
-  player={x:W/2,y:H-100,vx:0,vy:0,alive:true,invulnUntil:performance.now()+INVULN_MS,
+  player={x:W/2,y:dashTop()-60,vx:0,vy:0,alive:true,invulnUntil:performance.now()+INVULN_MS,
     shield:0,rapid:0,spread:0,speed:0,fireCd:0};
   ammo=AMMO_START;quizAnswers=[];particles=[];powerups=[];shake=0;gameTime=0;
   hitStop=0;dmgFlash=0;warpT=1;
@@ -827,7 +811,7 @@ function killPlayer(){
   player.rapid=0;player.spread=0;player.speed=0;player.shield=0;
   updatePwrBar();
   if(lives<=0){endGame(false);return;}
-  player.x=W/2;player.y=H-100;player.vx=0;player.vy=0;
+  player.x=W/2;player.y=dashTop()-60;player.vx=0;player.vy=0;
   player.invulnUntil=performance.now()+INVULN_MS;
 }
 
@@ -849,33 +833,20 @@ function fireBullet(){
   player.fireCd=(rapid?FIRE_CD_RAPID:FIRE_CD_NORMAL)*Math.pow(0.85,upg.rate);
 }
 
-/* ============ JOYSTICK ============ */
-var joyActive=false,joyDX=0,joyDY=0;
-var joyEl=document.getElementById("joystick"),joyKnob=document.getElementById("joyKnob");
-var joyCenter={x:0,y:0};
-function joyStart(e){
-  e.preventDefault();initAudio();resumeAudio();
-  var rect=joyEl.getBoundingClientRect();
-  joyCenter.x=rect.left+rect.width/2;joyCenter.y=rect.top+rect.height/2;
-  joyActive=true;joyMove(e);
-}
-function joyMove(e){
-  if(!joyActive)return;e.preventDefault();
-  var t=e.touches?e.targetTouches[0]:e;   /* targetTouches: not the finger holding FIRE */
-  var dx=t.clientX-joyCenter.x,dy=t.clientY-joyCenter.y;
-  var d=Math.sqrt(dx*dx+dy*dy),max=50;
-  if(d>max){dx=(dx/d)*max;dy=(dy/d)*max;}
-  joyDX=dx;joyDY=dy;
-  joyKnob.style.transform="translate("+dx+"px,"+dy+"px)";
-}
-function joyEnd(e){if(e)e.preventDefault();joyActive=false;joyDX=0;joyDY=0;joyKnob.style.transform="translate(0,0)";}
-joyEl.addEventListener("touchstart",joyStart,{passive:false});
-joyEl.addEventListener("touchmove",joyMove,{passive:false});
-joyEl.addEventListener("touchend",joyEnd,{passive:false});
-joyEl.addEventListener("touchcancel",joyEnd,{passive:false});
-joyEl.addEventListener("mousedown",joyStart);
-window.addEventListener("mousemove",joyMove);
-window.addEventListener("mouseup",joyEnd);
+/* ============ TOUCH: drag anywhere to fly ============ */
+/* the ship follows the finger's movement from where the drag started (it doesn't jump under the finger) */
+var dragId=null,dragFX=0,dragFY=0,dragSX=0,dragSY=0,touchSteer=false;
+canvas.addEventListener("touchstart",function(e){
+  if(dragId!==null)return;e.preventDefault();initAudio();resumeAudio();
+  var t=e.changedTouches[0];dragId=t.identifier;dragFX=t.clientX;dragFY=t.clientY;dragSX=player.x;dragSY=player.y;
+  mouseX=player.x;mouseY=player.y;touchSteer=true;
+},{passive:false});
+canvas.addEventListener("touchmove",function(e){
+  for(var i=0;i<e.changedTouches.length;i++){var t=e.changedTouches[i];if(t.identifier!==dragId)continue;
+    e.preventDefault();mouseX=dragSX+(t.clientX-dragFX)*1.3;mouseY=dragSY+(t.clientY-dragFY)*1.3;}
+},{passive:false});
+function dragEnd(e){for(var i=0;i<e.changedTouches.length;i++)if(e.changedTouches[i].identifier===dragId){dragId=null;touchSteer=false;}}
+canvas.addEventListener("touchend",dragEnd);canvas.addEventListener("touchcancel",dragEnd);
 
 /* ============ FIRE BUTTON ============ */
 var fireBtn=document.getElementById("fireBtn");
@@ -918,7 +889,7 @@ try{setPCMode(!(window.matchMedia&&window.matchMedia("(pointer: coarse)").matche
 window.addEventListener("touchstart",function(){lastTouchT=performance.now();setPCMode(false);},{passive:true});
 window.addEventListener("touchend",function(){lastTouchT=performance.now();},{passive:true});
 /* phones also fire fake mouse events after a tap (e.g. a long press on a quiz answer) —
-   only a real mouse (pointerType "mouse") may switch to PC mode and hide the joystick */
+   only a real mouse (pointerType "mouse") may switch to PC mode and hide the FIRE button */
 function realMouse(e){return e.pointerType==="mouse"&&performance.now()-lastTouchT>900;}
 
 window.addEventListener("keydown",function(e){
@@ -979,15 +950,12 @@ function update(dt){
   /* player movement */
   if(player.alive){
     var spd=SHIP_SPEED*(player.speed>0?1.5:1)*(1+0.12*upg.move);
-    var jx=joyDX/50,jy=joyDY/50;
-    var jmag=Math.sqrt(jx*jx+jy*jy);
     var mx=0,my=0;
-    if(jmag>0.1){mx=jx;my=jy;}
     if(keys.left)mx-=1;if(keys.right)mx+=1;
     if(keys.up)my-=1;if(keys.down)my+=1;
-    /* PC mouse steering: glide toward cursor when no key/stick input */
+    /* mouse steering, or a touch drag: glide toward the target when no key is held */
     var keyActive=keys.left||keys.right||keys.up||keys.down;
-    if(!keyActive&&jmag<=0.1&&pcMode&&mouseSeen){
+    if(!keyActive&&(touchSteer||(pcMode&&mouseSeen))){
       var dxm=mouseX-player.x,dym=mouseY-player.y;
       var dm=Math.sqrt(dxm*dxm+dym*dym);
       if(dm>6){
@@ -999,7 +967,7 @@ function update(dt){
     if(mag>1){mx/=mag;my/=mag;}
     player.vx=mx*spd;player.vy=my*spd;
     player.x=clamp(player.x+player.vx*dt,SHIP_W/2,W-SHIP_W/2);
-    player.y=clamp(player.y+player.vy*dt,H*0.35,H-28);
+    player.y=clamp(player.y+player.vy*dt,H*0.35,dashTop()-28);
 
     /* engine exhaust trail */
     if(Math.random()<0.9){
@@ -1405,14 +1373,10 @@ function drawBoss(){
   var glow=Math.floor(gameTime*6)%2?FIRE.o:COL.r;                     /* three engine ports underneath */
   sq(x+15,y+21,2,2,glow);sq(x+23,y+22,3,1,glow);sq(x+32,y+21,2,2,glow);
 }
-function drawBossBar(){                    /* boss health bar under the top HUD */
+function drawBossBar(){                    /* the top-left stage bar shows the Mothership's health on boss stages */
   var bo=state.boss;if(!bo)return;
-  var w=Math.round(A(W)*(W<700?0.42:0.5)),x=Math.round((A(W)-w)/2),y=A(Math.max(84,hudBottom()+33));
-  text8("MOTHERSHIP",A(W)/2,y-8,COL.W);
-  sq(x-2,y-1,w+4,6,OUT);sq(x-1,y-2,w+2,8,OUT);sq(x-1,y-1,w+2,6,COL.M);sq(x,y,w,4,COL.Q);
-  var fw=Math.max(0,Math.round(w*bo.hp/bo.maxHp));
-  sq(x,y,fw,4,COL.r);sq(x,y,fw,1,COL.R);sq(x,y+3,fw,1,COL.q);
-  for(var t=x+8;t<x+w;t+=8)sq(t,y,1,4,COL.Q);                        /* segments */
+  var w=Math.max(0,bo.hp/bo.maxHp*100).toFixed(1)+"%",f=document.getElementById("stageFill");
+  if(f.style.width!==w)f.style.width=w;
 }
 function drawEBullet(e){                    /* a hot pink plasma orb that pulses */
   var x=A(e.x),y=A(e.y),p=Math.floor((gameTime+e.life)*10)%2;
@@ -2078,50 +2042,10 @@ function shipyard(w,h,u,cx,cy){
 /* sky: 5 bands top to bottom. clouds: ramps (shade, body, lit) back to front.
    at: centre of the sight, in screen fractions. art(X,Y,x,y): X,Y from that centre in units of the short screen side.
    live(w,h,u,cx,cy): a scene that turns; returns paint(pixels, seconds). drop: moves its centre below the screen */
-var SCENES=[
-  {name:"cloud river",sky:["#2b2540","#2f2846","#332b4c","#372e52","#3a3157"],
-    clouds:[["#312a4e","#372f59","#403668"],["#3b325e","#45396b","#56467c"],["#4d3c69","#5f4875","#805f86"]]},
+var SCENES=[   /* the owner picked these five; they repeat every 5 stages, so the graveyard planet blows up on each Mothership stage */
   {name:"spiral galaxy",sky:["#17162e","#1b1935","#1f1c3b","#242041","#292447"],at:[0.52,0.45],live:galaxy},
   {name:"black hole",sky:["#15111d","#181320","#1b1624","#1f1928","#231c2d"],at:[0.73,0.45],live:blackHole},
-  {name:"open sky",sky:["#1c2540","#202a46","#25304d","#2a3553","#303a59"]},
-  {name:"supernova remnant",sky:["#2a1a34","#2f1e3a","#342240","#392646","#3e2a4c"],at:[0.5,0.45],
-    art:function(X,Y,x,y){
-      var r=Math.sqrt(X*X*0.8+Y*Y*1.15),n=cloudy(X*5+30,Y*5+30),R=0.43+(n-0.5)*0.3;
-      var strands=Math.pow(1-Math.abs(cloudy(X*9+11,Y*9+50)-0.5)*2,3);
-      var p=Math.min(Math.abs(X*0.8+Y*0.6),0.02),along=Math.abs(-X*0.6+Y*0.8);
-      if(r<0.022)return r<0.012?"#e8dcc8":"#8f9cb0";                    /* the pulsar left behind, and its two beams */
-      if(p<0.004+along*0.03&&along<0.24)return shadeOf(["#3c3a5c","#566a88","#86a8b0"],1-along/0.24,x,y);
-      var shell=bell(r-R,0.085)*(0.35+strands*0.95),inner=r<R?0.42*strands*(r/R):0;
-      return shell>inner?shadeOf(["#43274a","#5a3052","#743f58","#8e5560"],shell-0.12,x,y):shadeOf(["#38305a","#3a4a70","#4a6e84"],inner-0.1,x,y);
-    }},
-  {name:"double star",sky:["#262340","#2a2745","#2f2b4b","#343050","#393456"],at:[0.55,0.4],
-    art:function(X,Y,x,y){
-      var ax=X+0.2,ay=Y-0.07,bx=X-0.23,by=Y+0.1,da=Math.sqrt(ax*ax+ay*ay),db=Math.sqrt(bx*bx+by*by);
-      function spike(u,v,l){return (Math.abs(u)<0.006&&Math.abs(v)<l)||(Math.abs(v)<0.006&&Math.abs(u)<l);}
-      if(da<0.05||spike(ax,ay,0.13))return da<0.036?"#ffe6b0":"#dc9c70";
-      if(db<0.028||spike(bx,by,0.09))return db<0.018?"#e8fff6":"#86b8c4";
-      var pull=0.05/da+0.03/db;                                        /* the shared glow pinches into a figure of eight */
-      var s=(X+0.2)/0.43,mid=0.07-0.17*s+Math.sin(s*3.14)*0.09,gas=s>0&&s<1?bell(Y-mid,0.018+0.03*(1-s))*0.75:0;   /* gas pulled across */
-      var warm=0.05/da-0.03/db>(bay(x,y)-0.5)*0.12,t=Math.max((pull-0.17)*1.25,gas);
-      return shadeOf(warm?["#3f3152","#583c5a","#7a4e5e","#a26a62","#c8906c"]:["#343456","#3a4a6c","#4a6a88","#6a94a4"],Math.min(t,0.99),x,y);
-    }},
   {name:"ice rings",sky:["#1d2742","#212c48","#26314e","#2b3654","#303b5a"],at:[1.05,1.15],live:iceRings},
-  {name:"star nursery",sky:["#2b2342","#31284a","#382d50","#3f3256","#46375c"],at:[0.5,0.5],
-    art:function(X,Y,x,y){
-      function pillar(X,Y){                                            /* dark towers of dust */
-        var n=(cloudy(X*7+60,Y*7+60)-0.5)*0.17;
-        return [[-0.36,-0.1,0.1],[0.02,0.14,0.07],[0.36,-0.24,0.12]].some(function(p){
-          var up=Y-p[1]-n;return up>0&&Math.abs(X-p[0]-Y*0.12+n)<(p[2]*1.3+n*0.6)*Math.min(1,Math.sqrt(up*3.5));});
-      }
-      if(pillar(X,Y)){
-        var px=2/Math.min(canvas.width,canvas.height);
-        if(!pillar(X-px,Y-px))return "#8e6674";
-        if(!pillar(X-px*3,Y-px*3))return "#5a4062";
-        return cloudy(X*8,Y*8)>0.56?"#33284a":"#2a2140";
-      }
-      var n=cloudy(X*3.2+15,Y*3.2+15),t=bell(Y+0.12+(n-0.5)*0.3,0.42)*(0.3+n*0.9)-0.22;
-      return shadeOf(n>0.52?["#45385e","#594264","#6e4e68","#84606c"]:["#3c3e66","#425074","#4c6680"],t,x,y);
-    }},
   {name:"earth",sky:["#1a1d38","#1d213e","#212544","#25294a","#292d50"],at:[0.2,1],drop:0.95,live:earth},
   {name:"ship graveyard",sky:["#15141f","#181723","#1c1a27","#201d2b","#252130"],at:[0.5,0.5],live:shipyard}
 ];
@@ -2348,10 +2272,12 @@ function loop(ts){
 }
 
 /* ============ BUTTONS ============ */
-document.getElementById("newGameBtn").addEventListener("click",function(){initAudio();resumeAudio();sfx.ui();resetGame();});
+document.getElementById("newGameBtn").addEventListener("click",function(){initAudio();resumeAudio();sfx.ui();setPaused(false);resetGame();});
+document.getElementById("pauseBtn").addEventListener("click",function(){initAudio();resumeAudio();sfx.ui();setPaused(true);});
+document.getElementById("resumeBtn").addEventListener("click",function(){setPaused(false);});
 document.getElementById("playAgainBtn").addEventListener("click",function(){initAudio();resumeAudio();sfx.ui();resetGame();});
 document.getElementById("muteBtn").addEventListener("click",toggleMute);
-document.getElementById("pauseOverlay").addEventListener("click",function(){setPaused(false);});
+document.getElementById("pauseOverlay").addEventListener("click",function(e){if(e.target===this)setPaused(false);});
 document.addEventListener("pointerdown",function(){initAudio();resumeAudio();},{once:true});
 updateMuteIcon();
 

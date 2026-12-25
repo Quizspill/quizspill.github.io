@@ -1889,10 +1889,10 @@ function closeQuestionEditor(force) {      // force = saved, so nothing to lose
 /* ===================== Game launcher ===================== */
 /* ---- THE GAMES LIST: to add a game, copy games/_template.html and add ONE line here ---- */
 // bump GAMES_V after changing anything in games/, so phones load the new game instead of an old saved copy
-const GAMES_V = 29;
+const GAMES_V = 30;
 const GAMES = [
   { id: 'battleship', name: 'Battleship',     icon: 'bxs-ship',   color: '#2F65C8', file: 'games/battleship.html' },
-  { id: 'asteroids',  name: 'Asteroids',      icon: 'bxs-planet', color: '#0d9488', file: 'games/asteroids.html' },
+  { id: 'asteroids',  name: 'Asteroids',      icon: 'bxs-planet', color: '#0d9488', file: 'games/asteroids.html', bigScreen: true },   // computer or iPad only
   { id: 'platformer', name: 'Platformer',     icon: 'bx-run',     color: '#e11d48', file: 'games/platformer.html' },
   { id: 'match3',     name: 'Match 3',        icon: 'bxs-diamond', color: '#db2777', file: 'games/match3.html' },
   { id: 'checkers',   name: 'Checkers',       icon: 'bxs-crown',  color: '#b45309', file: 'games/checkers.html' },
@@ -1900,9 +1900,12 @@ const GAMES = [
 ];
 const GAME_DESC = { battleship: 'Sink the enemy fleet', asteroids: 'Blast the space rocks', platformer: 'Run, jump, reach the trophy', match3: 'Swap tiles to match 3', checkers: 'Jump and capture the robot', towerdefense: 'Stop the UFOs' };
 const gameBtns = (attr, id) => `<button class="playbtn browse" data-browse="${id}"><i class='bx bxs-joystick'></i> Play</button>`;
+// Students on a phone don't get games marked bigScreen (they need a computer or iPad). Teachers still see and assign every game.
+const onPhone = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+const pickable = () => uiMode === 'student' && onPhone() ? GAMES.filter(g => !g.bigScreen) : GAMES;
 function openGamePicker(quizId, set) {
   openModal(`<h3>Pick a game</h3><p class="sub">Every game uses the same questions.</p>
-    <div class="gpick">${GAMES.map(g => `<button class="gcard" data-g="${g.id}"><span class="gic" style="background:${g.color}"><i class='bx ${g.icon}'></i></span><b>${g.name}</b><small>${GAME_DESC[g.id] || ''}</small></button>`).join('')}</div>
+    <div class="gpick">${pickable().map(g => `<button class="gcard" data-g="${g.id}"><span class="gic" style="background:${g.color}"><i class='bx ${g.icon}'></i></span><b>${g.name}</b><small>${GAME_DESC[g.id] || ''}</small></button>`).join('')}</div>
     <div class="foot"><button class="btn ghost" data-x>Cancel</button></div>`);
   $('#modal [data-x]').onclick = closeModal;
   $('#modal').querySelectorAll('[data-g]').forEach(b => b.onclick = () => { closeModal(); openGame(b.dataset.g, set || qsets.find(x => x.id === quizId) || null); });
@@ -1914,7 +1917,12 @@ const assignPlayBtn = a => a.kind === 'quiz' && a.quizId && a.quizId !== 'preset
   : a.game && GAMES.some(g => g.id === a.game)
   ? `<button class="playbtn browse" data-play-game="${a.game}" data-quiz="${esc(a.quizId)}"><i class='bx bxs-joystick'></i> Play ${esc(gameName(a.game))}</button>`
   : gameBtns('', a.quizId);
-document.addEventListener('click', e => { const b = e.target.closest('[data-play-game]'); if (b) openGame(b.dataset.playGame, qsets.find(x => x.id === b.dataset.quiz) || null); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-play-game]'); if (!b) return;
+  const qs = qsets.find(x => x.id === b.dataset.quiz) || null;
+  if (!pickable().some(g => g.id === b.dataset.playGame)) { toast(gameName(b.dataset.playGame) + ' needs a computer or iPad. Pick another game.'); return openGamePicker(b.dataset.quiz, qs); }
+  openGame(b.dataset.playGame, qs);
+});
 
 function openGame(type, qs) {
   if (type === 'connect4') type = 'towerdefense';   // older Connect 4 assignments open its replacement
