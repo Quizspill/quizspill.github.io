@@ -1171,29 +1171,41 @@ function text8(t,x,y,c){
 }
 function healthPip(x,y,w,f){sq(x-1,y-1,w+2,4,OUT);sq(x,y,w,2,COL.Q);sq(x,y,Math.max(1,Math.round(w*f)),2,COL.y);}
 
-/* ---------- the player ship, 17 x 18: red nose and wings, cream hull, round glass cockpit, one big engine ---------- */
-var SHIP_SPR=mapSpr([
-  "........o........",
-  ".......oRo.......",
-  "......oRrqo......",
-  "......oRrqo......",
-  ".....oRrrqqo.....",
-  ".....oWwwvvo.....",
-  "....oWwwwwvVo....",
-  "....oWwkkkvVo....",
-  ".o..oWkCcckVo..o.",
-  "oyo.oWkCcckVo.oYo",
-  "oRo.oWkcckKVo.oqo",
-  "oRroowwkkKvVooqqo",
-  "oRrrowwwwvvVoqqQo",
-  "oRrrrowwwvvoqqqQo",
-  "oRrrqowrrqvoqqQQo",
-  "oRrqoowrrqvooqQQo",
-  "oqqo.ommMMMo.oQQo",
-  "ooo...ooooo...ooo"]);
-/* engine flame, 5 wide under the nozzle, 3 flickering frames */
-var FLAME=[["ywwwy","oywyo",".oyo.","..r.."],["ywwwy","oywyo",".oyo.",".ryr.","..o..","..r.."],["ywwwy","oywyo",".yyo.","..o..","..r.."]];
-var FLAME_HOT={w:COL.W,y:COL.g,o:COL.G,r:COL.H};
+/* ---------- the player ship: the red and cream rocket, 23 wide, drawn as its left half and mirrored with the right
+   side in shadow (light from the top left). It leans when turning and wears one visible part per upgrade:
+   Extra Gun (side cannons, a second pair at level 2), Engines (side pods with their own flames), Armor (glass plates).
+   Hit area unchanged (SHIP_W x SHIP_H). Built once per look and kept. ---------- */
+var RC={o:"#17112b",W:"#fff6d0",w:"#ecd2a8",v:"#b48c96",V:"#74587e",R:"#ff8a6a",r:"#e0503f",q:"#a32e48",Q:"#5e2048",C:"#d4fff0",c:"#5fd0e0",k:"#2f7fa0",K:"#29406e",y:"#ffd04a",Y:"#c7782e",Z:"#8c4a54",m:"#8a84b0",M:"#544c7c",N:"#3b3360"};
+var RDK={W:"w",w:"v",v:"V",R:"r",r:"q",q:"Q",C:"c",c:"k",k:"K",y:"Y",Y:"Z",m:"M",M:"N"};
+var ROCKET=["...........o","..........oR","..........oR",".........oRr",".........oRr","........oRRr","........oRrr",".......oRRrr",".......oyyYY",".......oWWww","......oWWwww","......oWWokk","......oWokCc","......oWokcc","......oWokcc","......oWWokk","....ooWWWwww","...oRoWWwwww","..oRroWWwrrr",".oRrroWWwrrr","oRrrroWWwwww","oRrrqoowwwww","oRrqqo.ommmm","oRqoo..oMmmm","oqo....ooooo","oo.........."];
+var RPART={   /* [x offset of the left copy, y, rows]; the right copy is mirrored and shaded */
+  guns1:[[3,10,[".o.","oyo","omo","omo","omo","omo","omo","omo","oMo","oMo","ooo"]]],
+  guns2:[[0,13,[".o.","oyo","omo","omo","omo","oMo","oMo","ooo"]]],
+  engine:[[1,21,["ooooo","omMMo","omMMo","oyYYo","omMMo","ooooo"]]],
+  armor:[[5,9,["..oo",".oCo","oCco","oCco","oCko","oCko","oCko","oCko","oooo"]],[0,17,["...oo","..oCo",".oCco","oCcko","oCkoo","oCko.","ooo.."]]]
+};
+var rocketCache={};
+function rocketSprite(guns,engine,armor,lean,frame,hot){
+  var key=[guns,engine,armor,lean,frame,hot].join();if(rocketCache[key])return rocketCache[key];
+  var t=document.createElement("canvas");t.width=45;t.height=50;var q=t.getContext("2d"),X=22,Y=6;
+  function put(x,y,rows,dark){for(var j=0;j<rows.length;j++)for(var i=0;i<rows[j].length;i++){var c=rows[j][i];if(c===".")continue;if(dark&&RDK[c])c=RDK[c];q.fillStyle=RC[c];q.fillRect(x+i,y+j,1,1);}}
+  function rev(rows){return rows.map(function(r){return r.split("").reverse().join("");});}
+  function both(n){RPART[n].forEach(function(a){var w=a[2][0].length;put(X-11+a[0],Y+a[1],a[2]);put(X+11-a[0]-w+1,Y+a[1],rev(a[2]),true);});}
+  var cs=hot?["#fff6d0","#b4f08c","#4fb878","#2f7a70"]:["#fff6d0","#ffd04a","#f3a05a","#e0644e"];
+  function flame(cx,y,w,l){l+=[0,1,-1][frame];for(var k=0;k<l;k++){var ww=Math.max(0,Math.round(w*(1-k/l)));q.fillStyle=cs[Math.min(3,Math.floor(k/l*4))];q.fillRect(cx-ww,y+k,ww*2+1,1);}}
+  if(guns>1)both("guns2");
+  if(engine){flame(X-8,Y+27,1,7);flame(X+8,Y+27,1,7);}
+  flame(X,Y+25,engine?3:2,engine?11:8);
+  put(X-11,Y,ROCKET);put(X+1,Y,rev(ROCKET.map(function(r){return r.slice(0,11);})),true);
+  if(engine)both("engine");if(armor)both("armor");if(guns)both("guns1");
+  var out=t;
+  if(lean){                                /* lean: the side it turns toward folds in, the other swings out and up */
+    out=document.createElement("canvas");out.width=45;out.height=50;var g=out.getContext("2d");
+    for(var x=0;x<45;x++){var d=(x-X)*lean,nx=d>0?X+lean*Math.round(d*0.72):x;g.drawImage(t,x,0,1,50,nx,Math.round(d/9),1,50);}
+  }
+  return rocketCache[key]=out;
+}
+
 /* shield bubble: a ring of pixels that slowly turns */
 var SHIELD_PIX=(function(){var a=[];for(var y=-13;y<=13;y++)for(var x=-13;x<=13;x++){var d=Math.sqrt(x*x+y*y);if(d>11.9&&d<=12.9)a.push([x,y,Math.atan2(y,x)]);}return a;})();
 
@@ -2202,11 +2214,8 @@ function drawShip(){
   if(!player.alive)return;
   var now=performance.now();
   if(now<player.invulnUntil&&Math.floor(now/110)%2===0)return;
-  var x=A(player.x)-8,y=A(player.y)-9,hot=player.speed>0;
-  var fl=FLAME[(Math.floor(now/70)+(Math.abs(player.vy)>1||Math.abs(player.vx)>1?1:0))%3];
-  var fc=hot?FLAME_HOT:FIRE;
-  PX.map(ctx,fl,fc,x+6,y+17);
-  ctx.drawImage(SHIP_SPR,x,y);
+  var lean=player.vx<-60?-1:player.vx>60?1:0,frame=Math.floor(now/70)%3;
+  ctx.drawImage(rocketSprite(upg.guns||0,upg.move?1:0,upg.armor?1:0,lean,frame,player.speed>0?1:0),A(player.x)-22,A(player.y)-19);
   if(player.shield>0||player.armor){
     var cx=A(player.x),cy=A(player.y),ph=now/600;
     for(var i=0;i<SHIELD_PIX.length;i++){
