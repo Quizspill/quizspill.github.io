@@ -108,6 +108,16 @@ test('Platformer replaced Tetris in the games list; old Tetris results keep thei
   expect(errors).toEqual([]);
 });
 
+test('Asteroids is hidden from students on a phone (computer or iPad only); teachers still see it', async ({ page, isMobile }) => {
+  const errors = await openApp(page);
+  await page.evaluate(() => openGamePicker('preset'));
+  await expect(page.locator('#modal [data-g="asteroids"]')).toHaveCount(1);   // teacher: every game, on any device
+  await page.evaluate(() => { closeModal(); uiMode = 'student'; openGamePicker('preset'); });
+  await expect(page.locator('#modal [data-g="asteroids"]')).toHaveCount(isMobile ? 0 : 1);
+  await expect(page.locator('#modal [data-g="battleship"]')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
 test('Block Blast, Bubble Shooter, Hangman and Kings and Pigs are gone; old results keep their names', async ({ page }) => {
   const errors = await openApp(page);
   expect(await page.evaluate(() => GAMES.map(g => g.id))).toEqual(['battleship', 'asteroids', 'platformer', 'match3', 'checkers', 'towerdefense']);
