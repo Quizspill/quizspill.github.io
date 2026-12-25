@@ -73,3 +73,54 @@ test('asteroids look: boss, aliens and explosions draw without errors', async ({
   await page.waitForTimeout(600);
   expect(errors).toEqual([]);
 });
+
+test('asteroids look: ten different stage backgrounds, and the hyperspace jump runs between stages', async ({ page }) => {
+  test.setTimeout(60000);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });          // reduced motion swaps the streaks for a plain fade
+  const errors = await open(page);
+  // the five commonest colours on screen, as one string
+  const look = n => page.evaluate(async n => {
+    window.__galaxy.toStage(n);
+    await new Promise(r => setTimeout(r, 1100));                         // let the arriving half of the jump finish
+    const c = document.getElementById('game'), g = c.getContext('2d'), n2 = {};
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    for (let i = 0; i < d.length; i += 4) { const k = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; n2[k] = (n2[k] || 0) + 1; }
+    return Object.keys(n2).sort((a, b) => n2[b] - n2[a]).slice(0, 5).join();
+  }, n);
+  const seen = new Set();
+  for (let n = 1; n <= 10; n++) seen.add(await look(n));
+  expect(seen.size).toBe(10);
+  await page.evaluate(() => window.__galaxy.toStage(5));
+  await expect.poll(() => page.evaluate(() => (window.__galaxy.boss() || {}).arrived), { timeout: 6000 }).toBe(true);   // no harm until it has flown in
+  await page.evaluate(() => window.__galaxy.hitBoss(1000));
+  await page.keyboard.press('1');              // the win levels you up; the game waits for the choice
+  await expect.poll(() => page.evaluate(() => window.__galaxy.stage()), { timeout: 6000 }).toBe(6);
+  await page.waitForTimeout(300);
+  expect(errors).toEqual([]);
+});
+
+test('asteroids look: the black hole, comet, ice rings and Earth move, and hold still with reduced motion', async ({ page }) => {
+  test.setTimeout(60000);
+  const errors = await open(page);
+  // share of the picture that changes in 0.7 s; on the rings, of the ice glints
+  const moved = n => page.evaluate(async n => {
+    window.__galaxy.toStage(n);
+    await new Promise(r => setTimeout(r, 1100));
+    const c = document.getElementById('game'), snap = () => new Uint32Array(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer);
+    // quietest of three looks: on a busy machine the arriving fade can still be running during the first
+    let least = 1;
+    for (let k = 0; k < 3; k++) {
+      const a = snap(); await new Promise(r => setTimeout(r, 700)); const b = snap();
+      const at = [...a.keys()].filter(i => n !== 7 || a[i] === 0xffccd0b4);
+      least = Math.min(least, at.filter(i => a[i] !== b[i]).length / at.length);
+    }
+    return least;
+  }, n);
+  for (const n of [3, 4, 7, 9]) {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const calm = await moved(n);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    expect(await moved(n), 'stage ' + n).toBeGreaterThan(calm + 0.02);
+  }
+  expect(errors).toEqual([]);
+});

@@ -251,7 +251,7 @@ var W=0,H=0,dpr=1;
 var score=0,lives=3,stage=1;
 var ammo=AMMO_START,quizIdx=0,quizOpen=false,quizAnswers=[];
 var state,gameTime=0,shake=0;
-var stars=[],planet=null;
+var stars=[];
 var shootingStars=[],shootT=3;
 var particles=[];
 var powerups=[];
@@ -263,7 +263,7 @@ var spawnTimer=0;
 var stageTimer=0;
 var stageGoal=0;
 var stageDestroyed=0;
-var warpT=0;            /* warp speed streak effect on stage start */
+var warpT=0;            /* 1 -> 0 as a stage starts: the arriving half of the hyperspace jump (drawJump) */
 var hitStop=0;          /* slow-mo freeze frames on player death */
 var dmgFlash=0;         /* red damage vignette */
 var best=0;
@@ -572,7 +572,6 @@ function initStars(){
     for(var i=0;i<count;i++)stars.push({x:Math.random()*W,y:Math.random()*H,
       speed:[4,8,12,90][layer]+Math.random()*[2,3,3,50][layer],twinkle:Math.random()*Math.PI*2,layer:layer});
   }
-  planet={x:W*(0.62+Math.random()*0.24),y:H*(0.22+Math.random()*0.2)};
 }
 initStars();
 
@@ -1121,13 +1120,12 @@ function update(dt){
   }
 
   /* stars + warp + shooting stars */
-  var warpBoost=1+warpT*14;
   for(var si=0;si<stars.length;si++){
-    var s=stars[si];s.y+=s.speed*warpBoost*dt;
+    var s=stars[si];s.y+=s.speed*dt;
     if(s.y>H){s.y=0;s.x=Math.random()*W;}
     s.twinkle+=dt*3;
   }
-  if(warpT>0)warpT=Math.max(0,warpT-dt*1.1);
+  if(warpT>0)warpT=Math.max(0,warpT-dt/JUMP_S);
   shootT-=dt;
   if(shootT<=0){
     shootT=4+Math.random()*7;
@@ -1159,7 +1157,7 @@ function update(dt){
 /* House rules, so everything reads as one artist's work:
    - one art pixel = one canvas pixel (see A()): sprites are never scaled, and rocks turn through baked frames
    - every object you can touch has a 1px OUT outline, flat colour clusters and light from the TOP-LEFT
-   - far things (sky, clouds, stars, planets) have no outline, muted colours and checker dither, so they stay behind
+   - far things (sky, clouds, stars, the sights) have no outline, muted colours and checker dither, so they stay behind
    - all colours come from COL and the rock ramps in PALS: lights lean warm, shadows lean violet */
 var OUT="#17112b";
 var COL={o:OUT,
@@ -1175,7 +1173,8 @@ function bay(x,y){return (BAYER[(y&3)*4+(x&3)]+0.5)/16;}
 function hash(x,y){var h=Math.sin(x*127.1+y*311.7)*43758.5453;return h-Math.floor(h);}
 function sq(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h);}
 function sprite(w,h,draw){var cv=document.createElement("canvas");cv.width=w;cv.height=h;draw(cv.getContext("2d"));return cv;}
-function hexRGB(c){return [parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)];}
+var RGB={};
+function hexRGB(c){return RGB[c]||(RGB[c]=[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)]);}
 /* paint a sprite pixel by pixel: f(x,y) returns a "#rrggbb" colour or null */
 function bake(w,h,f){
   return sprite(w,h,function(g){
@@ -1370,46 +1369,41 @@ function drawAlien(a){
   if(a.hp<a.maxHp)healthPip(x+1,y-5,15,a.hp/a.maxHp);
 }
 
-/* ---------- boss: the Mothership, 49 x 25. The same saucer grown up: same violet hull, glass, gold lights and green crew ---------- */
+/* ---------- boss: the Mothership, 49 x 25: a steel saucer, glass dome with a small green pilot, rim lights, three engine ports ---------- */
 var BOSS_W=49,BOSS_H=25;
-function domeAt(x,y){var ex=(x-24)/11.5,ey=(y-11)/10.8;return y<=11&&ex*ex+ey*ey<=1;}
+var STEEL=["#2f2c56","#4c4c7c","#7880a8","#acb4cc","#fff6d0"];
 function bossIn(x,y){
   if(x<0||y<0||x>=BOSS_W||y>=BOSS_H)return false;
-  var dx=x-24,hx=dx/24.6,hy=(y-15)/5.6;
-  if(domeAt(x,y)||hx*hx+hy*hy<=1)return true;                       /* dome, hull */
-  if(y>=17&&y<=22&&Math.abs(Math.abs(dx)-15)<=2)return true;         /* two gun pods */
-  return y>=19&&Math.abs(dx)<=11-(y-19)*1.4;                         /* belly */
+  var dx=x-24,hx=dx/24.5,hy=(y-15.5)/6.2,ex=dx/10.5,ey=(y-10.5)/9;
+  if(hx*hx+hy*hy<=1||(y<=12&&ex*ex+ey*ey<=1))return true;            /* saucer hull, dome */
+  return y>=20&&y<=23&&Math.abs(dx)<=14-(y-20)*2;                    /* underside */
 }
-var BOSS_CREW=["..ggggggG..",".gggggggGG.",".ggooggooG.",".gWooggWoG.",".gggggggGG.","..ggooGGH..","...gggGH..."];
-var BOSS_SPR=(function(){
-  var hull=outlined(BOSS_W,BOSS_H,bossIn,function(x,y){
-    var dx=x-24,hx=dx/24.6,hy=(y-15)/5.6;
-    if(domeAt(x,y)&&!(y>=10&&Math.abs(dx)>=9)&&y<11){
-      var ex=dx/11.5,ey=(y-11)/11,l=-ex*0.75-ey*0.55;
-      if(ex*ex+ey*ey>0.55&&ex*ex+ey*ey<0.78&&l>0.72)return COL.C;    /* glass shine */
-      return l>0.1?COL.c:l>-0.35?COL.k:COL.K;
-    }
-    if(y===11&&Math.abs(dx)<=11)return dx<-3?COL.W:dx<5?COL.w:COL.v;  /* cream collar under the dome */
-    if(hx*hx+hy*hy<=1){
-      if(y>=15&&y<=17)return y===15?COL.D:COL.M;                     /* light strip */
-      if(y<15){var u=-hx*0.8-hy*0.7;return u>0.85?COL.L:u>0.05?COL.p:COL.P;}
-      return dx<2?COL.P:COL.D;
-    }
-    if(Math.abs(dx)>=13)return y>=21?COL.Q:(dx+30)%30===13?COL.R:Math.abs(dx+0.5)%15<1?COL.r:COL.q;   /* pods */
-    return dx<-3?COL.m:COL.M;
-  });
-  return sprite(BOSS_W,BOSS_H,function(g){g.drawImage(hull,0,0);PX.map(g,BOSS_CREW,COL,19,4);});
-})();
+var BOSS_SPR=outlined(BOSS_W,BOSS_H,bossIn,function(x,y){
+  var dx=x-24,ex=dx/10.5,ey=(y-10.5)/9;
+  if(y<=11&&ex*ex+ey*ey<=1){                                          /* dome glass */
+    if((dx===-1||dx===1)&&y===8)return OUT;                            /* the pilot, lit like the scouts' pilots */
+    if(Math.abs(dx)<=(y===5?1:2)&&y>=5&&y<=10)return y>=9||dx===2?COL.G:COL.g;
+    if((dx===-5&&y>=4&&y<=6)||(dx===-6&&y===6)||(dx===-4&&y===3))return COL.C;
+    var l=-ex*0.7-ey*0.6;return l>0.35?COL.c:l>-0.3?COL.k:COL.K;
+  }
+  if(y>=20)return y===20?STEEL[1]:STEEL[0];                           /* dark underside */
+  var l2=-(y-15.5)/6.2*0.9-dx/24.5*0.35;
+  if(y===15)return STEEL[0];                                          /* panel seam */
+  if(y===12&&Math.abs(dx)<12)return dx<5?STEEL[4]:STEEL[3];
+  if(y>15&&x%6===3)return STEEL[1];                                   /* panels below the seam */
+  return l2>0.55?STEEL[3]:l2>-0.05?STEEL[2]:l2>-0.6?STEEL[1]:STEEL[0];
+});
 var BOSS_HIT=whiteOf(BOSS_SPR);
-var BOSS_LIGHTS=[-21,-15,-9,-3,3,9,15,20];          /* rim lights in the strip */
+var BOSS_LIGHTS=[-20,-14,-8,-2,4,10,16];          /* blinking rim lights along the seam */
 function drawBoss(){
   var bo=state.boss;if(!bo)return;
   var x=A(bo.x)-24,y=A(bo.y)-12;
   ctx.drawImage(bo.flashing>0?BOSS_HIT:BOSS_SPR,x,y);
   if(bo.flashing>0)return;
-  var step=Math.floor(gameTime*6);
-  for(var i=0;i<BOSS_LIGHTS.length;i++)sq(x+24+BOSS_LIGHTS[i],y+16,2,1,(i+step)%3===0?COL.W:(i+step)%3===1?COL.y:COL.Y);
-  sq(x+22,y+22,5,1,Math.floor(gameTime*6)%2?COL.y:COL.r);            /* the main gun glows */
+  var step=Math.floor(gameTime*8);
+  for(var i=0;i<BOSS_LIGHTS.length;i++)sq(x+25+BOSS_LIGHTS[i],y+14,2,1,(i+step)%3===0?COL.W:(i+step)%3===1?COL.y:COL.Y);
+  var glow=Math.floor(gameTime*6)%2?FIRE.o:COL.r;                     /* three engine ports underneath */
+  sq(x+15,y+21,2,2,glow);sq(x+23,y+22,3,1,glow);sq(x+32,y+21,2,2,glow);
 }
 function drawBossBar(){                    /* boss health bar under the top HUD */
   var bo=state.boss;if(!bo)return;
@@ -1426,25 +1420,307 @@ function drawEBullet(e){                    /* a hot pink plasma orb that pulses
   sq(x-1,y-1,3,3,p?"#ff6fa8":"#d83a7c");sq(x-1,y-1,1,1,COL.W);sq(x,y-1,1,1,"#ffb4d0");sq(x-1,y,1,1,"#ffb4d0");
 }
 
-/* ---------- background: flat night sky, a winding river of cloud, one far planet, stars at four depths ---------- */
-var SKY=["#2b2540","#2f2846","#332b4c","#372e52","#3a3157"];        /* deep soft-plum night, top to bottom */
-/* cloud ramps: shade, body, lit side. Three depths, back to front */
-var CLOUDS=[["#312a4e","#372f59","#403668"],["#3b325e","#45396b","#56467c"],["#4d3c69","#5f4875","#805f86"]];
-var nebCv=null,skyCv=null,nebY=0,planetSpr=null,planetY=0,planetKind=Math.floor(Math.random()*3);
-/* far planets, muted so they sit behind the rocks. s: night side -> day side, air: the thin lit atmosphere */
-var PLANETS=[
-  {s:["#45305c","#5a3a66","#754b70","#946278","#b07e80"],air:"#cfa08e",bands:1,ring:1},   /* ringed gas giant */
-  {s:["#343864","#3b4a76","#456688","#5b8a9c","#83aeac"],air:"#a8d0c4",land:1},           /* ocean world with cloud swirls */
-  {s:["#41346a","#50407a","#644f8a","#80689e","#a48cb0"],air:"#c8b0cc",bands:1}           /* violet gas giant */
+/* ---------- backgrounds: ten far-off places, one per stage, then they repeat. Each is painted once per stage in two
+   layers: the sky (bands, clouds, faint stars) and the sight itself. Drifting stars pass between the two.
+   Muted, no outlines, and no round bodies near rock size, so nothing back here can be mistaken for a rock ---------- */
+var STAR=["#6d6596","#a9a2cc","#fff6d0"];
+var CELLS=(function(){var a=new Float32Array(4096);for(var i=0;i<4096;i++)a[i]=hash(i&63,i>>6);return a;})();   /* a table, so painting a scene stays quick on school laptops */
+function cell(x,y){return CELLS[(y&63)*64+(x&63)];}
+function mixCells(x,y){                      /* smooth value noise, 0..1 */
+  var xi=Math.floor(x),yi=Math.floor(y),u=x-xi,v=y-yi;u=u*u*(3-2*u);v=v*v*(3-2*v);
+  var a=cell(xi,yi),b=cell(xi+1,yi),c=cell(xi,yi+1),d=cell(xi+1,yi+1);
+  return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;
+}
+function cloudy(x,y){return mixCells(x,y)*0.55+mixCells(x*2+7,y*2+3)*0.3+mixCells(x*4+1,y*4+9)*0.15;}
+/* brightness 0..1 -> a colour of the ramp, stepping through a light dither; below 0 = see-through */
+function shadeOf(ramp,t,x,y){var i=Math.floor(t*ramp.length+(bay(x,y)-0.5)*0.7);return i<0||t<=0?null:ramp[Math.min(ramp.length-1,i)];}
+function bell(d,w){return Math.exp(-d*d/(w*w));}
+/* ---------- scenes that turn. Every pixel looks up a spot on a wrapped texture once, when the stage starts; turning is then
+   only a sideways shift of that lookup, 12 times a second, so it stays cheap on school laptops ---------- */
+function pack(c){var v=hexRGB(c);return (255<<24|v[2]<<16|v[1]<<8|v[0])>>>0;}
+function packAll(r){return new Uint32Array(r.map(pack));}
+function wrapCells(x,y,p){                   /* cloudy(), but repeating every p cells in x */
+  function one(x,y,p){
+    var xi=Math.floor(x),yi=Math.floor(y),u=x-xi,v=y-yi;u=u*u*(3-2*u);v=v*v*(3-2*v);
+    var l=((xi%p)+p)%p,r=(l+1)%p,a=cell(l,yi),b=cell(r,yi),c=cell(l,yi+1),d=cell(r,yi+1);
+    return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;
+  }
+  return one(x,y,p)*0.55+one(x*2,y*2+3,p*2)*0.3+one(x*4,y*4+9,p*4)*0.15;
+}
+var TAU=6.283185;
+
+/* the black hole: a thick disk of hot gas. Its swirls are real relief, lit from the top-left while they turn */
+function blackHole(w,h,u,cx,cy){
+  var TW=512,TH=128,R0=0.185,R1=0.72,n=w*h,i,r,c;
+  var H=new Float32Array(TW*TH),gr=new Float32Array(TW*TH),ga=new Float32Array(TW*TH);
+  for(r=0;r<TH;r++)for(c=0;c<TW;c++){
+    var rr=R0+(R1-R0)*r/TH,f=c/TW*TAU,l=Math.log(rr);
+    H[r*TW+c]=0.5+0.26*Math.sin(2*f+l*8)+0.14*Math.sin(5*f+l*15)+0.9*(wrapCells(c/TW*16+l*5,r/TH*17,16)-0.5);
+  }
+  for(r=0;r<TH;r++)for(c=0;c<TW;c++){
+    i=r*TW+c;gr[i]=(H[Math.min(TH-1,r+1)*TW+c]-H[Math.max(0,r-1)*TW+c])*2.6;ga[i]=(H[r*TW+((c+3)&(TW-1))]-H[r*TW+((c-3)&(TW-1))])*1.5;
+  }
+  var ramp=packAll(["#2a1d3a","#3a2947","#50324f","#6d4154","#8d5759","#ae7a65","#d2a67c"]);
+  var flat=new Uint32Array(n),at=new Int32Array(n).fill(-1),base=new Float32Array(n),lr=new Float32Array(n),la=new Float32Array(n);
+  for(var y=0;y<h;y++)for(var x=0;x<w;x++){
+    i=y*w+x;
+    var X=(x+0.5-cx)/u,Y=(y+0.5-cy)/u,a=X*0.95+Y*0.3,b=-X*0.3+Y*0.95,d=Math.sqrt(a*a+b*b),e=b*2.7,q=Math.sqrt(a*a+e*e),th=Math.atan2(e,a),dith=(bay(x,y)-0.5)*0.11;
+    if(d<0.122&&(b<0||q<R0)){                                        /* the hole: a ball of nothing, its edge wrapped in bent light, brightest top-left */
+      var lit=(-a*0.66-b*0.75)/d;
+      flat[i]=pack(d<0.096?"#0d0919":d<0.106?"#241634":lit>0.45?"#f0cf9c":lit>-0.35?"#c08a6c":"#7c4a58");continue;
+    }
+    var wall=q>R1&&b>0&&Math.sqrt(a*a+(b-0.034)*(b-0.034)*7.29)<=R1;   /* the near edge has thickness */
+    if(q<R0||(q>R1&&!wall)){
+      var s=null;
+      if(d<0.2&&b<0&&q<R0)s=shadeOf(["#2c1f3e","#4a2f4c","#74465a"],1.25-(d-0.12)/0.05,x,y);   /* glow on the inner wall */
+      if(s)flat[i]=pack(s);
+      continue;
+    }
+    var t=wall?0.985:(q-R0)/(R1-R0);
+    at[i]=Math.min(TH-1,Math.floor(t*TH))*TW+(Math.floor((th/TAU+1)*TW)&(TW-1));
+    if(wall){base[i]=0.02+dith;lr[i]=0;la[i]=0.5;continue;}
+    var ct=Math.cos(th),st=Math.sin(th),bowl=(0.66*ct+0.75*st)*Math.pow(R0/q,1.6);   /* the disk sinks towards the hole like a bowl */
+    lr[i]=0.66*ct+0.75*st;la[i]=-0.66*st+0.75*ct;
+    base[i]=0.86*Math.pow(1-t,0.85)+bowl*0.2+0.05-(b<0?0.3*Math.exp(-(d-0.12)/0.045):0)-(t>0.9?(t-0.9)*1.6:0)+dith;
+  }
+  return function(B,time){
+    var sh=Math.floor(time*TW*0.045);
+    for(var i=0;i<n;i++){
+      var k=at[i];if(k<0){B[i]=flat[i];continue;}
+      k=(k&~(TW-1))|((k-sh)&(TW-1));
+      var v=Math.floor((base[i]+(H[k]-0.5)*0.22+gr[k]*lr[i]*0.34+ga[k]*la[i]*0.34)*7);
+      B[i]=v<0?ramp[0]:ramp[v>6?6:v];
+    }
+  };
+}
+
+/* ice rings so wide that only an arc fits on screen. The bands are even all the way round, so it is soft brighter arcs and glints of ice that
+   show them turning: each circles at its own speed, inner ones faster */
+function iceRings(w,h,u,cx,cy){
+  function band(r){return mixCells(r*14,3)*0.6+mixCells(r*14*2.7,8)*0.4;}
+  function edge(r){return Math.min(1,(r-0.8)*8,(1.95-r)*5);}
+  var TW=1024,ROWS=46,ramp=packAll(["#2b3a5a","#344a6a","#45627e","#5f8292","#83a2a4"]),lit=new Float32Array(w*h).fill(-1),at=new Int32Array(w*h),arcs=new Float32Array(TW*ROWS),turn=new Int32Array(ROWS);
+  function speed(r){return 0.085*Math.pow(1.3/r,1.5);}                /* radians a second */
+  for(var j=0;j<ROWS;j++)for(var c=0;c<TW;c++)arcs[j*TW+c]=(wrapCells(c/TW*40+(j>>1)*7.3,(j>>1)*1.7,40)-0.5)*3.4;
+  var glint=pack("#b4d0cc"),bits=[];
+  for(var y=0;y<h;y++)for(var x=0;x<w;x++){
+    var X=(x+0.5-cx)/u,Y=(y+0.5-cy)/u,a=X*0.94+Y*0.34,b=(-X*0.34+Y*0.94)*1.75,r=Math.sqrt(a*a+b*b);
+    if(r<0.8||r>1.95||band(r)<0.33)continue;
+    lit[y*w+x]=Math.max(0,(band(r)-0.3)*6.75*edge(r)+(bay(x,y)-0.5)*0.7);
+    at[y*w+x]=Math.min(ROWS-1,Math.floor((r-0.8)/1.15*ROWS))*TW+(Math.floor((Math.atan2(b,a)/TAU+1)*TW)&(TW-1));
+  }
+  for(var k=0,n=u*u*0.023;k<n;k++){
+    var q=Math.sqrt(0.64+3.16*hash(k,5));                             /* evenly spread over the area */
+    if(band(q)>=0.33&&edge(q)>0.6)bits.push([q,hash(k,11)*TAU,speed(q)]);
+  }
+  return function(B,time){
+    for(var j=0;j<ROWS;j++)turn[j]=Math.floor(time*speed(0.8+1.15*(((j>>1)*2+1)/ROWS))/TAU*TW);
+    for(var i=0;i<lit.length;i++){
+      if(lit[i]<0){B[i]=0;continue;}
+      var row=at[i]>>10,v=lit[i]+arcs[(row<<10)|((at[i]-turn[row])&(TW-1))]*Math.min(1,lit[i]);
+      B[i]=ramp[v<0?0:v>4?4:v|0];
+    }
+    bits.forEach(function(g){
+      var f=g[1]+time*g[2],a=Math.cos(f)*g[0],b=Math.sin(f)*g[0]/1.75,x=Math.floor(cx+(a*0.94-b*0.34)*u),y=Math.floor(cy+(a*0.34+b*0.94)*u);
+      if(x>=0&&x<w-1&&y>=0&&y<h){B[y*w+x]=glint;B[y*w+x+1]=glint;}
+    });
+  };
+}
+
+/* Earth, seen from close by. Coastlines are rough outlines (longitude, latitude), roughened with noise */
+var LANDS=[
+  [-168,66,-156,71,-130,70,-110,68,-95,72,-82,68,-94,60,-92,57,-82,55,-79,51,-77,60,-70,61,-64,58,-56,52,-65,48,-61,46,-70,43,-74,40,-76,35,-81,31,-80,25,-83,29,-90,30,-97,27,-97,22,-94,18,-90,21,-87,21,-88,16,-83,15,-83,10,-78,9,-80,7,-86,11,-94,16,-105,20,-110,27,-114,31,-110,23,-117,33,-124,40,-124,48,-133,56,-146,61,-158,57,-162,59,-166,62],
+  [-55,82,-30,83,-20,76,-24,70,-40,65,-44,60,-52,66,-58,75,-70,78],[-80,73,-62,67,-66,63,-78,70],
+  [-78,9,-72,12,-62,10,-51,4,-50,0,-35,-6,-39,-14,-41,-22,-48,-27,-54,-34,-58,-38,-65,-42,-68,-50,-67,-55,-74,-52,-73,-40,-71,-30,-70,-18,-76,-14,-81,-5,-80,1],
+  [-6,36,10,37,11,33,20,31,32,31,35,27,39,17,43,11,51,12,47,4,40,-4,40,-15,35,-20,33,-27,27,-34,18,-34,14,-22,12,-14,13,-6,9,1,9,4,4,6,-8,4,-14,9,-17,15,-16,22,-10,30],
+  [-9,37,-9,43,-2,44,-1,47,-5,48,2,51,8,54,9,57,11,54,20,55,24,59,29,60,22,61,25,65,21,65,17,61,16,56,12,56,10,59,5,59,5,62,14,68,25,71,40,67,44,67,60,69,70,73,80,73,104,77,115,73,140,73,160,70,180,69,178,65,163,60,162,56,156,51,156,58,142,59,135,54,141,52,135,43,129,41,129,35,126,35,125,39,118,39,122,37,119,35,122,31,120,26,110,21,106,20,109,12,105,9,100,13,104,2,101,3,98,9,97,16,92,22,87,21,80,15,80,10,77,8,73,17,72,21,67,25,57,26,51,29,48,30,52,24,56,26,59,22,52,16,44,13,39,21,35,28,36,36,27,37,26,40,35,42,41,41,38,45,33,46,28,43,24,40,23,37,19,42,13,45,18,40,16,38,12,42,8,44,3,42,0,39,-2,37],
+  [114,-22,122,-18,130,-12,136,-12,137,-17,141,-17,142,-11,146,-19,153,-26,150,-37,144,-38,138,-34,131,-31,124,-34,115,-34],
+  [-5,50,1,52,-2,58,-6,58,-3,54],[-10,52,-6,52,-6,55,-9,54],[131,33,140,35,142,40,145,44,141,45,139,38],[109,1,117,7,118,1,114,-4],[95,5,106,-6,102,-4],
+  [131,-1,141,-3,150,-10,138,-8],[44,-20,50,-13,47,-25],[-24,65,-14,66,-18,63],[-84,22,-75,20,-78,22],[173,-35,178,-38,167,-46,172,-41],[120,18,122,14,126,7,122,10]];
+function earth(w,h,u,cx,cy){
+  var TW=2048,TH=1024,n=w*h,i,x,y,R=1.3;
+  var g=sprite(TW,TH,function(g){
+    g.fillStyle="#fff";
+    LANDS.forEach(function(p){g.beginPath();for(var i=0;i<p.length;i+=2)g.lineTo((p[i]+180)/360*TW,(90-p[i+1])/180*TH);g.fill();});
+    g.clearRect(227/360*TW,43/180*TH,28,44);                          /* the Caspian Sea */
+  }).getContext("2d").getImageData(0,0,TW,TH).data;
+  function land(x,y){return g[(Math.max(0,Math.min(TH-1,y))*TW+(x&(TW-1)))*4+3]>127;}
+  var tones=[["#141a38","#1b2a54","#254576","#356896","#4c7ea4"],["#161f3e","#20385f","#2c557c","#407a94","#5f98a4"],["#1a2038","#243546","#34514c","#506f54","#768c62"],
+    ["#241f3a","#443a52","#6a5956","#8c7660","#a89470"],["#262a4c","#434f78","#7082a2","#98acba","#b8c8c8"],["#e0a050","#243546","#34514c","#506f54","#768c62"]];
+  var P=new Uint32Array(30);tones.forEach(function(t,k){P.set(packAll(t),k*5);});
+  var flat=new Uint32Array(n),at=new Int32Array(n).fill(-1),lv=new Uint8Array(n),rows=0,top=TH;
+  for(y=0;y<h;y++)for(x=0;x<w;x++){
+    i=y*w+x;
+    var a=(x+0.5-cx)/u/R,b=(y+0.5-cy)/u/R,d=Math.sqrt(a*a+b*b);
+    if(d>1){                                                          /* the thin blue air, and northern lights over the pole */
+      var ang=Math.atan2(a,-b),day=0.75-ang*0.6,air=shadeOf(["#263258","#2f4c7c","#4c7eaa","#86b8cc"],day*(1-(d-1)/0.05),x,y);
+      var fold=Math.sin(ang*11)*0.012+Math.sin(ang*27+1)*0.007,ht=d-1.035-fold,len=0.05+0.12*mixCells(ang*46+20,2);
+      var glow=ht<0||ht>len?null:shadeOf(["#28405a","#2f6068","#45866f"],(1-ht/len)*(0.5+0.5*mixCells(ang*70+20,7))*Math.max(0,1-Math.abs(ang-0.22)*2.4),x,y);
+      if(air||glow)flat[i]=pack(air||glow);
+      continue;
+    }
+    var px=a*0.94+b*0.34,py=a*0.34-b*0.94,pz=Math.sqrt(1-d*d),up=py*0.92-pz*0.39,out=pz*0.92+py*0.39;   /* lean the axis, and tip the pole back so Europe, Asia and Africa fill the part we see */
+    at[i]=Math.min(TH-1,Math.floor((0.5-Math.asin(Math.max(-1,Math.min(1,up)))/Math.PI)*TH))*TW+(Math.floor((Math.atan2(px,out)/TAU+1.5)*TW)&(TW-1));
+    rows=Math.max(rows,Math.floor(at[i]/TW)+1);top=Math.min(top,Math.floor(at[i]/TW));
+    var L=a*LIGHT[0]+b*LIGHT[1]+pz*0.42+(bay(x,y)-0.5)*0.12;
+    lv[i]=L>0.86?4:L>0.58?3:L>0.27?2:L>0.02?1:0;
+    if(d>0.985)flat[i]=pack(lv[i]>1?"#8fc0d2":lv[i]?"#3f6a98":"#22305a");
+  }
+  /* materials: 0 deep sea, 1 shallow sea, 2 green, 3 desert, 4 ice, 5 = green with city lights at night */
+  var M=new Uint8Array(TW*TH),C=new Uint8Array(TW*TH),G=new Uint8Array(TW*TH);
+  /* noise is worked out on a coarse grid (one spot in k) and blended, which is several times quicker; only the rows that show */
+  function grid(k,f){
+    var W=TW/k,F=new Float32Array(W*(TH/k+2));
+    for(var y=Math.floor(top/k);y<=rows/k+1;y++)for(var x=0;x<W;x++)F[y*W+x]=f(x*k/2,y*k/2);
+    return function(x,y){
+      var X=x/k|0,Y=y/k|0,u=x/k-X,v=y/k-Y,X2=(X+1)%W,p=F[Y*W+X],q=F[Y*W+W+X];
+      p+=(F[Y*W+X2]-p)*u;q+=(F[Y*W+W+X2]-q)*u;return p+(q-p)*v;
+    };
+  }
+  var N1=grid(4,function(x,y){return wrapCells(x/8,y/8,128);}),N2=grid(4,function(x,y){return wrapCells(x/8,y/8+31,128);});
+  var Q=grid(2,function(x,y){                                         /* weather: curling streaks, broken up by fine noise */
+    var a=N1(x*2,y*2),b=N2(x*2,y*2);
+    return wrapCells(x/32+Math.sin(y/21)*0.8+a*1.1,y/19.7+b*1.2,32)+(b-0.5)*0.12+Math.cos((90-y/512*180)/57.3*6)*0.05;
+  });
+  for(y=top;y<rows;y++)for(x=0;x<TW;x++){
+    var lon=x/TW*360-180,lat=90-y/TH*180,n1=N1(x,y),n2=N2(x,y),X=Math.round(x+(n1-0.5)*26),Y=Math.round(y+(n2-0.5)*26),m=0;
+    if(land(X,Y)){
+      lon+=(n1-0.5)*18;lat+=(n2-0.5)*16;                              /* ragged desert edges */
+      var dry=(lon>-18&&lon<60&&lat>14&&lat<33)||(lon>55&&lon<108&&lat>36&&lat<47)||(lon>118&&lon<143&&lat<-18&&lat>-32)||(lon>-118&&lon<-102&&lat>25&&lat<40)||(lon>-72&&lon<-66&&lat<-16&&lat>-30);
+      m=lat+(n1-0.5)*22>71||(lon<-18&&lon>-62&&lat>61)?4:dry&&n2>0.3?3:hash(x>>1,y>>1)>0.93&&lat<60&&n1>0.45?5:2;
+    }else if(lat+(n1-0.5)*16>80||lat+(n1-0.5)*10<-68)m=4;
+    else if(land(X-10,Y)||land(X+10,Y)||land(X,Y-10)||land(X,Y+10))m=1;
+    M[y*TW+x]=m;
+    var q=Q(x,y);
+    C[y*TW+x]=q>0.65?2:q>0.585?1:0;
+  }
+  return function(B,time){
+    var sh=Math.floor((time*0.007+0.87)*TW),cs=Math.floor((time*0.0088+0.87)*TW);
+    for(var i=0;i<n;i++){
+      var k=at[i];if(k<0||flat[i]){B[i]=flat[i];continue;}
+      var row=k&~(TW-1),m=M[row|((k-sh)&(TW-1))],l=lv[i],c=C[row|((k-cs)&(TW-1))];
+      if(c===2||(c&&((w&1?i:i+(i/w|0))&1)))B[i]=P[20+l];                       /* cloud; you can see through its edges */
+      else{if(l&&C[Math.max(0,row-TW*4)|((k-cs-4)&(TW-1))])l--;B[i]=P[m*5+l];}   /* clouds drop a shadow, down and right */
+    }
+  };
+}
+
+/* a comet drifting right across the sky: a lit, tumbling lump of ice with its tail streaming back. It starts part way in, leaves, and comes round again */
+function comet(w,h,u,cx,cy){
+  var DX=0.97,DY=0.243,H=u*0.038,L=u*0.95,FW=256,FH=64,F=new Float32Array(FW*FH),x,y;
+  var ramp=packAll(["#2b3358","#374770","#4c688a","#6b8fa2","#98b6b6","#c9d4c6","#eeecd8"]);
+  for(y=0;y<FH;y++)for(x=0;x<FW;x++)F[y*FW+x]=wrapCells(x/16,y/8,16);
+  var from=-H*2,trip=(w-from)/DX+L*1.1;                               /* until the last of the tail is gone */
+  return function(B,time){
+    B.fill(0);
+    var go=((cx-from)/DX+time*u*0.055)%trip,hx=from+go*DX,hy=cy+(hx-cx)*DY/DX,run=Math.floor(time*14),roll=Math.floor(time*5);
+    for(y=Math.max(0,Math.floor(hy-L*0.55));y<Math.min(h,hy+L*0.3);y++)for(x=Math.max(0,Math.floor(hx-L*1.1));x<Math.min(w,hx+H*2);x++){
+      var s=-(x-hx)*DX-(y-hy)*DY,q=(x-hx)*-DY+(y-hy)*DX;
+      if(s>L)continue;
+      var back=Math.max(0,s),wide=s<0?Math.sqrt(Math.max(0,H*H*2-s*s)):H*1.4+s*0.13;
+      q+=(F[((s*0.1)&63)*FW+((Math.floor(s*0.6)-run)&255)]-0.5)*back*0.1;
+      var side=Math.abs(q)/wide;if(side>1)continue;
+      var strand=F[(Math.floor(q/wide*26+40)&63)*FW+((Math.floor(s*0.35)-run)&255)];
+      var m=(1-side*side)*(1-back/L)*(0.4+strand*1.1)*5.6-0.5+(bay(x,y)-0.5)*0.8;
+      if(m>=0)B[y*w+x]=ramp[m>4?4:m|0];
+    }
+    for(y=Math.floor(-H);y<=H;y++)for(x=Math.floor(-H);x<=H;x++){
+      var X=x/H,Y=y/H,d=X*X+Y*Y,px=Math.round(hx)+x,py=Math.round(hy)+y;if(d>0.9||px<0||py<0||px>=w||py>=h)continue;
+      var z=Math.sqrt(1-d),a=F[((y*2+20)&63)*FW+((x*3-roll+256)&255)],b=F[((y*2+23)&63)*FW+((x*3-roll+260)&255)];   /* pits, lit from the top-left */
+      var l=X*LIGHT[0]+Y*LIGHT[1]+z*0.45+(a-b)*1.6+(bay(x+64,y+64)-0.5)*0.12;
+      B[py*w+px]=ramp[l>0.85?6:l>0.55?5:l>0.3?4:l>0.08?3:2];
+    }
+  };
+}
+
+/* sky: 5 bands top to bottom. clouds: ramps (shade, body, lit) back to front.
+   at: centre of the sight, in screen fractions. art(X,Y,x,y): X,Y from that centre in units of the short screen side.
+   live(w,h,u,cx,cy): a scene that turns; returns paint(pixels, seconds). drop: moves its centre below the screen */
+var SCENES=[
+  {name:"cloud river",sky:["#2b2540","#2f2846","#332b4c","#372e52","#3a3157"],
+    clouds:[["#312a4e","#372f59","#403668"],["#3b325e","#45396b","#56467c"],["#4d3c69","#5f4875","#805f86"]]},
+  {name:"spiral galaxy",sky:["#201f3c","#242344","#28284c","#2d2c53","#32305a"],at:[0.6,0.42],
+    art:function(X,Y,x,y){
+      var a=X*0.88-Y*0.48,b=(X*0.48+Y*0.88)*2.1,r=Math.sqrt(a*a+b*b);if(r>0.62)return null;
+      var arm=Math.cos(2*Math.atan2(b,a)-5.2*Math.log(r+0.03)),n=cloudy(a*16+40,b*16+40);
+      var t=(1-r/0.62)*(0.36+0.34*arm+(n-0.5)*0.9)+bell(r,0.1)*0.75;
+      if(arm<-0.35&&r>0.09&&r<0.45)t-=0.08;                          /* dust lanes */
+      return shadeOf(["#343462","#46447c","#605692","#836c9e","#ad8aa2","#d8b8a6"],t-0.04,x,y);
+    }},
+  {name:"black hole",sky:["#1f1830","#241b36","#291f3d","#2f2444","#35294b"],at:[0.57,0.42],live:blackHole},
+  {name:"comet",sky:["#1c2540","#202a46","#25304d","#2a3553","#303a59"],at:[0.4,0.36],live:comet},
+  {name:"supernova remnant",sky:["#2a1a34","#2f1e3a","#342240","#392646","#3e2a4c"],at:[0.5,0.45],
+    art:function(X,Y,x,y){
+      var r=Math.sqrt(X*X*0.8+Y*Y*1.15),n=cloudy(X*5+30,Y*5+30),R=0.43+(n-0.5)*0.3;
+      var strands=Math.pow(1-Math.abs(cloudy(X*9+11,Y*9+50)-0.5)*2,3);
+      var p=Math.min(Math.abs(X*0.8+Y*0.6),0.02),along=Math.abs(-X*0.6+Y*0.8);
+      if(r<0.022)return r<0.012?"#e8dcc8":"#8f9cb0";                    /* the pulsar left behind, and its two beams */
+      if(p<0.004+along*0.03&&along<0.24)return shadeOf(["#3c3a5c","#566a88","#86a8b0"],1-along/0.24,x,y);
+      var shell=bell(r-R,0.085)*(0.35+strands*0.95),inner=r<R?0.42*strands*(r/R):0;
+      return shell>inner?shadeOf(["#43274a","#5a3052","#743f58","#8e5560"],shell-0.12,x,y):shadeOf(["#38305a","#3a4a70","#4a6e84"],inner-0.1,x,y);
+    }},
+  {name:"double star",sky:["#262340","#2a2745","#2f2b4b","#343050","#393456"],at:[0.55,0.4],
+    art:function(X,Y,x,y){
+      var ax=X+0.2,ay=Y-0.07,bx=X-0.23,by=Y+0.1,da=Math.sqrt(ax*ax+ay*ay),db=Math.sqrt(bx*bx+by*by);
+      function spike(u,v,l){return (Math.abs(u)<0.006&&Math.abs(v)<l)||(Math.abs(v)<0.006&&Math.abs(u)<l);}
+      if(da<0.05||spike(ax,ay,0.13))return da<0.036?"#ffe6b0":"#dc9c70";
+      if(db<0.028||spike(bx,by,0.09))return db<0.018?"#e8fff6":"#86b8c4";
+      var pull=0.05/da+0.03/db;                                        /* the shared glow pinches into a figure of eight */
+      var s=(X+0.2)/0.43,mid=0.07-0.17*s+Math.sin(s*3.14)*0.09,gas=s>0&&s<1?bell(Y-mid,0.018+0.03*(1-s))*0.75:0;   /* gas pulled across */
+      var warm=0.05/da-0.03/db>(bay(x,y)-0.5)*0.12,t=Math.max((pull-0.17)*1.25,gas);
+      return shadeOf(warm?["#3f3152","#583c5a","#7a4e5e","#a26a62","#c8906c"]:["#343456","#3a4a6c","#4a6a88","#6a94a4"],Math.min(t,0.99),x,y);
+    }},
+  {name:"ice rings",sky:["#1d2742","#212c48","#26314e","#2b3654","#303b5a"],at:[1.05,1.15],live:iceRings},
+  {name:"star nursery",sky:["#2b2342","#31284a","#382d50","#3f3256","#46375c"],at:[0.5,0.5],
+    art:function(X,Y,x,y){
+      function pillar(X,Y){                                            /* dark towers of dust */
+        var n=(cloudy(X*7+60,Y*7+60)-0.5)*0.17;
+        return [[-0.36,-0.1,0.1],[0.02,0.14,0.07],[0.36,-0.24,0.12]].some(function(p){
+          var up=Y-p[1]-n;return up>0&&Math.abs(X-p[0]-Y*0.12+n)<(p[2]*1.3+n*0.6)*Math.min(1,Math.sqrt(up*3.5));});
+      }
+      if(pillar(X,Y)){
+        var px=2/Math.min(canvas.width,canvas.height);
+        if(!pillar(X-px,Y-px))return "#8e6674";
+        if(!pillar(X-px*3,Y-px*3))return "#5a4062";
+        return cloudy(X*8,Y*8)>0.56?"#33284a":"#2a2140";
+      }
+      var n=cloudy(X*3.2+15,Y*3.2+15),t=bell(Y+0.12+(n-0.5)*0.3,0.42)*(0.3+n*0.9)-0.22;
+      return shadeOf(n>0.52?["#45385e","#594264","#6e4e68","#84606c"]:["#3c3e66","#425074","#4c6680"],t,x,y);
+    }},
+  {name:"earth",sky:["#1a1d38","#1d213e","#212544","#25294a","#292d50"],at:[0.2,1],drop:0.95,live:earth},
+  {name:"lost station",sky:["#2a2038","#30243f","#372946","#3e2d4c","#453252"],clouds:[["#33273f","#3c2e4a","#483655"]],at:[0.55,0.42],
+    art:function(X,Y,x,y){
+      function hull(X,Y){                                              /* a long spine snapped in two; the right half drifts off at an angle */
+        var a,b,right=X>0.09+Y*0.5;
+        if(right){a=(X-0.13)*0.93-(Y-0.05)*0.37;b=(X-0.13)*0.37+(Y-0.05)*0.93;if(a<0.01+Math.abs(Math.sin(b*90))*0.03)return 0;}
+        else{a=X*0.98+Y*0.17;b=-X*0.17+Y*0.98;if(a>0.05-Math.abs(Math.sin(b*110))*0.04||a<-0.52)return 0;}
+        function box(l,r,t,d){return a>l&&a<r&&b>t&&b<d;}
+        if(right){
+          if(box(0,0.3,-0.014,0.014)||box(0.06,0.13,-0.045,0.045)||box(0.26,0.33,-0.03,0.05))return 1;
+          return box(0.17,0.225,-0.2,0.12)&&!(box(0,1,0.02,0.05)&&a<0.2)?2:0;   /* one wing, with a bite out of it */
+        }
+        if(box(-0.5,1,-0.016,0.016)||box(-0.33,-0.2,-0.055,0.05)||box(-0.12,-0.05,-0.04,0.07)||box(-0.52,-0.46,-0.07,0.07))return 1;
+        if(box(-0.17,-0.155,-0.16,0)||box(-0.2,-0.125,-0.175,-0.16))return 1;   /* dish mast */
+        return box(-0.43,-0.37,-0.25,0.25)||box(-0.03,0.01,-0.2,0.13)?2:0;
+      }
+      var px=1/Math.min(canvas.width,canvas.height),k=hull(X,Y);
+      if(k){
+        if(!hull(X-px,Y-px))return "#8a6a80";
+        if(k===2)return x%5===0||y%5===0?"#2c2140":"#47385c";          /* solar panels */
+        return y%4===1&&hash(x>>1,y)>0.93?"#c8925e":hash(x>>2,y>>2)>0.7?"#32264a":"#2a1f3e";   /* a few lights still on */
+      }
+      var d=Math.sqrt((X+0.1)*(X+0.1)*0.55+Y*Y),t=bell(d,0.42)*0.95-0.25+(cloudy(X*5+9,Y*5+9)-0.5)*0.35;
+      return shadeOf(["#4a3650","#5c4256","#72505c","#866060"],t,x,y);   /* the dusty glow it stands out against */
+    }}
 ];
-function cloudBank(g,w,h,ramp,puffs,lit){                            /* puffs melt into ONE bank: a lit top-left rim, body, shaded underside; repeats every h rows */
+function cloudBank(g,w,h,ramp,puffs,lit){                            /* puffs melt into ONE bank: a lit top-left rim, body, shaded underside */
   var m=new Uint8Array(w*h);
   puffs.forEach(function(p){
     for(var y=-p.r;y<=p.r;y++)for(var x=-p.r;x<=p.r;x++){
-      var X=p.x+x;if(X>=0&&X<w&&x*x+y*y<=p.r*p.r)m[((p.y+y)%h+h)%h*w+X]=1;
+      var X=p.x+x,Y=p.y+y;if(X>=0&&X<w&&Y>=0&&Y<h&&x*x+y*y<=p.r*p.r)m[Y*w+X]=1;
     }
   });
-  function at(x,y){return m[((y%h)+h)%h*w+Math.max(0,Math.min(w-1,x))];}
+  function at(x,y){return m[Math.max(0,Math.min(h-1,y))*w+Math.max(0,Math.min(w-1,x))];}
   g.drawImage(bake(w,h,function(x,y){
     if(!at(x,y))return null;
     var c=(x+y)&1;
@@ -1453,83 +1729,82 @@ function cloudBank(g,w,h,ramp,puffs,lit){                            /* puffs me
     return ramp[1];
   }),0,0);
 }
+var skyCv=null,sightCv=null,sceneNow=-1,live=null,liveT=0,liveFrame=-1;
 function bakeBackground(){
-  var w=canvas.width,h=canvas.height,bands=SKY.length,ph=Math.random()*6.28,side=Math.random()<0.5?-1:1,u=Math.sqrt(w*h);
-  skyCv=bake(w,h,function(x,y){                                    /* fixed night sky in flat bands, checker-stepped at each seam */
-    var f=y/h*bands,i=Math.floor(f),r=f-i;
-    if(r>0.93&&i<bands-1&&((x+y)&1))i++;
-    return SKY[i];
+  var w=canvas.width,h=canvas.height,sc=SCENES[sceneNow=(stage-1)%SCENES.length],u=Math.min(w,h);
+  skyCv=bake(w,h,function(x,y){                                      /* flat bands, checker-stepped at each seam */
+    var f=y/h*5,i=Math.floor(f);
+    if(f-i>0.93&&i<4&&((x+y)&1))i++;
+    return hash(x+stage,y+3)>0.9985?STAR[0]:sc.sky[i];
   });
-  nebCv=sprite(w,h,function(g){
-    for(var layer=0;layer<3;layer++){
-      var puffs=[],n=[70,70,64][layer],spread=[0.13,0.085,0.045][layer];
-      for(var i=0;i<n;i++){
-        var y=(i+Math.random()*0.7)/n,mid=0.5+side*0.3*Math.sin(y*6.2832+ph),gap=0.5+0.5*Math.sin(y*12.566+ph*2);   /* the river swells and thins */
-        if(layer&&gap<layer*0.2)continue;
-        puffs.push({x:Math.round(mid*w+(Math.random()-0.5)*2*spread*u),y:Math.round(y*h),r:Math.max(3,Math.round(u*[0.075,0.05,0.03][layer]*(0.35+gap*0.7)*(0.45+Math.random()*0.8)))});
-      }
-      cloudBank(g,w,h,CLOUDS[layer],puffs,layer===2?2:3);
+  var g=skyCv.getContext("2d"),ph=Math.random()*6.28,side=Math.random()<0.5?-1:1,m=Math.sqrt(w*h);
+  (sc.clouds||[]).forEach(function(ramp,layer){                      /* a winding river of cloud that swells and thins */
+    var puffs=[],n=70;
+    for(var i=0;i<n;i++){
+      var y=(i+Math.random()*0.7)/n,mid=0.5+side*0.3*Math.sin(y*6.2832+ph),gap=0.5+0.5*Math.sin(y*12.566+ph*2);
+      if(layer&&gap<layer*0.2)continue;
+      puffs.push({x:Math.round(mid*w+(Math.random()-0.5)*2*[0.13,0.085,0.045][layer]*m),y:Math.round(y*h),
+        r:Math.max(3,Math.round(m*[0.075,0.05,0.03][layer]*(0.35+gap*0.7)*(0.45+Math.random()*0.8)))});
     }
+    cloudBank(g,w,h,ramp,puffs,layer===2?2:3);
   });
-  bakePlanet();planetY=A(planet.y);
+  sightCv=sc.art?bake(w,h,function(x,y){return sc.art((x+0.5-sc.at[0]*w)/u,(y+0.5-sc.at[1]*h)/u,x,y);}):null;
+  live=null;liveT=0;liveFrame=-1;
+  if(sc.live){
+    sightCv=sprite(w,h,function(){});
+    var lg=sightCv.getContext("2d"),im=lg.createImageData(w,h),px=new Uint32Array(im.data.buffer),paint=sc.live(w,h,u,Math.round(sc.at[0]*w),Math.round(sc.at[1]*h+(sc.drop||0)*u));
+    live=function(t){paint(px,t);lg.putImageData(im,0,0);};
+  }
 }
-function bakePlanet(){
-  var p=PLANETS[planetKind++%PLANETS.length],pr=Math.max(15,Math.round(Math.min(canvas.width,canvas.height)*0.125)),seed=Math.random()*9;
-  var pw=Math.round(pr*(p.ring?3.7:2.9)),ph=pr*2+4,cx=pw/2,cy=ph/2,mr=Math.max(4,Math.round(pr*0.18));
-  planetSpr=bake(pw,ph,function(x,y){
-    var dx=x+0.5-cx,dy=y+0.5-cy,d=Math.sqrt(dx*dx+dy*dy),chk=((x+y)&1)?0.05:-0.05;
-    if(p.ring){                                                       /* tilted ring with a gap; the planet hides its far half */
-      var rx=(dx-dy*0.3)/(pr*1.75),ry=(dy+dx*0.3)/(pr*0.42),rd=Math.sqrt(rx*rx+ry*ry);
-      if(rd>0.76&&rd<1&&!(rd>0.86&&rd<0.9)&&(dy+dx*0.3>0||d>pr)){
-        if(d>pr&&dx>0&&dy+dx*0.3<0&&d<pr*1.25)return p.s[0];           /* the planet's shadow on the ring */
-        return p.s[rd>0.9?2:3];
-      }
-    }else{                                                            /* a small smooth moon */
-      var mx=x+0.5-(pw-mr-1),my=y+0.5-(mr+2),md=Math.sqrt(mx*mx+my*my);
-      if(md<=mr)return p.s[-mx*0.7-my*0.7>mr*0.15?3:-mx*0.7-my*0.7>-mr*0.4?2:0];
-    }
-    if(d>pr)return null;
-    var nx=dx/pr,ny=dy/pr,nz=Math.sqrt(Math.max(0,1-nx*nx-ny*ny)),l=nx*LIGHT[0]+ny*LIGHT[1]+nz*LIGHT[2]+chk;
-    if(d>pr-1.3&&l>0.25)return p.air;                                 /* atmosphere on the day side */
-    var t=l>0.78?4:l>0.46?3:l>0.16?2:l>-0.1?1:0;
-    var v=ny+nx*0.3,lat=v*9+Math.sin(nx*4+seed)*0.35;                 /* bands follow the tilt */
-    if(p.bands&&t>0&&Math.sin(lat+seed)>0.35)t--;
-    if(p.land&&t>0){
-      var sw=Math.sin(nx*5+seed+Math.sin(ny*6))+Math.sin(ny*8+nx*3+seed*2);
-      if(sw>1.05)t=Math.min(4,t+1);else if(sw<-0.9)t--;
-    }
-    return p.s[t];
-  });
-}
-var STAR=["#6d6596","#a9a2cc","#fff6d0"];
-function drawBackground(){
-  var cw=canvas.width,ch=canvas.height;
-  if(!nebCv||!skyCv||nebCv.width!==cw||nebCv.height!==ch)bakeBackground();
-  var ny=Math.floor(nebY)%ch;
-  function starLayer(from,to){
-    for(var s=0;s<stars.length;s++){
-      var st=stars[s],x=A(st.x),y=A(st.y),L=st.layer;
-      if(L<from||L>to)continue;
-      if(warpT>0.02){var len=Math.round(warpT*(4+L*5))+1;sq(x,y-len+1,1,len,STAR[Math.min(L,2)]);continue;}
-      if(L===3)sq(x,y,1,2,STAR[1]);                                   /* dust rushing past, nearest */
-      else if(L<2)sq(x,y,1,1,STAR[L]);
-      else{                                                           /* bright stars: a small cross that twinkles */
-        if(Math.sin(st.twinkle)>-0.4){sq(x-1,y,3,1,STAR[1]);sq(x,y-1,1,3,STAR[1]);}
-        if(Math.sin(st.twinkle)>0.8){sq(x-2,y,5,1,STAR[0]);sq(x,y-2,1,5,STAR[0]);sq(x-1,y,3,1,"#ffd7a8");sq(x,y-1,1,3,"#ffd7a8");}
-        sq(x,y,1,1,STAR[2]);
-      }
+function starLayer(from,to){
+  for(var s=0;s<stars.length;s++){
+    var st=stars[s],x=A(st.x),y=A(st.y),L=st.layer;
+    if(L<from||L>to)continue;
+    if(L===3)sq(x,y,1,2,STAR[1]);                                     /* dust rushing past, nearest */
+    else if(L<2)sq(x,y,1,1,STAR[L]);
+    else{                                                             /* bright stars: a small cross that twinkles */
+      if(Math.sin(st.twinkle)>-0.4){sq(x-1,y,3,1,STAR[1]);sq(x,y-1,1,3,STAR[1]);}
+      if(Math.sin(st.twinkle)>0.8){sq(x-2,y,5,1,STAR[0]);sq(x,y-2,1,5,STAR[0]);sq(x-1,y,3,1,"#ffd7a8");sq(x,y-1,1,3,"#ffd7a8");}
+      sq(x,y,1,1,STAR[2]);
     }
   }
+}
+function drawBackground(){
+  var cw=canvas.width,ch=canvas.height;
+  if(!skyCv||sceneNow!==(stage-1)%SCENES.length||skyCv.width!==cw||skyCv.height!==ch)bakeBackground();
   ctx.drawImage(skyCv,0,0);
-  starLayer(0,0);                                                     /* faint stars shine from behind the clouds */
-  ctx.drawImage(nebCv,0,ny);ctx.drawImage(nebCv,0,ny-ch);
-  starLayer(1,2);
-  ctx.drawImage(planetSpr,A(planet.x)-(planetSpr.width>>1),Math.floor(planetY)-(planetSpr.height>>1));
+  starLayer(0,2);
+  var lf=Math.floor(liveT*12);if(live&&lf!==liveFrame){live(lf/12);liveFrame=lf;}   /* 12 pictures a second: smooth enough, and light work */
+  if(sightCv)ctx.drawImage(sightCv,0,0);
   starLayer(3,3);
   for(var k=0;k<shootingStars.length;k++){                          /* shooting stars: a bright head and a fading tail */
     var sh=shootingStars[k],hx=A(sh.x),hy=A(sh.y),ux=sh.vx/Math.abs(sh.vx||1),m=sh.vy/Math.abs(sh.vx||1);
     for(var i=7;i>=0;i--)sq(Math.round(hx-ux*i),Math.round(hy-m*i),1,1,i===0?"#fff6d0":i<3?"#ffeab7":i<5?"#ffd7a8":"#f3b27a");
   }
+  drawJump();
+}
+
+/* ---------- hyperspace jump between stages: the last 0.9s of "stage clear" speeds up, one soft flash, then the next
+   stage's first 0.9s slows down. It only READS clearT and warpT, so the stage timing is untouched ---------- */
+var JUMP_S=0.9,jumpRun=0,VEIL={};
+var calmMotion=window.matchMedia?window.matchMedia("(prefers-reduced-motion: reduce)"):{matches:false};
+var RAYS=(function(){var a=[];for(var i=0;i<150;i++)a.push({a:(i+Math.random())/150*6.2832,o:Math.random(),s:0.7+Math.random()*0.6,c:i%7===0?"#ffd7a8":i%4===0?"#5fd0e0":i%2?"#a9a2cc":"#fff6d0"});return a;})();
+function veil(c,f){                          /* cover the scene with a colour, dithered: f 0..1 */
+  var n=Math.max(0,Math.min(16,Math.round(f*16)));if(!n)return;
+  var k=c+n;if(!VEIL[k])VEIL[k]=ctx.createPattern(bake(4,4,function(x,y){return bay(x,y)*16<n?c:null;}),"repeat");
+  ctx.fillStyle=VEIL[k];ctx.fillRect(0,0,canvas.width,canvas.height);
+}
+function drawJump(){
+  var out=state.stageCleared?clamp(1-state.clearT/JUMP_S,0,1):0,k=Math.max(out,warpT);if(k<=0)return;
+  veil("#1d1735",k*1.6);
+  if(calmMotion.matches)return;                                       /* reduced motion: a plain fade, no rush and no flash */
+  var cx=canvas.width/2,cy=canvas.height*0.45,far=Math.sqrt(cx*cx+canvas.height*canvas.height*0.31);
+  for(var i=0;i<RAYS.length;i++){
+    var r=RAYS[i],z=(r.o+jumpRun*r.s)%1,r1=far*(0.05+z*z*1.1),r0=Math.max(far*0.05,r1-far*k*k*(0.05+z*0.6)),dx=Math.cos(r.a),dy=Math.sin(r.a);
+    var big=Math.max(Math.abs(dx),Math.abs(dy)),wide=z>0.72&&k>0.4?2:1;ctx.fillStyle=r.c;
+    for(var q=r0;q<=r1;q+=1/big){var x=Math.round(cx+dx*q),y=Math.round(cy+dy*q);if(q>r0+(r1-r0)*0.35||((x+y)&1))ctx.fillRect(x,y,wide,wide);}   /* tails thin out */
+  }
+  if(stage>1||out)veil("#b9a0d4",out?(out-0.82)*5:(warpT-0.78)*4);      /* one soft flash as the new place appears */
 }
 
 /* ---------- explosions: baked 6-frame fireballs (white flash -> fire -> smoke) for a few sizes ---------- */
@@ -1620,10 +1895,7 @@ function drawPowerup(p){
 var lastDraw=0;
 function draw(){
   var now=performance.now(),dtv=Math.min(0.05,(now-(lastDraw||now))/1000);lastDraw=now;
-  if(!paused&&!quizOpen&&!levelOpen&&state.running){                 /* far layers drift: nebula slowest, planet a bit faster */
-    var wb=1+warpT*8;nebY+=dtv*2.5*wb;planetY+=dtv*4*wb;
-    if(planetSpr&&planetY-planetSpr.height>canvas.height){bakePlanet();planetY=-planetSpr.height;planet.x=W*(0.15+Math.random()*0.7);}
-  }
+  if(!paused&&!quizOpen&&!levelOpen){jumpRun+=dtv*1.1;if(!calmMotion.matches)liveT+=dtv;}                /* the streaks hold still with everything else */
   ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=false;
   drawBackground();
   var ox=0,oy=0;

@@ -7,6 +7,7 @@ This file is the memory between work sessions. Read it before starting new featu
 - Live at https://quizspill.github.io (GitHub Pages; repo `Quizspill/quizspill.github.io`). Vanilla JS, no build step.
 - `data.js` is the only file that talks to Firebase (project `classquiz-646fe`): Auth plus Firestore. `firestore.rules` holds the security rules.
 - The games (each its own page in `games/`, loaded in an iframe): Battleship, Asteroids, Platformer (3 worlds of 10 levels: normal, Ice, Beach), Match 3, Checkers, Tower Defence (3D, castles vs UFOs, replaced the pixel Castle Defense: spec in `docs/tower-defense.md`). Kings and Pigs was removed (Dec 2026); its saved results still show its name.
+- Asteroids backgrounds (owner's choices, Dec 2026): ten, one per stage, then they repeat; hyperspace jump between stages. Approved: black hole (stage 3, no beams) and Earth off to the side (9). Ice rings keep their first design but turn (7); a plain comet drifts across, no planet and no fire (4). Still to be replaced once the owner picks: stages 1, 2, 5, 6, 8, 10.
   - Removed games: Connect 4, Tetris, Block Blast, Bubble Shooter, Hangman. They are listed in `OLD_GAMES` in `app.js` so old results keep their names.
 - Every game is single-player today. A game gets its questions by postMessage (`loadQuiz`) and reports back with `quizAnswer` / `gameEnd`.
 - The site isn't public yet, so breaking old links is fine for now.
