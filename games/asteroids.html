@@ -254,8 +254,8 @@ var firing=false,gunSide=1;
 var bannerTimer=0;
 var spawnTimer=0;
 var stageTimer=0;
-var stageGoal=0,bossPhase=0,laserT=0;   /* battle stage: 0 rocks, 1 the planet fires, 2 the Mothership */
-var LASER_S=4.5;                     /* the planet charges and fires, the shockwave clears the wrecks, then the boss comes in */
+var stageGoal=0,bossPhase=0,laserT=0,rockT=0;   /* battle stage: 0 rocks, 1 the planet fires, 2 the Mothership */
+var ROCKS_S=30,LASER_S=4.5;   /* about 30 s of asteroids (the owner's call), then the planet charges and fires, the shockwave clears the wrecks and the rocks, then the boss comes in */
 var stageDestroyed=0;
 var warpT=0;            /* 1 -> 0 as a stage starts: the arriving half of the hyperspace jump (drawJump) */
 var hitStop=0;          /* slow-mo freeze frames on player death */
@@ -728,9 +728,10 @@ function updateHud(){
   document.getElementById("scoreVal").textContent=score.toLocaleString();
   document.getElementById("stageVal").textContent=stage;
   var bossOn=isBossStage()&&bossPhase>0;
-  document.getElementById("goalVal").textContent=bossOn?"BOSS":Math.min(stageDestroyed,stageGoal)+"/"+stageGoal;
+  var timed=isBossStage()&&!bossOn,left=Math.max(0,Math.ceil(rockT));
+  document.getElementById("goalVal").textContent=bossOn?"BOSS":timed?"0:"+(left<10?"0":"")+left:Math.min(stageDestroyed,stageGoal)+"/"+stageGoal;
   document.getElementById("stageBox").classList.toggle("boss",bossOn);
-  document.getElementById("stageFill").style.width=(bossOn?100:Math.min(100,stageDestroyed/stageGoal*100))+"%";
+  document.getElementById("stageFill").style.width=(bossOn?100:timed?(1-rockT/ROCKS_S)*100:Math.min(100,stageDestroyed/stageGoal*100))+"%";
   document.getElementById("bestVal").textContent=best.toLocaleString();
   var lv=document.getElementById("livesVal");lv.innerHTML="";
   for(var i=0;i<lives;i++){var s=document.createElement("i");s.className="ic life-ic";s.style.backgroundImage="url(\""+ICON.life+"\")";lv.appendChild(s);}
@@ -772,11 +773,11 @@ function nextStage(){
   stage++;
   state.asteroids=[];state.bullets=[];state.aliens=[];state.ebullets=[];state.boss=null;
   stageTimer=0;stageDestroyed=0;spawnTimer=1.5;alienTimer=4;
-  stageGoal=isBossStage()?6+stage*2:6+stage*3;bossPhase=0;planetShotAt=null;
+  stageGoal=isBossStage()?1e9:6+stage*3;bossPhase=0;rockT=ROCKS_S;planetShotAt=null;   /* the battle stage counts time, not rocks */
   player.invulnUntil=performance.now()+INVULN_MS;
   player.shield=Math.max(player.shield,3);
   warpT=1;
-  showBanner("STAGE "+stage,isBossStage()?"Clear "+stageGoal+" asteroids. Something big is coming.":"Destroy "+stageGoal+" asteroids!",null);
+  showBanner("STAGE "+stage,isBossStage()?"Hold on for 30 seconds. Something big is coming.":"Destroy "+stageGoal+" asteroids!",null);
   sfx.warp();
   updateHud();
 }
@@ -1126,11 +1127,19 @@ function update(dt){
   if(dmgFlash>0)dmgFlash=Math.max(0,dmgFlash-dt*2.6);
 
   /* battle stage: once the rocks are cleared the planet fires, its shockwave clears the wrecks, then the Mothership comes */
-  if(state.running&&isBossStage()&&bossPhase===0&&stageDestroyed>=stageGoal&&state.asteroids.length===0){
-    bossPhase=1;laserT=LASER_S;planetShotAt=liveT+3;shake=Math.max(shake,10);
-    showBanner("WARNING","The planet is firing!","clear");sfx.ufo();updateHud();
+  if(state.running&&isBossStage()&&bossPhase===0){
+    var secs=Math.ceil(rockT);rockT-=dt;if(Math.ceil(rockT)!==secs)updateHud();
+    if(rockT<=0){bossPhase=1;laserT=LASER_S;stageGoal=stageDestroyed;planetShotAt=liveT+3;shake=Math.max(shake,10);   /* no more rocks come in */
+      showBanner("WARNING","The planet is firing!","clear");sfx.ufo();updateHud();}
   }
-  if(bossPhase===1&&(laserT-=dt)<=0){bossPhase=2;spawnBoss();showBanner("BOSS","The Mothership!",null);updateHud();}
+  if(bossPhase===1){
+    var was=laserT;laserT-=dt;
+    if(was>LASER_S-3.4&&laserT<=LASER_S-3.4){                       /* the shockwave arrives: the rocks left on screen break up, harmlessly */
+      for(var r=0;r<state.asteroids.length;r++)boomAt(state.asteroids[r].x,state.asteroids[r].y,state.asteroids[r].pal,0.8);
+      state.asteroids=[];shake=Math.max(shake,14);
+    }
+    if(laserT<=0){bossPhase=2;spawnBoss();showBanner("BOSS","The Mothership!",null);updateHud();}
+  }
   /* stage clear: destroyed enough asteroids AND none left on screen (and on the battle stage, the Mothership beaten) */
   if(state.running&&!state.stageCleared&&stageDestroyed>=stageGoal&&state.asteroids.length===0&&!state.boss&&(!isBossStage()||bossPhase===2)){
     state.stageCleared=true;
@@ -2323,11 +2332,11 @@ document.addEventListener("pointerdown",function(){initAudio();resumeAudio();},{
 updateMuteIcon();
 
 /* test hook: lets the automatic tests fill the XP bar and read the level state */
-window.__galaxy={xp:function(n){gainXp(n);},info:function(){return{level:level,xp:xp,upg:upg,open:levelOpen,aliens:state.aliens.length,shots:state.ebullets.length,score:score,lives:lives,firing:firing};},
+window.__galaxy={xp:function(n){gainXp(n);},info:function(){return{level:level,xp:xp,upg:upg,open:levelOpen,aliens:state.aliens.length,shots:state.ebullets.length,score:score,lives:lives,firing:firing,rocks:state.asteroids.length};},
   alien:function(x,y,vx){spawnAlien(x,y,vx);},
   toStage:function(n){stage=n-1;nextStage();},
-  clearRocks:function(){stageDestroyed=stageGoal;state.asteroids=[];},
-  bossNow:function(){stageDestroyed=stageGoal;state.asteroids=[];bossPhase=1;laserT=0;},   /* battle stage: skip the rocks and the planet's shot */boss:function(){var bo=state.boss;return bo?{hp:bo.hp,maxHp:bo.maxHp,arrived:bo.arrived,x:bo.x,y:bo.y}:null;},stage:function(){return stage;},
+  clearRocks:function(){rockT=0;},   /* battle stage: skip to the planet firing */
+  bossNow:function(){stageGoal=stageDestroyed;state.asteroids=[];bossPhase=1;laserT=0;},   /* battle stage: skip the rocks and the planet's shot */boss:function(){var bo=state.boss;return bo?{hp:bo.hp,maxHp:bo.maxHp,arrived:bo.arrived,x:bo.x,y:bo.y}:null;},stage:function(){return stage;},
   hitBoss:function(dmg){var bo=state.boss;if(bo)hitBoss({x:bo.x,y:bo.y,dmg:dmg,pierce:1,hits:[]},-1);},player:function(){return{x:player.x,y:player.y};}};
 
 /* ============ INIT ============ */

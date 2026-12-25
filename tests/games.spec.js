@@ -322,17 +322,17 @@ test('asteroids: alien ships shoot at you and can be shot down for points and XP
   expect(errors).toEqual([]);
 });
 
-test('asteroids: the battle stage starts with rocks; when they are cleared the planet fires, then the Mothership comes', async ({ page }) => {
+test('asteroids: the battle stage starts with 30 seconds of rocks; then the planet fires, the shockwave clears the rocks, and the Mothership comes', async ({ page }) => {
   const errors = await openGame(page, 'asteroids');
   await page.evaluate(() => window.__galaxy.toStage(5));
-  await expect(page.locator('#goalVal')).toHaveText('0/16');                 // rocks first
+  await expect(page.locator('#goalVal')).toHaveText(/^0:(30|29|28)$/);       // about 30 seconds of rocks first
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => window.__galaxy.boss())).toBeNull();
   await page.evaluate(() => window.__galaxy.clearRocks());
   await expect(page.locator('#goalVal')).toHaveText('BOSS');                 // the planet is firing
-  await page.waitForTimeout(1500);
-  expect(await page.evaluate(() => window.__galaxy.boss())).toBeNull();      // not yet: the shot and its shockwave come first
-  await expect.poll(() => page.evaluate(() => !!window.__galaxy.boss()), { timeout: 6000 }).toBe(true);
+  await page.waitForTimeout(3800);
+  expect(await page.evaluate(() => window.__galaxy.info().rocks)).toBe(0);   // the shockwave broke up the rocks
+  await expect.poll(() => page.evaluate(() => !!window.__galaxy.boss()), { timeout: 4000 }).toBe(true);
   expect(errors).toEqual([]);
 });
 
