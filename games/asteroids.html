@@ -1497,7 +1497,7 @@ function iceRings(w,h,u,cx,cy){
   function band(r){return mixCells(r*14,3)*0.6+mixCells(r*14*2.7,8)*0.4;}
   function edge(r){return Math.min(1,(r-0.8)*8,(1.95-r)*5);}
   var TW=1024,ROWS=46,ramp=packAll(["#2b3a5a","#344a6a","#45627e","#5f8292","#83a2a4"]),lit=new Float32Array(w*h).fill(-1),at=new Int32Array(w*h),arcs=new Float32Array(TW*ROWS),turn=new Int32Array(ROWS);
-  function speed(r){return 0.085*Math.pow(1.3/r,1.5);}                /* radians a second */
+  function speed(r){return 0.042*Math.pow(1.3/r,1.5);}                /* radians a second */
   for(var j=0;j<ROWS;j++)for(var c=0;c<TW;c++)arcs[j*TW+c]=(wrapCells(c/TW*40+(j>>1)*7.3,(j>>1)*1.7,40)-0.5)*3.4;
   var glint=pack("#b4d0cc"),bits=[];
   for(var y=0;y<h;y++)for(var x=0;x<w;x++){
@@ -1534,7 +1534,7 @@ function iceRings(w,h,u,cx,cy){
       var f=g[1]+time*g[2],a=Math.cos(f)*g[0],b=Math.sin(f)*g[0]/1.75,x=Math.floor(cx+(a*0.94-b*0.34)*u),y=Math.floor(cy+(a*0.34+b*0.94)*u);
       if(x>=0&&x<w-1&&y>=0&&y<h){B[y*w+x]=glint;B[y*w+x+1]=glint;}
     });
-    var day=Math.floor(time*0.02*TW);
+    var day=Math.floor(time*0.01*TW);
     ball.forEach(function(p){var t=p[2]+belts[(p[1]&~(TW-1))|((p[1]-day)&(TW-1))];B[p[0]]=gold[t<0?0:t>4?4:t|0];});
   };
 }
@@ -1607,7 +1607,7 @@ function earth(w,h,u,cx,cy){
     C[y*TW+x]=q>0.65?2:q>0.585?1:0;
   }
   return function(B,time){
-    var sh=Math.floor((time*0.007+0.87)*TW),cs=Math.floor((time*0.0088+0.87)*TW);
+    var sh=Math.floor((time*0.0035+0.87)*TW),cs=Math.floor((time*0.0044+0.87)*TW);
     for(var i=0;i<n;i++){
       var k=at[i];if(k<0||flat[i]){B[i]=flat[i];continue;}
       var row=k&~(TW-1),m=M[row|((k-sh)&(TW-1))],l=lv[i],c=C[row|((k-cs)&(TW-1))];
