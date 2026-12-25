@@ -1146,7 +1146,7 @@ function update(dt){
     showBanner("STAGE CLEAR","+500 bonus","clear");
     score+=500;updateHud();
     sfx.clear();
-    state.clearT=1.4;                  /* game time, so New Game, pause and quizzes don't skip or rush the next stage */
+    state.clearT=1.4+(live&&!calmMotion.matches&&SCENES[sceneNow].live===shipyard?BLAST:0);                  /* game time, so New Game, pause and quizzes don't skip or rush the next stage */
   }
   if(state.stageCleared&&(state.clearT-=dt)<=0){state.stageCleared=false;nextStage();}
 
@@ -1713,7 +1713,8 @@ function galaxy(w,h,u,cx,cy){
   };
 }
 
-/* a red desert planet wearing an armoured shell with a great gun on its face, and the fleet it tore apart: a great wedge snapped in two, a long cruiser with its ribs showing, small fighters, and scrap. They are solid
+var BLAST=2.6;                                                      /* seconds added after the graveyard stage is beaten, so its planet can blow up before the warp */
+/* a red desert planet wearing an armoured shell with a great gun on its face, under fire from all sides, and the fleet it tore apart: a great wedge snapped in two, a long cruiser with its ribs showing, small fighters, and scrap. They are solid
    shapes turned in three dimensions and lit from the top-left; where the hull is torn away you look in at dark decks and dying embers */
 function loft(rows){                                                  /* a skin over a row of cross-sections [z, [x,y]...] */
   var F=[],n=rows[0].length-1,mid=[0,0,0],c=0;
@@ -1762,13 +1763,14 @@ function shipyard(w,h,u,cx,cy){
   /* the planet: rusty desert with craters, dark plains, a long canyon and an ice cap. A thick shell of gun-metal is bolted over one side; one full turn takes two minutes */
   var P=Math.min(m*0.29,w*0.37),PW=1024,PH=256,skin=new Uint8Array(PW*PH),ball=[],fire=packAll(["#401a1a","#742a20","#a8462a","#cf6e36","#e2a052"]),air=thin(packAll(["#5c3f42","#6e4a44","#94664e"]),[0.17,0.32,0.55]);
   var armour=packAll(["#12131a","#1d2029","#2b303b","#3e4550","#566069","#737c82"]);
-  var hot=packAll(["#35131a","#74191f","#b92a26","#ea5038","#ff9c78","#fff0e2"]),SHOT=10;
+  var hot=packAll(["#35131a","#74191f","#b92a26","#ea5038","#ff9c78","#fff0e2"]),burn=packAll(["#2a1216","#6b2418","#b8501f","#ee8a32","#ffc861","#fff4cf"]),SHOT=10;
   var mars=packAll(["#1b1117","#38201f","#5a3028","#7c4431","#9a5c3d","#b47a52"]),snow=packAll(["#2b2830","#4a444a","#6f676a","#948b89","#b3aaa2","#c6beb2"]),pits=[];
   for(var k=0;k<46;k++)pits.push([(hash(k,81)-0.5)*TAU,(hash(k,83)-0.5)*2.1,0.035+Math.pow(hash(k,85),3)*0.15]);
-  function covered(lo,la){                                            /* the shell ends in a stepped edge, one plate at a time, with a few plates missing */
-    var a=Math.floor(lo/TAU*28),b=Math.floor(la/Math.PI*20),A=(a+0.5)/28*TAU,D=(b+0.5)/20*Math.PI,z=Math.cos(D)*Math.cos(A);
-    return z>0.4+hash(a+40,b+40)*0.17&&!(z<0.68&&hash(a+70,b+20)>0.86);
+  var plate_=[];                                                      /* the shell ends in a stepped edge, one plate at a time, with a few plates missing */
+  for(var b=-11;b<12;b++)for(var a=-16;a<17;a++){
+    var A=(a+0.5)/28*TAU,D=(b+0.5)/20*Math.PI,z=Math.cos(D)*Math.cos(A);plate_[(b+11)*40+a+16]=z>0.4+hash(a+40,b+40)*0.17&&!(z<0.68&&hash(a+70,b+20)>0.86);
   }
+  function covered(lo,la){return plate_[(Math.floor(la/Math.PI*20)+11)*40+Math.floor(lo/TAU*28)+16];}
   for(var j=0;j<PH;j++)for(var c=0;c<PW;c++){
     var lo=(c/PW-0.5)*TAU,la=(0.5-j/PH)*Math.PI,X=Math.cos(la)*Math.sin(lo),Y=Math.sin(la),Z=Math.cos(la)*Math.cos(lo);
     var A=X,D=Y*0.94-Z*0.34,e=Y*0.34+Z*0.94<0.3?9:Math.sqrt(A*A+D*D),ang=Math.atan2(D,A)/TAU+0.5,n1=mixCells(X*2.6+Z*1.8+40,Y*2.6-Z*1.2+40),n2=mixCells(X*7+Z*4+40,Y*7-Z*3+40),n3=mixCells(X*17+Z*9+60,Y*17-Z*8+60);
@@ -1831,12 +1833,44 @@ function shipyard(w,h,u,cx,cy){
     if(Math.hypot(a[0],a[1]-0.34)<0.44||Math.hypot(b[0],b[1]-0.34)<0.44||b[0]*b[0]+b[1]*b[1]>0.75)continue;
     b[2]=Math.sqrt(1-b[0]*b[0]-b[1]*b[1]);ram(a,b,0);
   }
+  /* six great stations that hold up the force field */
+  function pad(n,r,f){
+    var la=Math.asin(n[1]),lo=Math.atan2(n[0],n[2]),e=[Math.cos(lo),0,-Math.sin(lo)],wide=Math.min(PW/2,Math.ceil(r/Math.max(0.06,Math.cos(Math.min(1.52,Math.abs(la)+r)))/TAU*PW)),mid=Math.round((lo/TAU+0.5)*PW);
+    for(var j=Math.max(0,Math.floor((0.5-(la+r)/Math.PI)*PH));j<=Math.min(PH-1,(0.5-(la-r)/Math.PI)*PH);j++)for(var c=mid-wide;c<mid+wide;c++){
+      var A=(c/PW-0.5)*TAU,D=(0.5-j/PH)*Math.PI,X=Math.cos(D)*Math.sin(A),Y=Math.sin(D),Z=Math.cos(D)*Math.cos(A);if(X*n[0]+Y*n[1]+Z*n[2]<0.9)continue;
+      var a=(X*e[0]+Z*e[2])/r,b=(Y-n[1])/r/Math.max(0.3,Math.cos(la)),k=f(a,b,Math.sqrt(a*a+b*b));if(k)skin[j*PW+(c&(PW-1))]=k;
+    }
+  }
+  var posts=[];
+  for(k=0;k<6;k++){var lo=k*TAU/6,la=k%2?0.55:-0.55;posts.push([Math.cos(la)*Math.sin(lo),Math.sin(la),Math.cos(la)*Math.cos(lo)]);}
+  posts.forEach(function(p){pad(p,0.15,function(a,b,d){return d>1?0:d>0.88?50:d>0.7?55:d>0.6?50:(Math.abs(a)<0.1||Math.abs(b)<0.1)?50:54;});});
   var px=Math.round(w*0.5),py=Math.round(h*(tall?0.42:0.47));
   for(var y=Math.max(0,Math.floor(py-P*1.2));y<Math.min(h,py+P*1.2);y++)for(var x=Math.max(0,Math.floor(px-P*1.2));x<Math.min(w,px+P*1.2);x++){
     var X=(x+0.5-px)/P,Y=(y+0.5-py)/P,d=Math.sqrt(X*X+Y*Y);
     if(d>1){if(d<1.17)ball.push([y*w+x,d<1.05?Math.floor((0.5+Math.asin(Y/d)/Math.PI)*(PH-1))*PW:-1,(Math.atan2(X,0)/TAU+0.5)*PW,d<1.03?2:d<1.08?1:0,(X*LIGHT[0]+Y*LIGHT[1])*2.6+1.6]);continue;}
     var z=Math.sqrt(1-d*d);
     ball.push([y*w+x,Math.min(PH-1,Math.floor((0.5+Math.asin(Y)/Math.PI)*PH))*PW,(Math.atan2(X,z)/TAU+0.5)*PW,-1,(X*LIGHT[0]+Y*LIGHT[1])*2.6+z*1.5+0.4,z]);
+  }
+  var seeds=[],F=P*1.3,dome=[],TOTAL=1.4+BLAST;
+  for(k=0;k<62;k++){var f=hash(k,141)*TAU,q=Math.sqrt(hash(k,143))*0.95,X=Math.cos(f)*q,Y=Math.sin(f)*q;if(k<34){X=(hash(k,145)*1.8-0.9);Y=(hash(k,147)+hash(k,149)-1)*0.55;f=X*0.8-Y*0.6;Y=X*0.6+Y*0.8;X=f;}if(X*X+Y*Y<0.92)seeds.push({x:X,y:Y,n:0,r:0});}
+  var part=new Int16Array(w*h).fill(-1),rim=new Float32Array(w*h);
+  ball.forEach(function(b){                                           /* which chunk each pixel belongs to, and whether it lies on a crack */
+    var X=(b[0]%w-px)/P,Y=(Math.floor(b[0]/w)-py)/P,n=mixCells(X*7+30,Y*7+30)*0.16,d1=9,d2=9,at=0;
+    seeds.forEach(function(q,k){var d=Math.hypot(X-q.x+n,Y-q.y-n);if(d<d1){d2=d1;d1=d;at=k;}else if(d<d2)d2=d;});b[6]=at;b[7]=d2-d1<0.022;if(b[3]<0&&b[1]>=0){part[b[0]]=at;rim[b[0]]=d2-d1;q=seeds[at];q.n++;q.cx=(q.cx||0)+X;q.cy=(q.cy||0)+Y;}b[8]=X;b[9]=Y;
+  });
+  seeds=seeds.filter(function(q,k){q.id=k;return q.n>3;});
+  seeds.forEach(function(q){q.cx/=q.n;q.cy/=q.n;});
+  ball.forEach(function(b){var q=seeds.find(function(q){return q.id===part[b[0]];});if(q)q.r=Math.max(q.r,Math.hypot(b[8]-q.cx,b[9]-q.cy)*P);});
+  seeds.forEach(function(q,k){                                        /* one blast shares its push out evenly, so light pieces leave fast and heavy ones slowly; those near the ray are dragged along it */
+    var kick=0.4+2.3/Math.sqrt(1+q.n/P*1.6),near=Math.exp(-Math.pow(q.cx*0.6-q.cy*0.8,2)*8),f=hash(k,151)*TAU;
+    q.vx=q.cx*kick+near*kick*0.5*0.8+Math.cos(f)*0.1;q.vy=q.cy*kick+near*kick*0.5*0.6+Math.sin(f)*0.1;q.vz=Math.sqrt(Math.max(0,1-q.cx*q.cx-q.cy*q.cy))*kick*0.3;
+    q.spin=(hash(k,153)-0.5)*3.4*kick;q.roll=(0.4+hash(k,155)*1.1)*kick;q.crack=0.25+hash(k,157)*0.5;q.cut=hash(k,159)*TAU;
+  });
+  seeds.sort(function(a,b){return a.vz-b.vz;});
+  for(y=Math.max(0,Math.floor(py-F));y<Math.min(h,py+F);y++)for(x=Math.max(0,Math.floor(px-F));x<Math.min(w,px+F);x++){
+    var X=(x+0.5-px)/F,Y=(y+0.5-py)/F,d=X*X+Y*Y;if(d>=1)continue;
+    var z=Math.sqrt(1-d),a=Math.atan2(X,z+0.25)*7,b=Math.atan2(Y,z+0.25)*8.1,r=Math.round(b),t=a-(r&1)*0.5,c=t-Math.round(t),e=Math.abs(b-r);     /* six-sided cells, bent round the dome */
+    dome.push([x,y,X,Y,z,Math.max(Math.abs(c),Math.abs(c)*0.5+e*0.8)>0.43,d>0.94?0.62:Math.pow(1-z,2)*0.42]);
   }
   /* wreckage caught in orbit */
   var ring=[];for(var k=0;k<P*2.4;k++)ring.push([1.5+Math.pow(hash(k,51),1.5)*0.5,hash(k,53)*TAU,1+(hash(k,57)>0.6?1:0),hash(k,59),hash(k,55)>0.5?2:1]);
@@ -1899,26 +1933,58 @@ function shipyard(w,h,u,cx,cy){
       v-=dark;B[i]=S.hull[v<0?0:v>5?5:v];
     }
   }
-  var last=-9,next=0,big=fleet.filter(function(S){return !S.small;});
+  var clean=back.slice(),BLUE=0xf0b450,bolt=packAll(["#4b8a62","#8fd08a","#dff5c8"]),last=-9,next=0,big=fleet.filter(function(S){return !S.small;});
   return function(B,time){
     var lap=time/120*TAU;
     /* the gun charges, fires once ten seconds after the stage appears, and then stays quiet: the clock starts again with every visit */
     var sway=(time-SHOT)/120*PW+PW*0.105,since=time-SHOT,g=since<-5?0.1:since<0?0.1+Math.pow((since+5)/5,1.5)*0.9:since<6?1:Math.max(0.1,1-(since-6)/1.5);
+    /* the finale, once the stage is beaten: a huge ray comes in, the field bursts, the planet cracks and blows apart; then the warp */
+    var end=state&&state.stageCleared?TOTAL-state.clearT:-1,boom=end-1.7,over=end>=0;if(over&&since<7.5){since=99;g=0.1;}
+    var jolt=since>=0&&since<6?(since<0.7?8:4):end>0.9?9:0,jc=Math.round(Math.sin(time*47)*jolt),jr=jolt?Math.round(Math.sin(time*61)*1.3):0;if(boom>0)sway-=boom/120*PW;       /* the shell shakes on its legs */
+    function metal(k){return k<60||k>=90&&k<99;}
+    if(boom>=0){B.set(clean);fireball();}
     ball.forEach(function(b){
-      var k=b[1]<0?99:skin[b[1]+(Math.floor(b[2]-sway)&(PW-1))],v=b[4];
-      if(b[3]>=0){back[b[0]]=k<60||k>=90&&k<99?armour[Math.max(1,Math.min(5,v|0))]:air[b[3]];return;}       /* the shell stands proud of the ground */
-      if(k<20)back[b[0]]=fire[Math.max(0,k-11-(b[5]<0.3?1:0))];
-      else if(k>=90){v=k===90?3.2+g*2.5:k===91?2.2+g*2.6:k===92?2.3+g*2.4:k===93?1.3+g*2.2:((k-94)/6+time*(0.3+g))%1<0.34?1.6+g*2.6:1;back[b[0]]=hot[v>5?5:v|0];}
-      else{v=b[4]+(k===74?1:k>=60?(k-65)*0.62+0.2:(k-52)*0.75+0.5);back[b[0]]=(k===74?snow:k>=60?mars:armour)[v<0?0:v>5?5:v|0];}
+      var c=Math.floor(b[2]-sway)&(PW-1),k=b[1]<0?99:skin[b[1]+c],v=b[4],o;
+      if(jolt&&b[1]>=0){var k2=skin[Math.max(0,Math.min(PH-1,b[1]/PW+jr))*PW+((c+jc)&(PW-1))];k=metal(k2)?k2:metal(k)?60:k;}
+      if(b[3]>=0)o=metal(k)?armour[Math.max(1,Math.min(5,v|0))]:air[b[3]];       /* the shell stands proud of the ground */
+      else if(k<20)o=fire[Math.max(0,k-11-(b[5]<0.3?1:0))];
+      else if(k>=90){v=k===90?3.2+g*2.5:k===91?2.2+g*2.6:k===92?2.3+g*2.4:k===93?1.3+g*2.2:((k-94)/6+time*(0.3+g))%1<0.34?1.6+g*2.6:1;o=hot[v>5?5:v|0];}
+      else{v=b[4]+(k===74?1:k>=60?(k-65)*0.62+0.2:(k-52)*0.75+0.5);o=(k===74?snow:k>=60?mars:armour)[v<0?0:v>5?5:v|0];}
+      if(boom<0&&end>0.9&&b[7]&&b[3]<0&&Math.hypot(b[8]+0.5,b[9]+0.4)<(end-0.9)*2.6)o=burn[end>1.4?4:3];
+      back[b[0]]=o;
     });
-    B.set(back);
-    var lon=sway/PW*TAU,nx=0.94*Math.sin(lon),mx=px+nx*P,my=py-0.34*P;
-    function light(x,y,f){                                            /* mix a pixel towards the crystals' colour */
+    if(boom>=0)seeds.forEach(function(q){                             /* each piece is a slab: it flies straight, tumbles, splits in two, and burns away from its edges */
+      var glow=Math.max(1,4-(boom*1.9|0)),apart=Math.max(0,boom-q.crack),nx=Math.cos(q.cut),ny=Math.sin(q.cut),eaten=Math.max(0,boom-0.6)*0.09,size=1+q.vz*boom;
+      for(var side=-1;side<2;side+=2){
+        var X=px+(q.cx+q.vx*boom+nx*side*apart*0.22)*P,Y=py+(q.cy+q.vy*boom+ny*side*apart*0.22)*P,f=q.spin*boom+side*apart*0.9,t=q.roll*boom*1.7+apart*0.8,c=Math.cos(f),z=Math.sin(f),flat=Math.cos(t),face=flat>0;flat=Math.max(0.42,Math.abs(flat));
+        var R=Math.ceil(q.r*size)+2,deep=Math.min(5,1+q.r*0.3)*Math.abs(Math.sin(t))+1.5,tone=Math.min(4,1+Math.floor(Math.abs(Math.cos(t+f))*3.4)),ex=-q.cx,ey=-q.cy,el=Math.hypot(ex,ey)||1;ex=ex/el*deep;ey=ey/el*deep;
+        for(var pass=0;pass<2;pass++)for(var j=-R;j<=R;j++)for(var i=-R;i<=R;i++){        /* first its broken thickness, then its face */
+          var u=(i*c+j*z)/size,v=(j*c-i*z)/size/flat;if((u*nx+v*ny)*side<0)continue;
+          var at=Math.round(py+q.cy*P+v)*w+Math.round(px+q.cx*P+u);if(part[at]!==q.id||rim[at]<eaten)continue;
+          var hotEdge=rim[at]<eaten+0.02&&(i*q.cx+j*q.cy<0||boom<0.15);     /* the broken edge that faces the blast stays hot */
+          if(!pass){dot(X+i+ex,Y+j+ey,burn[Math.max(0,glow-2)]);dot(X+i+ex/2,Y+j+ey/2,burn[Math.max(0,glow-3)]);}
+          else dot(X+i,Y+j,hotEdge?burn[glow]:face?back[at]:mars[Math.max(0,tone-(rim[at]<eaten+0.06?1:0))]);
+        }
+      }
+    });
+    function fireball(){
+      var R=P*(0.45+1.5*boom),x,y;
+      for(y=Math.max(0,Math.floor(py-R));y<Math.min(h,py+R);y++)for(x=Math.max(0,Math.floor(px-R));x<Math.min(w,px+R);x++){
+        var d=Math.hypot(x-px,y-py)/R;if(d>1)continue;
+        var q=1.22-d*0.9-boom*0.66+(mixCells(x*0.085+20-boom,y*0.085+20)*0.7+mixCells(x*0.24+40,y*0.24+40+boom*2)*0.3-0.5)*1.1;
+        if(q>0.16)B[y*w+x]=burn[q>0.95?5:q>0.74?4:q>0.52?3:q>0.34?2:q>0.24?1:0];
+      }
+    }
+    if(boom<0)B.set(back);
+    var lon=sway/PW*TAU,nx=0.94*Math.sin(lon),mx=px+nx*P-jc*TAU/PW*P*Math.cos(lon),my=py-0.34*P;
+    function light(x,y,f,to){                                         /* mix a pixel towards a colour: the crystals' red unless told otherwise */
+      to=to||0x3048e8;x|=0;y|=0;
       if(x<0||y<0||x>=w||y>=h)return;
       var i=y*w+x,c=B[i],a=(c>>>24)/255*(1-f),o=a+f;                  /* o: how solid the result is, as dust and sky are see-through */
-      B[i]=(Math.round(o*255)<<24|((c>>16&255)*a+0x30*f)/o<<16|((c>>8&255)*a+0x48*f)/o<<8|((c&255)*a+0xe8*f)/o)>>>0;
+      B[i]=(Math.round(o*255)<<24|((c>>16&255)*a+(to>>16)*f)/o<<16|((c>>8&255)*a+(to>>8&255)*f)/o<<8|((c&255)*a+(to&255)*f)/o)>>>0;
     }
-    if(since>-5&&since<7.5){
+    function dot(x,y,c){x=Math.round(x);y=Math.round(y);if(x>=0&&y>=0&&x<w&&y<h)B[y*w+x]=c;}
+    if(boom<0&&since>-5&&since<7.5){
       var R=P*(0.16+g*0.5),x,y,k,d;
       for(y=Math.floor(my-R);y<=my+R;y++)for(x=Math.floor(mx-R);x<=mx+R;x++){d=Math.hypot(x-mx,y-my)/R;if(d<1)light(x,y,(d<0.4?0.36:d<0.7?0.2:0.09)*g);}
       if(since<0)for(k=0;k<54;k++){                                   /* sparks drawn in from all round */
@@ -1935,15 +2001,67 @@ function shipyard(w,h,u,cx,cy){
         }
       }
     }
+    var burst=boom>0?1+boom*1.3:1;
     for(var k=0,N=Math.ceil(P*9);k<N;k++){                            /* the defence ring: a thin steel hoop with gun posts, passing behind and in front; one stretch is shot away */
-      var f=k/N*TAU,a=Math.cos(f)*P*1.36,b=Math.sin(f)*P*0.3,x=Math.round(px+a*0.95+b*0.3),y=Math.round(py-a*0.3+b*0.95),far=Math.sin(f)<0,turnd=(f/TAU+time/120+1)%1;
-      if(x<1||y<1||x>=w-2||y>=h-2||turnd<0.09&&hash(k,3)>0.12||(far&&(x-px)*(x-px)+(y-py)*(y-py)<P*P))continue;
+      var f=k/N*TAU,a=Math.cos(f)*P*1.36*burst,b=Math.sin(f)*P*0.3*burst,x=Math.round(px+a*0.95+b*0.3),y=Math.round(py-a*0.3+b*0.95),far=Math.sin(f)<0,turnd=(f/TAU+time/120+1)%1;
+      if(x<1||y<1||x>=w-2||y>=h-2||turnd<0.09&&hash(k,3)>0.12||boom>0&&hash(k>>2,5)<boom*0.6+0.15||(far&&(x-px)*(x-px)+(y-py)*(y-py)<P*P))continue;
       var i=y*w+x,post=turnd*28%1;B[i]=armour[far?2:3];if(!far)B[i+w]=armour[1];
       if(post<0.2){B[i-w]=armour[far?2:4];if(!far){B[i-w-1]=armour[4];B[i+w+1]=armour[2];}}
       if(post>0.55&&post<0.58)B[i]=fire[3];
     }
+    battle();
+    function battle(){
+      var turn=sway/PW*TAU,cs=Math.cos(turn),sn=Math.sin(turn),k,i,q,a;
+      function spin(v){return [v[0]*cs+v[2]*sn,-v[1],v[2]*cs-v[0]*sn];}
+      /* the field drops just before the gun fires and comes back after: first the stations' beams, then the dome spreading out from them */
+      var up=over?(end<0.9?1:0):since<-0.7?1:since<0?0:since<6.4?0:Math.min(1,(since-6.4)/2),beam=over?(end<0.9?1:0):since<-0.7||since>6.2?1:0,at=posts.map(spin),grow=up*1.9;
+      if(boom<0)at.forEach(function(p){
+        for(i=0;i<=11;i++){                                           /* a tower, wide at the foot, with a lit head */
+          var t=1+i*0.016,X=p[0]*t,Y=p[1]*t;if(p[2]<0&&X*X+Y*Y<1.01)continue;
+          var r=i<4?3:i<8?2:1;for(a=-r;a<=r;a++)for(q=-r;q<=r;q++)if(Math.abs(a)+Math.abs(q)<=r+(r>1?1:0))dot(px+X*P+a,py+Y*P+q,i>9?(beam?0xfffff0d8:armour[5])>>>0:armour[a+q<0?5:a+q<2?3:1]);
+        }
+        if(beam)for(i=0;i<7;i++){                                     /* its beam, fanning out to the dome */
+          var t=1.18+i*0.02,X=p[0]*t*P,Y=p[1]*t*P,r=1+i*P*0.032;if(p[2]<0&&X*X+Y*Y<P*P)continue;
+          for(a=-r;a<=r;a++)for(q=-r;q<=r;q++)if(a*a+q*q<=r*r)light(px+X+a,py+Y+q,0.07,BLUE);
+        }
+      });
+      var hits=[];
+      if(!over)for(k=Math.floor(time/0.32)-6;k<=time/0.32;k++){                /* shots from somewhere out of sight */
+        if(k<2)continue;
+        var age=time-(k+hash(k,151)*0.8)*0.32,th=hash(k,153)*TAU,r=Math.sqrt(hash(k,155))*0.86*(up>=1?F:P),da=th+(hash(k,157)-0.5)*1.4,dx=Math.cos(da),dy=Math.sin(da),tx=px+Math.cos(th)*r,ty=py+Math.sin(th)*r;
+        if(age<0||age>1.6)continue;
+        var big=Math.pow(hash(k,169),2.5),long=6+big*34,fat=big*2.4;      /* mostly small shots, now and then a great one */
+        if(age<0.9){for(i=0;i<long;i++)for(q=-Math.round(fat);q<=Math.round(fat);q++){a=(0.9-age)/0.9*(w>h?w:h)*0.62+i;if(i<2&&Math.abs(q)>fat/2)continue;dot(tx+dx*a-dy*q,ty+dy*a+dx*q,bolt[(i<long*0.6?2:1)-(Math.abs(q)>fat*0.5&&fat>0.5?1:0)-(i>long*0.85?1:0)]||bolt[0]);}continue;}
+        a=(age-0.9)/0.7;
+        if(up>=1)hits.push([(tx-px)/F,(ty-py)/F,a,0.26+big*0.6]);
+        else for(i=0;i<16+big*50;i++){q=hash(k*16+i,159)*TAU;R=a*P*(0.1+big*0.3)*hash(k*16+i,161);if(a<0.85)dot(tx+Math.cos(q)*R,ty+Math.sin(q)*R,hot[Math.max(1,4-(a*4|0))]);}
+      }
+      if(up)dome.forEach(function(d){
+        var f=d[6]*0.3+(d[5]?0.035:0.01),near=-1;       /* all but invisible, until something strikes it: then the honeycomb lights up from that spot outwards */
+        hits.forEach(function(q){var r=Math.hypot(d[2]-q[0],d[3]-q[1]);if(r<q[3]&&r<q[2]*q[3]*2.6+0.06)f+=(d[5]?0.95:0.32)*(1-r/q[3])*(1-q[2]);});
+        if(up<1){at.forEach(function(p){var c=d[2]*p[0]+d[3]*p[1]+d[4]*p[2];if(c>near)near=c;});near=Math.acos(Math.min(1,near));if(near>grow)return;if(near>grow-0.05)f=0.5;}
+        if(over&&end>0.35)f+=(d[5]?0.9:0.4)*Math.max(0,1-Math.hypot(d[2]+0.62,d[3]+0.45)*0.75);
+        light(d[0],d[1],f>0.8?0.8:f,BLUE);
+      });
+    }
+    if(end>0.3&&boom<0.5){                                            /* the ray that ends it */
+      var ux=0.8,uy=0.6,reach=Math.hypot(w,h),hit=end<0.9?F:P*0.55,tip=end<1.2?-hit:-hit+(end-1.2)/0.3*(reach+hit),tail=-reach,wide=P*(0.2+Math.min(1,(end-0.3)*1.2)*0.16)*(boom>0?1-boom*2:1),from=end<0.45?-reach+(end-0.3)/0.15*(reach-hit):reach*2;
+      for(var y=0;y<h;y++)for(var x=0;x<w;x++){
+        var a=(x-px)*ux+(y-py)*uy,o=Math.abs((x-px)*uy-(y-py)*ux)/(wide*(1+Math.sin(a*0.09-time*20)*0.08));if(o>1.7||a>Math.min(tip,from)+wide*(0.7-o*o*0.75))continue;
+        if(boom<0&&a>-P*0.55+wide*(0.7-o*o*0.75)&&(x-px)*(x-px)+(y-py)*(y-py)<P*P){o*=1+Math.max(0,(1.6-end)*3);if(o>1.35)continue;}     /* it bores straight through, the hole widening until the planet gives way */     /* the end spreads round where it strikes */
+        if(o<1.05)B[y*w+x]=hot[o<0.45?5:o<0.75?4:3];else light(x,y,o<1.35?0.5:0.22);
+      }
+      if(from>=tip)for(var k=0;k<70;k++){var f=hash(k,171)*TAU,r=((hash(k,173)+time*2.2)%1),x=px-ux*hit+Math.cos(f)*r*P*0.75,y=py-uy*hit+Math.sin(f)*r*P*0.75;dot(x,y,burn[r<0.3?5:r<0.6?4:3]);dot(x+1,y,burn[3]);}
+    }
+    if(end>1.25&&boom<0.4)for(var k=0;k<150;k++){                     /* rock thrown out where it leaves */
+      var f=(hash(k,191)-0.5)*1.5,r=P*0.95+(end-1.25)*P*(0.8+hash(k,193)*2.6),a=Math.cos(f)*r,b=Math.sin(f)*r,c=burn[2+(k&3)];dot(px+a*0.8-b*0.6,py+a*0.6+b*0.8,c);dot(px+a*0.8-b*0.6+1,py+a*0.6+b*0.8,c);
+    }
+    if(boom>=0){                                                      /* a shock ring, and sparks */
+      for(var k=0;k<900;k++){var f=k/900*TAU,r=P*(1+boom*2.6),a=Math.cos(f)*r,b=Math.sin(f)*r*0.32,t=Math.max(0,0.75-boom*0.4);light(px+a*0.96+b*0.28,py-a*0.28+b*0.96,t,0xa0d8ff);light(px+a*0.96+b*0.28,py-a*0.28+b*0.96+1,t,0x70a8ff);}
+      for(k=0;k<170;k++){var f=hash(k,181)*TAU,r=P*(0.6+boom*(0.5+hash(k,183)*3));if(hash(k,185)>boom*0.42)dot(px+Math.cos(f)*r,py+Math.sin(f)*r,burn[Math.max(2,5-(boom*2|0)-(k&1))]);}
+    }
     ring.forEach(function(q){
-      var f=q[1]+lap*q[2],a=Math.cos(f)*q[0]*P,b=Math.sin(f)*q[0]*P*0.2,x=Math.floor(px+a*0.96+b*0.28),y=Math.floor(py-a*0.28+b*0.96);
+      var f=q[1]+lap*q[2],a=Math.cos(f)*q[0]*P*burst,b=Math.sin(f)*q[0]*P*0.2*burst,x=Math.floor(px+a*0.96+b*0.28),y=Math.floor(py-a*0.28+b*0.96);
       if(x<0||y<0||x>=w-2||y>=h-1||(Math.sin(f)<0&&(x-px)*(x-px)+(y-py)*(y-py)<P*P))return;
       var i=y*w+x,c=bit[q[3]>0.8?4:q[3]>0.4?3:2];B[i]=c;if(q[4]>1)B[i+1]=c;if(q[3]>0.9)B[i+w]=bit[2];
     });

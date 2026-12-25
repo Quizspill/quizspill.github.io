@@ -99,10 +99,10 @@ test('asteroids look: ten different stage backgrounds, and the hyperspace jump r
   expect(errors).toEqual([]);
 });
 
-test('asteroids look: the galaxy, black hole, ice rings and Earth move, and hold still with reduced motion', async ({ page }) => {
+test('asteroids look: the galaxy, black hole, ice rings, Earth and graveyard move, and hold still with reduced motion', async ({ page }) => {
   test.setTimeout(60000);
   const errors = await open(page);
-  // share of the picture that changes in 0.7 s; on the rings, of the ice glints
+  // share of the picture that changes in 0.7 s (2 s for the slow galaxy); on the rings, of the ice glints
   const moved = n => page.evaluate(async n => {
     window.__galaxy.toStage(n);
     await new Promise(r => setTimeout(r, 1100));
@@ -110,7 +110,7 @@ test('asteroids look: the galaxy, black hole, ice rings and Earth move, and hold
     // quietest of three looks: on a busy machine the arriving fade can still be running during the first
     let least = 1;
     for (let k = 0; k < 3; k++) {
-      const a = snap(); await new Promise(r => setTimeout(r, 700)); const b = snap();
+      const a = snap(); await new Promise(r => setTimeout(r, n === 2 ? 2000 : 700)); const b = snap();
       const at = [...a.keys()].filter(i => n !== 7 || a[i] === 0xffccd0b4);
       least = Math.min(least, at.filter(i => a[i] !== b[i]).length / at.length);
     }
@@ -122,5 +122,17 @@ test('asteroids look: the galaxy, black hole, ice rings and Earth move, and hold
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     expect(await moved(n), 'stage ' + n).toBeGreaterThan(calm + (n === 2 ? 0.005 : 0.02));   // the galaxy turns very slowly
   }
+  expect(errors).toEqual([]);
+});
+
+test('asteroids look: beating the graveyard stage plays the planet blowing up, then the next stage starts', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => window.__galaxy.toStage(10));
+  await expect.poll(() => page.evaluate(() => (window.__galaxy.boss() || {}).arrived), { timeout: 6000 }).toBe(true);
+  await page.evaluate(() => window.__galaxy.hitBoss(5000));
+  await page.keyboard.press('1');
+  await page.waitForTimeout(1900);             // the usual 1.4 s has passed; the finale is still playing
+  expect(await page.evaluate(() => window.__galaxy.stage())).toBe(10);
+  await expect.poll(() => page.evaluate(() => window.__galaxy.stage()), { timeout: 8000 }).toBe(11);
   expect(errors).toEqual([]);
 });
