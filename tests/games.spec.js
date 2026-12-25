@@ -277,6 +277,19 @@ test('asteroids: the rocket wears a visible part for Extra Gun, Engines and Armo
   expect(errors).toEqual([]);
 });
 
+test('asteroids: the Code button with 11766 jumps to the battle stage; a wrong code does nothing', async ({ page }) => {
+  const errors = await openGame(page, 'asteroids');
+  await page.waitForTimeout(500);
+  await page.click('#codeBtn');
+  await page.fill('#codeIn', '1234'); await page.keyboard.press('Enter');
+  await expect(page.locator('#codeErr')).toHaveText('Wrong code');
+  expect(await page.evaluate(() => window.__galaxy.stage())).toBe(1);
+  await page.fill('#codeIn', '11766'); await page.keyboard.press('Enter');
+  await expect(page.locator('#codeOverlay')).toBeHidden();
+  expect(await page.evaluate(() => window.__galaxy.stage())).toBe(5);
+  expect(errors).toEqual([]);
+});
+
 test('asteroids: a full XP bar pauses for a level-up and lets you pick 1 of 3 upgrades', async ({ page }) => {
   const errors = await openGame(page, 'asteroids');
   await page.evaluate(() => window.__galaxy.xp(10));       // no questions loaded on its own, so it goes straight to the picker
@@ -322,10 +335,10 @@ test('asteroids: alien ships shoot at you and can be shot down for points and XP
   expect(errors).toEqual([]);
 });
 
-test('asteroids: the battle stage starts with 30 seconds of rocks; then the planet fires, the shockwave clears the rocks, and the Mothership comes', async ({ page }) => {
+test('asteroids: the battle stage is rocks while the planet turns once (no count, no warning); then it fires, the shockwave clears the rocks, and the Mothership comes', async ({ page }) => {
   const errors = await openGame(page, 'asteroids');
   await page.evaluate(() => window.__galaxy.toStage(5));
-  await expect(page.locator('#goalVal')).toHaveText(/^0:(30|29|28)$/);       // about 30 seconds of rocks first
+  await expect(page.locator('#goalVal')).toHaveText('');                    // rocks first, with no count shown
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => window.__galaxy.boss())).toBeNull();
   await page.evaluate(() => window.__galaxy.clearRocks());
