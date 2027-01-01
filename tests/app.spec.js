@@ -858,3 +858,22 @@ test('sign-in sheet: labelled boxes, and the hidden form cannot be reached', asy
   expect(await page.evaluate(() => document.getElementById('content').inert)).toBe(false);
   expect(errors).toEqual([]);
 });
+
+test('a class made by someone hostile cannot run code on a student\'s page, or break it', async ({ page }) => {
+  const errors = await openApp(page);
+  await page.evaluate(() => {
+    const x = '"><img src=x onerror="window.__pwned=1">';
+    uiMode = 'student';
+    const d = { id: 'evil' + x, code: 'EVIL' + x, name: x, ownerUid: 'z', settings: { leaderboard: true, icon: x }, teacher: { name: x, photo: 'x" onerror="window.__pwned=1' },
+      posts: [{ id: x, text: x, time: x }, null], assignments: [{ id: x, text: x, time: 1, due: x }, { id: 2, kind: 'quiz', quizId: 'q' + x, text: x, time: 1, game: x }],
+      leaderboard: [{ sid: 'a', name: x, correct: x }], qsets: [{ id: 'q' + x, title: x, questions: [{ question: x, options: 'no', correct: x }] }] };
+    const c = applyRemoteClass(d); joinedIds = [c.id]; openStudentClass(c.id); route();
+  });
+  for (const tab of ['home', 'posts', 'assignments', 'leaderboard', 'mistakes', 'scores']) {
+    await page.evaluate(t => { studentTab = t; renderStudentClass(); }, tab);
+    await expect(page.locator('#studentTabBody')).not.toBeEmpty();
+    await page.waitForTimeout(150);
+    expect(await page.evaluate(() => window.__pwned), tab).toBeUndefined();
+  }
+  expect(errors).toEqual([]);
+});

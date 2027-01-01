@@ -74,7 +74,7 @@ if (classes.length) activeId = classes[0].id;
 
 const SCORE_KEY = 'adminhub_student_scores_v1';
 function scoresMap(classId) {            // { studentId: [scores, newest first] } from this device + the cloud, no duplicates
-  const out = {};
+  const out = Object.create(null);
   const add = (sid, e) => { const l = out[sid] || (out[sid] = []); if (!l.some(x => x.time === e.time)) l.push(e); };
   try {
     const cm = JSON.parse(localStorage.getItem(SCORE_KEY) || '{}')[classId];
@@ -226,7 +226,7 @@ function showSettings() {
   $('#sr').onclick = () => { if ((c.students || []).length || (c.blocked || []).length) showRoster(); else toast('Share the join code so students can join'); };
   $('#sv').onclick = closeModal;
   $('#dc').onclick = () => { if (confirm('Delete "' + c.name + '"? This cannot be undone.')) {
-    if (!c.remote) Cloud.deleteClass(c.code).catch(() => {});
+    if (!c.remote) Cloud.deleteClass(c.code).catch(e => { console.warn('Delete failed', e); toast('Couldn’t delete the online copy. Check your internet'); });
     classes = classes.filter(x => x.id !== c.id); activeId = classes.length ? classes[0].id : null; save(); closeModal(); render(); } };
 }
 // Class icons come from Boxicons, the icon set the app already uses. A school-subject shortlist shows first;
@@ -571,7 +571,7 @@ function teacherOf(c) {
   if (c && !c.remote && Cloud.profile && Cloud.profile.role === 'teacher') return { name: Cloud.profile.displayName || 'Teacher', photo: Cloud.profile.photo || '' };
   return (c && c.teacher) || { name: 'Teacher', photo: '' };
 }
-const tAv = (t, icon, bg) => t.photo ? `<div class="avatar"><img src="${t.photo}" alt=""></div>` : `<div class="avatar"${bg ? ` style="background:${bg}"` : ''}><i class='bx ${icon || 'bxs-user'}'></i></div>`;
+const tAv = (t, icon, bg) => t.photo ? `<div class="avatar"><img src="${esc(t.photo)}" alt=""></div>` : `<div class="avatar"${bg ? ` style="background:${bg}"` : ''}><i class='bx ${icon || 'bxs-user'}'></i></div>`;
 function paintAvatar() {
   const p = Cloud.profile || {};
   $('#profileIcon img').src = p.photo || ('data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72"><rect width="72" height="72" fill="#2F65C8"/><text x="36" y="49" font-size="34" font-family="Arial" font-weight="700" text-anchor="middle" fill="#fff">' + esc(((p.displayName || '?').trim().charAt(0) || '?').toUpperCase()) + '</text></svg>'));
@@ -1143,7 +1143,7 @@ function renderStudentHome(c, scores) {
   if (recentPosts.length) {
     postsBlock = `<div class="shsection">
       <h3><i class='bx bxs-message-rounded'></i> Recent posts</h3>
-      ${recentPosts.map(p => `<div class="shline"><div class="shl-icon">${teacherOf(c).photo ? `<img src="${teacherOf(c).photo}" alt="" style="width:100%;height:100%;border-radius:8px;object-fit:cover">` : "<i class='bx bxs-user'></i>"}</div><div class="shl-info"><b>${esc(p.text.length > 80 ? p.text.slice(0, 80) + '…' : p.text)}</b><small>${fmt(p.time)}</small></div></div>`).join('')}
+      ${recentPosts.map(p => `<div class="shline"><div class="shl-icon">${teacherOf(c).photo ? `<img src="${esc(teacherOf(c).photo)}" alt="" style="width:100%;height:100%;border-radius:8px;object-fit:cover">` : "<i class='bx bxs-user'></i>"}</div><div class="shl-info"><b>${esc(p.text.length > 80 ? p.text.slice(0, 80) + '…' : p.text)}</b><small>${fmt(p.time)}</small></div></div>`).join('')}
       <button class="seeall" data-student-tab-link="posts">See posts wall</button>
     </div>`;
   } else if (!showWall) {
@@ -1203,7 +1203,7 @@ function wallHtml(c, who) {
       return `<div class="${cls}"><div class="meta">${tAv(t)}<div><b>${esc(t.name)}</b><small>${fmt(p.time)}, teacher</small></div>
         ${who === 'teacher' ? `<button class="del" data-del="posts:${p.id}" aria-label="Delete post"><i class='bx bx-trash'></i></button>` : ''}</div><p>${esc(p.text)}</p></div>`;
     }
-    const name = who === 'teacher' ? studentName(c, { id: p.sid, name: p.name }) : (p.name || 'Student');
+    const name = who === 'teacher' ? studentName(c, (c.students || []).find(s => s.id === p.sid) || { id: p.sid, name: p.name }) : (p.name || 'Student');   // the teacher sees the roster name, not what the post claims
     const mine = who === 'student' && p.sid === studentIdentity.id;
     return `<div class="${cls}"><div class="meta"><div class="avatar stu-av">${esc(((name || 'S').trim()[0] || 'S').toUpperCase())}</div><div><b>${esc(name || 'Student')}${mine ? ' <small>(you)</small>' : ''}</b><small>${fmt(p.time)}, student</small></div>
       ${who === 'teacher' || mine ? `<button class="del" data-delwall="${esc(p.id)}" aria-label="Delete post"><i class='bx bx-trash'></i></button>` : ''}</div><p>${esc(p.text)}</p></div>`;
@@ -1889,7 +1889,7 @@ function closeQuestionEditor(force) {      // force = saved, so nothing to lose
 /* ===================== Game launcher ===================== */
 /* ---- THE GAMES LIST: to add a game, copy games/_template.html and add ONE line here ---- */
 // bump GAMES_V after changing anything in games/, so phones load the new game instead of an old saved copy
-const GAMES_V = 35;
+const GAMES_V = 36;
 const GAMES = [
   { id: 'battleship', name: 'Battleship',     icon: 'bxs-ship',   color: '#2F65C8', file: 'games/battleship.html' },
   { id: 'asteroids',  name: 'Asteroids',      icon: 'bxs-planet', color: '#0d9488', file: 'games/asteroids.html', bigScreen: true },   // computer or iPad only
@@ -1932,7 +1932,7 @@ function openGame(type, qs) {
   const qs_ = (qs && Array.isArray(qs.questions) && qs.questions.length) ? qs : { id: 'preset', title: 'Preset Quiz', questions: PRESET_QUESTIONS };
   frame.onload = () => {
     // hand the questions to the game once its page has loaded
-    frame.contentWindow.postMessage({ type: 'loadQuiz', questions: qs_.questions, quizId: qs_.id }, '*');
+    frame.contentWindow.postMessage({ type: 'loadQuiz', questions: qs_.questions, quizId: qs_.id }, location.origin);
   };
   gameRun = { game: type, quizId: qs_.id, answers: [] };
   Cloud.trackPlay(type);
@@ -2099,7 +2099,7 @@ function addMsg(kind, text) { const log = $('#chatLog'); const el = document.cre
 let lottieReady = null;
 function loadLottie() {
   if (!lottieReady) lottieReady = window.lottie ? Promise.resolve(window.lottie) : new Promise(res => {
-    const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_light.min.js';
+    const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_light.min.js'; sc.integrity = 'sha384-Vtbz3QbtSBqleuQry6kQy5smig1gPZCXUoTFN7RmN9QW47xpEDsV/J1w0Pw0rDJu'; sc.crossOrigin = 'anonymous';
     sc.onload = () => res(window.lottie || null); sc.onerror = () => res(null); document.head.appendChild(sc);
   });
   return lottieReady;
@@ -2125,7 +2125,8 @@ $('#aiFile').onchange = async e => {
   if (!chatFlow) newChat(); userSay('Attached ' + f.name); sysSay('Reading…');
   try {
     let text = '';
-    if (/\.pdf$/i.test(f.name)) { if (!window.pdfjsLib) { botSay('PDF support failed.'); return; } const buf = await f.arrayBuffer(); const pdf = await pdfjsLib.getDocument({ data: buf }).promise; const parts = []; for (let i = 1; i <= pdf.numPages; i++) { const pg = await pdf.getPage(i); const ct = await pg.getTextContent(); parts.push(ct.items.map(x => x.str).join(' ')); } text = parts.join('\n\n'); }
+    // isEvalSupported: this version of the PDF reader has a known hole (CVE-2024-4367) that lets a booby-trapped PDF run code
+    if (/\.pdf$/i.test(f.name)) { if (!window.pdfjsLib) { botSay('PDF support failed.'); return; } const buf = await f.arrayBuffer(); const pdf = await pdfjsLib.getDocument({ data: buf, isEvalSupported: false }).promise; const parts = []; for (let i = 1; i <= pdf.numPages; i++) { const pg = await pdf.getPage(i); const ct = await pg.getTextContent(); parts.push(ct.items.map(x => x.str).join(' ')); } text = parts.join('\n\n'); }
     else text = await f.text();
     text = text.replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
     const words = text.split(/\s+/).length;
@@ -2393,8 +2394,8 @@ function saveRemote() {
 function loadRemote() {
   try {
     const r = JSON.parse(localStorage.getItem(RKEY) || 'null'); if (!r) return;
-    (r.classes || []).forEach(rc => { if (!classes.find(c => c.id === rc.id)) classes.push(rc); });
-    (r.qsets || []).forEach(q => { if (!qsets.find(x => x.id === q.id)) qsets.push(q); });
+    (r.classes || []).map(tidyClass).forEach(rc => { if (!classes.find(c => c.id === rc.id)) classes.push(rc); });
+    (r.qsets || []).map(tidySet).forEach(q => { if (!qsets.find(x => x.id === q.id)) qsets.push(q); });
   } catch (e) {}
 }
 // Teacher: question sets students may see for a class (assigned to it, or open for practice)
@@ -2432,7 +2433,23 @@ function cloudWatchTeacher() {            // pull students + scores from student
 }
 // Student: load a class (and its question sets) that lives in the cloud
 async function importRemoteClass(code) { const d = await Cloud.fetchClass(code); return d ? applyRemoteClass(d) : null; }
+// Anyone can make a class, so one that arrives from the cloud is tidied before it is drawn: ids are plain (they go
+// into the page's HTML), lists are lists, numbers are numbers.
+const safeId = v => (typeof v === 'number' ? v : String(v == null ? '' : v).replace(/[^\w:.-]/g, ''));
+const asList = v => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []);
+const tidySet = q => ({ ...q, id: safeId(q.id), title: String(q.title || ''), questions: asList(q.questions).map(x => ({ ...x, question: String(x.question || ''), explanation: String(x.explanation || ''),
+  options: [0, 1, 2, 3].map(i => String((x.options || [])[i] || '')), correct: Math.min(3, Math.max(0, Math.floor(Number(x.correct)) || 0)), timeLimit: Number(x.timeLimit) || 20 })) });
+function tidyClass(d) {
+  const t = d.teacher && typeof d.teacher === 'object' ? d.teacher : null;
+  return { ...d, id: safeId(d.id), name: String(d.name || ''), code: safeId(d.code), settings: d.settings && typeof d.settings === 'object' ? d.settings : {},
+    posts: asList(d.posts).map(p => ({ ...p, id: safeId(p.id), text: String(p.text || ''), time: Number(p.time) || 0 })), shared: asList(d.shared),
+    assignments: asList(d.assignments).map(a => ({ ...a, id: safeId(a.id), text: String(a.text || ''), time: Number(a.time) || 0, due: Number(a.due) || null })),
+    teacher: t && { name: String(t.name || 'Teacher'), photo: String(t.photo || '') },
+    leaderboard: asList(d.leaderboard).map(r => ({ sid: String(r.sid), name: String(r.name || 'Student'), correct: Number(r.correct) || 0, answered: Number(r.answered) || 0 })),
+    ...(d.qsets ? { qsets: asList(d.qsets).map(tidySet) } : {}) };
+}
 function applyRemoteClass(d) {
+  d = tidyClass(d);
   let c = classes.find(x => x.id === d.id);
   if (c && !c.remote) return c;           // this device is the teacher's own — keep its copy
   if (!c) { c = { students: [], opened: Clock.now() }; classes.push(c); }

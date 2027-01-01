@@ -27,7 +27,7 @@ window.Cloud = (function () {
     aiUrl: AI_URL, idToken: async () => null      // the teacher's sign-in token, sent to the AI helper as their pass
   };
   // bump ?v= when app.js changes so browsers fetch the new copy instead of an old cached one
-  const startApp = () => { const s = document.createElement('script'); s.src = 'app.js?v=75'; document.body.appendChild(s); };
+  const startApp = () => { const s = document.createElement('script'); s.src = 'app.js?v=76'; document.body.appendChild(s); };
 
   if (!window.firebase) {                       // Firebase blocked/offline: run the app on this device only
     console.warn('[Cloud] Firebase did not load — running offline.');
@@ -40,6 +40,13 @@ window.Cloud = (function () {
   const auth = firebase.auth(), db = firebase.firestore(), L = localStorage;
   const ts = () => firebase.firestore.FieldValue.serverTimestamp();
   const clean = o => JSON.parse(JSON.stringify(o));
+  // Records written by other accounts are tidied before the app uses them: the id is the account that wrote the
+  // record (not what the record claims), and a field of the wrong type can't break the teacher's screens.
+  const num = v => (Number.isFinite(v) ? v : 0), str = v => (typeof v === 'string' ? v : ''), list = v => (Array.isArray(v) ? v : []);
+  const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const tidyScore = x => ({ ...x, sid: x.uid || str(x.sid), name: str(x.name), game: str(x.game), quizId: str(x.quizId), won: !!x.won, quit: !!x.quit, score: num(x.score), time: num(x.time),
+    answers: list(x.answers).filter(a => a && typeof a === 'object').map(a => ({ qIdx: num(a.qIdx), correct: !!a.correct })) });
+  const tidyStudent = (x, uid) => ({ sid: uid, uid, name: str(x.name) || 'Student', joinedAt: num(x.joinedAt), lastSeen: num(x.lastSeen), done: list(x.done) });
   // What each class / the question bank looked like when last saved, kept on this device, so opening the
   // app doesn't re-save things that haven't changed (each save is a billed Firestore write).
   const SIGS = 'adminhub_pubsig';
@@ -157,7 +164,18 @@ window.Cloud = (function () {
     if (lastSig.__q === sig) return null;
     await userRef(api.uid).set({ qsets: clean(list) }, { merge: true }); W(); lastSig.__q = sig; saveSigs(); return true;
   });
-  api.deleteClass = guard(async code => { delete lastSig[code]; saveSigs(); await classRef(code).delete(); W(); });
+  // Firestore keeps what's inside a deleted class, so the roster, scores and posts go first. Otherwise anyone who
+  // knew the code could make a new class with it and read the old students' names and scores.
+  api.deleteClass = guard(async code => {
+    for (const part of ['scores', 'posts', 'students']) {
+      for (;;) {
+        const snap = await classRef(code).collection(part).limit(400).get(); R(snap.size);
+        if (snap.empty) break;
+        const batch = db.batch(); snap.docs.forEach(d => batch.delete(d.ref)); await batch.commit(); W(snap.size);
+      }
+    }
+    await classRef(code).delete(); W(); delete lastSig[code]; saveSigs();
+  });
   api.fetchClass = guard(async code => { const s = await classRef(code).get(); R(1); return s.exists ? s.data() : null; });
   api.joinClass = guard(async (code, st) => {
     await classRef(code).collection('students').doc(api.uid).set(
@@ -198,7 +216,7 @@ window.Cloud = (function () {
     const start = () => { if (dead) return first();
       unsub = classRef(code).collection('posts').orderBy('time', 'desc').limit(50).onSnapshot(s => {
         first(); if (!s.metadata.fromCache) R(s.docChanges().length);
-        cb(s.docs.map(d => ({ ...d.data(), at: null, id: d.id })));
+        cb(s.docs.map(d => { const x = d.data(); return { sid: x.uid, uid: x.uid, name: str(x.name), text: str(x.text), time: num(x.time), at: null, id: d.id }; }));
       }, e => { first(); if (e.code === 'permission-denied' && ++tries < 4) setTimeout(start, 3000); else console.warn('[Cloud] wall:', e.code); });
     };
     api.ready.then(ok => { if (ok) start(); else first(); });
@@ -216,13 +234,13 @@ window.Cloud = (function () {
     return () => { dead = true; unsub(); };
   };
   api.watchClass    = watch(classRef, s => (s.exists ? s.data() : null));
-  api.watchStudents = watch(code => classRef(code).collection('students'), s => s.docs.map(d => ({ ...d.data(), uid: d.id })));
+  api.watchStudents = watch(code => classRef(code).collection('students'), s => s.docs.map(d => tidyStudent(d.data(), d.id)));
   // Scores only ever get added, so they're kept on this device and only NEW ones are downloaded
   // (before, every app open re-read every score the class ever played).
   api.watchScores = (code, cb) => {
     const KEY = 'adminhub_scores_' + code;
-    let cache = []; try { cache = JSON.parse(L.getItem(KEY) || '[]'); } catch (e) {}
-    const since = cache.reduce((m, d) => Math.max(m, d._at || 0), 0);
+    let cache = []; try { cache = list(JSON.parse(L.getItem(KEY) || '[]')).map(tidyScore); } catch (e) {}
+    const now = Date.now(), since = cache.reduce((m, d) => (d._at > now ? m : Math.max(m, d._at || 0)), 0);   // a score dated in the future must not hide later ones
     if (cache.length) setTimeout(() => cb(cache), 0);
     let unsub = () => {}, dead = false; const first = firstLoad();
     api.ready.then(ok => { if (!ok || dead) return first();
@@ -231,7 +249,7 @@ window.Cloud = (function () {
       unsub = q.onSnapshot(s => {
         first(); if (!s.metadata.fromCache) R(s.docChanges().length);
         const byId = new Map(cache.map(d => [d._id, d]));
-        s.docs.forEach(d => { const x = d.data(); byId.set(d.id, { ...x, at: null, _id: d.id, _at: x.at && x.at.toMillis ? x.at.toMillis() : 0 }); });
+        s.docs.forEach(d => { const x = d.data(); byId.set(d.id, { ...tidyScore(x), at: null, _id: d.id, _at: x.at && x.at.toMillis ? x.at.toMillis() : 0 }); });
         cache = [...byId.values()];
         try { L.setItem(KEY, JSON.stringify(cache)); } catch (e) {}   // too big for this device: it just downloads them all next time
         cb(cache);
@@ -290,7 +308,7 @@ window.Cloud = (function () {
   api.devStats = async () => {                     // developer only (firestore.rules refuse everyone else)
     if (!(await api.ready)) throw new Error('not signed in');
     const snap = await db.collection('usage').limit(10000).get(); R(snap.size);
-    return snap.docs.map(d => d.data());
+    return snap.docs.map(d => { const u = d.data(); return { ...u, games: obj(u.games), days: obj(u.days), reads: obj(u.reads), writes: obj(u.writes), lastSeen: num(u.lastSeen), firstSeen: num(u.firstSeen) }; });
   };
   return api;
 })();
