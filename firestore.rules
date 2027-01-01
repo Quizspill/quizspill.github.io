@@ -41,7 +41,7 @@ service cloud.firestore {
       // A teacher can list only their own classes (to restore them on a new device).
       allow list: if signedIn() && resource.data.ownerUid == request.auth.uid;
       // Only the teacher who created a class can change or delete it.
-      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid && request.resource.data.code == code;
       allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
                     && request.resource.data.ownerUid == request.auth.uid;
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
@@ -50,8 +50,12 @@ service cloud.firestore {
       // only the teacher reads it. Blocked students can't rejoin.
       match /students/{uid} {
         allow create, update: if signedIn() && request.auth.uid == uid && !isBlocked(code)
+                              && request.resource.data.keys().hasOnly(['sid', 'name', 'joinedAt', 'lastSeen', 'done'])
+                              && request.resource.data.sid == request.auth.uid      // nobody can claim a classmate's id
                               && request.resource.data.name is string
-                              && request.resource.data.name.size() <= 30;
+                              && request.resource.data.name.size() <= 30
+                              && request.resource.data.joinedAt is number && request.resource.data.lastSeen is number
+                              && request.resource.data.done is list && request.resource.data.done.size() <= 300;
         allow read, delete: if isOwner(code);
       }
 
@@ -63,7 +67,9 @@ service cloud.firestore {
         allow create: if signedIn() && isMember(code) && !isBlocked(code)
                       && get(/databases/$(database)/documents/classes/$(code)).data.get('settings', {}).get('studentsCanPost', false) == true
                       && request.resource.data.keys().hasOnly(['uid', 'sid', 'name', 'text', 'time', 'at'])
-                      && request.resource.data.uid == request.auth.uid
+                      && request.resource.data.uid == request.auth.uid && request.resource.data.sid == request.auth.uid
+                      && request.resource.data.at == request.time
+                      && request.resource.data.time is number && request.resource.data.time <= request.time.toMillis() + 86400000   // a future date would pin it to the top
                       && request.resource.data.name is string && request.resource.data.name.size() <= 30
                       && request.resource.data.text is string && request.resource.data.text.size() > 0
                       && request.resource.data.text.size() <= 500;
@@ -71,11 +77,19 @@ service cloud.firestore {
       }
 
       // Scores: a student can add their own results but never edit or read others; only the teacher reads.
-      // Blocked students can't add any.
+      // Blocked students can't add any. Only the fields the app sends, saved under the student's own id and
+      // stamped with the server's time (the teacher's device asks for scores newer than the last one it has).
       match /scores/{id} {
-        allow create: if signedIn() && request.resource.data.uid == request.auth.uid && !isBlocked(code)
-                      && request.resource.data.name is string
-                      && request.resource.data.name.size() <= 30;
+        allow create: if signedIn() && !isBlocked(code)
+                      && request.resource.data.keys().hasOnly(['uid', 'sid', 'name', 'game', 'quizId', 'won', 'quit', 'score', 'answers', 'time', 'at'])
+                      && request.resource.data.uid == request.auth.uid && request.resource.data.sid == request.auth.uid
+                      && request.resource.data.at == request.time
+                      && request.resource.data.name is string && request.resource.data.name.size() <= 30
+                      && request.resource.data.game is string && request.resource.data.game.size() <= 40
+                      && request.resource.data.quizId is string && request.resource.data.quizId.size() <= 100
+                      && request.resource.data.won is bool && request.resource.data.quit is bool
+                      && request.resource.data.score is number && request.resource.data.time is number
+                      && request.resource.data.answers is list && request.resource.data.answers.size() <= 2000;
         allow read, delete: if isOwner(code);
       }
     }

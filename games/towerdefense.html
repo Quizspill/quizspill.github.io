@@ -181,7 +181,7 @@ button{font-family:inherit;touch-action:manipulation}
   <button class="big go" id="askYes" type="button">Pick a map</button><button class="big alt" id="askNo" type="button">Keep playing</button>
 </div></div>
 
-<script src="quiz-modal.js?v=3"></script>
+<script src="quiz-modal.js?v=5"></script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -706,7 +706,7 @@ function gameOver() {
   G.phase = 'over'; closePanel(); $('bossBar').classList.add('hidden');
   $('overText').textContent = 'The UFOs reached your castle on wave ' + G.wave + ' of the ' + G.def.name + ' map. Score: ' + G.score + '.';
   $('overScreen').classList.remove('hidden'); hud();
-  try { parent.postMessage({ type: 'gameEnd', game: 'towerdefense', quizId: QUIZ_ID, won: false, score: G.score, answers: answers.slice() }, '*'); } catch (e) {}
+  try { parent.postMessage({ type: 'gameEnd', game: 'towerdefense', quizId: QUIZ_ID, won: false, score: G.score, answers: answers.slice() }, location.origin); } catch (e) {}
 }
 
 /* ---- questions earn coins ---- */

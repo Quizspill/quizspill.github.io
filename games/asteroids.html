@@ -224,7 +224,7 @@ body:not(.pc) .kb-hint:not(.touch-hint){display:none}
   </div>
 </div>
 
-<script src="quiz-modal.js?v=4"></script>
+<script src="quiz-modal.js?v=5"></script>
 <script src="pixel.js?v=3"></script>
 
 <script>
@@ -850,7 +850,7 @@ function endGame(won){
   document.getElementById("resultStage").textContent="Reached stage "+stage+" · Level "+level;
   document.getElementById("resultOverlay").classList.remove("hidden");
   if(won)sfx.win();else sfx.lose();
-  try{window.parent.postMessage({type:'gameEnd',game:'asteroids',quizId:QUIZ_ID,won:won,score:score,answers:quizAnswers},'*');}catch(e){}
+  try{window.parent.postMessage({type:'gameEnd',game:'asteroids',quizId:QUIZ_ID,won:won,score:score,answers:quizAnswers},location.origin);}catch(e){}
 }
 function killPlayer(){
   if(!state.running)return;            /* already over: a 2nd hit in the same frame must not end the game twice */

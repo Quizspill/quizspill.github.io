@@ -212,7 +212,7 @@ ul{list-style:none}
 <div id="modalRoot"></div>
 
 <script src="pixel.js"></script>
-<script src="quiz-modal.js"></script>
+<script src="quiz-modal.js?v=5"></script>
 <script>
 (() => {
 'use strict'
@@ -1523,7 +1523,7 @@ function endGame(won) {
       won: won,
       score: won ? 100 : 0,
       answers: answers,
-    }, '*')
+    }, location.origin)
   } catch (e) { /* not embedded */ }
 }
 

@@ -44,7 +44,7 @@ function makeQuizModal(opts) {
         var gain = ok ? opts.gainCorrect : opts.gainWrong; opts.setAmmo(opts.getAmmo() + gain); opts.onUpdate();
         if (typeof opts.onAnswer === 'function') opts.onAnswer(qIdx, ok);
         // tell the app right away, so answers still count if the player closes the game early
-        try { window.parent.postMessage({ type: 'quizAnswer', quizId: QUIZ_ID, qIdx: qIdx, correct: ok }, '*'); } catch (e) {}
+        try { window.parent.postMessage({ type: 'quizAnswer', quizId: QUIZ_ID, qIdx: qIdx, correct: ok }, location.origin); } catch (e) {}
         document.getElementById('qFeedback').innerHTML = (ok ? '<b style="color:#7dd87d">✓ Correct!</b> ' : '<b style="color:#ff8a8a">✗ Nope.</b> ') + (opts.feedback ? opts.feedback(ok) : '<b style="color:#f0c14b">+' + gain + ' ammo</b>') + (q.explanation ? ' <span style="opacity:.8">· ' + escHtml(q.explanation) + '</span>' : '');
         var nw = document.getElementById('qNextWrap');
         var nb = document.createElement('button'); nb.type = 'button'; nb.className = 'btn'; nb.textContent = 'Continue';
@@ -86,7 +86,7 @@ function GameKit(o) {
     d.innerHTML = '<div><h2>' + (won ? 'You win!' : 'Game over') + '</h2><p>Score ' + o.getScore() + '</p><button class="btn">Play again</button></div>';
     d.querySelector('button').onclick = function () { d.remove(); k.over = false; k.ammo = o.ammo; k.wrong = 0; k.answers = []; idx = 0; o.restart(); };
     document.body.appendChild(d);
-    try { window.parent.postMessage({ type: 'gameEnd', game: o.id, quizId: QUIZ_ID, won: won, score: o.getScore(), answers: k.answers }, '*'); } catch (e) {}
+    try { window.parent.postMessage({ type: 'gameEnd', game: o.id, quizId: QUIZ_ID, won: won, score: o.getScore(), answers: k.answers }, location.origin); } catch (e) {}
   };
   return k;
 }
